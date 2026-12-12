@@ -18,13 +18,41 @@ The corrected representative heads-up 3-bet case has 20 bb in the pot, 90 bb eff
 
 The later FO10 measurement on the restricted tree used one RTX 4070 SUPER, grouping four turn cards per batch. It explicitly owned 3,916,766,824 bytes (3.648 GiB); the sampled change in device usage was 3,934,257,152 bytes (about 3.664 GiB). The earlier report lists 5.489 GiB for its own 3/3/3 setup. The common 906,864-node count does not establish identical accounting or layout across runs.
 
-The explicit jam adds 20.13% to the corrected pre-jam node count. The measured and estimated columns are not interchangeable. Layout labels differ; none of these numbers gives a speed ratio or the current device's allocatable budget. The corrected games have **no GPU training or convergence result yet**.
+The explicit jam adds 20.13% to the corrected pre-jam node count. The measured and estimated columns are not interchangeable. Layout labels differ; none of these numbers gives a speed ratio or the current device's allocatable budget. At the time of the capacity runs neither corrected game had a training result. The first measured run below uses the corrected tree with jam; the pre-jam layout is still estimation-only.
 
 ### Legal actions at low SPR
 
 For a candidate jam, evaluate effective stack-to-pot ratio after matching the outstanding bet (zero to match at an unopened node). At effective SPR ≤ 1.5, admit the jam as an explicit legal action even if the ordinary raise menu is capped. Deduplicate an equal raise-to target. An under-minimum short all-in does not reopen raising. Five isolated Rust gate tests passed; they cover the new action-generation rule, not GPU execution.
 
 A concrete branch check exposes an omission without any private ranges. Start with a 20 bb pot and 90 bb behind; OOP checks, IP bets 6.6 bb, OOP raises to 23.2 bb, IP calls, and Q♠ is dealt. At the next first action the pot is 66.4 bb and effective stack is 66.8 bb. The observed action menu is check, bet 49.8 bb, jam 66.8 bb. To reproduce the arithmetic, add both 23.2 bb commitments to the starting pot, subtract 23.2 bb from the starting stack, and apply the 75% candidate and low-SPR rule. This checks one line, not the whole tree.
+
+## Single-board GPU measurement on the corrected tree
+
+A host-backed average-policy run on one RTX 4070 SUPER (12 GB) measured the corrected river-jam-enabled tree: **2,529,385 nodes, 671 × 451 combinations**. At iteration 224 the **first sampled passing check** was 8.75522 cbb, or 0.437761% of the 20 bb starting pot. This is one reference board (8♥ 7♦ 2♣), not an iteration minimum, a cross-board acceptance result, or a speed comparison against the earlier restricted game.
+
+| Measurement | Result |
+| --- | ---: |
+| Training wall time | 403.872 s |
+| GPU events during training | 133.25 s |
+| Quality checks | 26.54 s |
+| Load and plan | 14.07 s |
+| Total, excluding separate native tree build and independent replay | 446.42 s |
+| Explicit CUDA allocation | 6,249,200,160 B |
+| NVML free memory | 9,751 → 3,507 MiB |
+| Mapped host average-policy storage | 4,615,453,260 B |
+| Host↔device transfer sum and transfer interval | 2.215 TB / 275.69 s, yielding 8.04 GB/s |
+| Maximum device temperature | 58 °C |
+
+Stage timers use different scopes; do not sum the GPU events and transfer time as a wall-clock decomposition. Transfer throughput is host↔device, not GPU DRAM bandwidth. These measured host-backed allocations are not directly comparable with the full-residency layout estimate above.
+
+The same-game action structure was validated. The normalized terminal values of 4,480 independent FP64 samples differed by at most 4.14 × 10⁻⁷; this is a sampled terminal check, not an independent whole-solve quality proof. The raw output contains 37,196,104 bytes of first-two-street averages only: no EV and no complete strategy library.
+
+The following 224-round normalized replay aggregates use acting-hand reach × compatible opponent mass. Percentages are aggregated frequencies, not per-hand recommendations.
+
+| Public node and acting seat | Check | Smaller action | Larger action |
+| --- | ---: | ---: | ---: |
+| 8♥ 7♦ 2♣ root, BB | 12.3865% | bet 6.60 bb: 36.1454% | bet 15.00 bb: 51.4681% |
+| BB check → SB bet 6.60 → BB raise-to 23.20 → SB call → Q♠, BB | 50.1496% | bet 49.80 bb: 39.0174% | jam 66.80 bb: 10.8329% |
 
 ## Saved results: measure delivery separately from training
 
