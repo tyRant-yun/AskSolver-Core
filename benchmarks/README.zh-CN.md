@@ -1,5 +1,8 @@
 # Riverline Solver 性能研究
 
+
+[GPU 扩树阶段](GPU-EXPANSION-STAGE-20261213.zh-CN.md)：驻留实测对照、扩树实算和三街全扩的容量边界。
+
 [English](README.md) · **简体中文** · [项目首页](../README.zh-CN.md) · [对照组定义](BASELINES.md)
 
 [宽范围三街 CUDA 研究](GPU-WIDE-THREE-STREET-20261212.zh-CN.md)：显存布局、终局算子、同条件容量与收敛，以及结论边界。

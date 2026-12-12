@@ -1,0 +1,9 @@
+case,scope,evidence,public_nodes,rounds,explicit_owned_bytes,steady_duplex_bytes_per_round,training_s,wall_s,root_pot_cbb,half_nashconv_cbb,half_nashconv_pct_root_pot,two_fp32_banks_bytes_estimate
+original_high,flop_to_river,measured_paging,2861164,224,6216479372,5081047672,206.52716099994723,253.36977390001994,2000,9.753681247453002,0.4876840623726501,
+original_low,flop_to_river,measured_paging,2861164,224,5159263628,8123007736,309.73664319957606,356.48919719993137,2000,9.753681247453002,0.4876840623726501,
+bb_flop_plus_half,flop_to_river,measured_paging,3266648,224,6841577600,6362141032,261.87211239966564,317.2464084000094,2000,9.921953940351486,0.4960976970175743,
+six_two_conditional,turn_to_river,measured_conditional,169437,448,3950433324,,58.47954909992404,73.94193049997557,2000,6.92386179471881,0.34619308973594054,
+original_menu,flop_to_river,census_only,2861164,,,,,,2000,,,10292021256
+expanded_flop_turn_only,flop_to_river,census_only,19186528,,,,,,2000,,,67439226448
+expanded_river_only,flop_to_river,census_only,9317404,,,,,,2000,,,36925007416
+expanded_every_street,flop_to_river,census_only,47544592,,,,,,2000,,,184419459840

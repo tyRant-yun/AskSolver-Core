@@ -2,6 +2,9 @@
 
 # Riverline Solver: heads-up no-limit hold’em postflop research
 
+
+[GPU expansion stage](benchmarks/GPU-EXPANSION-STAGE-20261213.md): a measured 3.27M-node three-street case, a conditional six-size turn/river solve, and a still-open 10 GiB acceptance target.
+
 **English** · [简体中文](README.zh-CN.md)
 
 [![Design](docs/assets/nav-design.svg)](docs/README.md#engineering-sequence) [![Benchmarks](docs/assets/nav-benchmark.svg)](benchmarks/README.md) [![Reproduce](docs/assets/nav-reproduce.svg)](#reproduce)
@@ -14,7 +17,7 @@ A postflop solver takes public cards, weighted private-hand ranges, and the perm
 
 **Which implementation choices reduce time and memory without narrowing the ranges, simplifying the action tree, or weakening the accuracy target?** We fix the board, weights and legal actions, then measure training, verification, export and first query separately. Faster iterations, an earlier quality threshold, and an earlier usable strategy are distinct outcomes.
 
-This is a standalone Rust research engine, not the desktop client. The CPU path includes river, turn-to-river and bounded three-street solves. CUDA evidence covers selected operations, not a full three-street GPU solver.
+This is a standalone Rust research engine, not the desktop client. The CPU path includes river, turn-to-river and bounded three-street solves. Experimental CUDA runs include selected three-street trees; they are not a general production GPU solver.
 
 ## Measured results
 
