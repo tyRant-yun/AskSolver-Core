@@ -2,7 +2,7 @@
 
 [English](GPU-WIDE-THREE-STREET-20261212.md) · [基准图集](README.zh-CN.md)
 
-> 范围说明：下文训练与收敛结果均属于**旧受限博弈**，每街 OOP 首先只能 check。[校正后的下注树容量台账](GPU-CAPACITY-LEDGER-20261212.zh-CN.md)另列补齐的下注与合法全下；校正树尚无 GPU 训练结果。
+> 范围说明：下文训练与收敛结果均属于**旧受限博弈**，每街 OOP 首先只能 check。[校正后的下注树容量台账](GPU-CAPACITY-LEDGER-20261212.zh-CN.md)另列补齐的下注与合法全下；[补入全下后的首次实测](GPU-CAPACITY-LEDGER-20261212.zh-CN.md#校正树的单牌面-gpu-实测)只测了一个牌面，不能和下方旧数据直接比速。
 
 ## 研究问题与方法
 

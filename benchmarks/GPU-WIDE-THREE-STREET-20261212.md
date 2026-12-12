@@ -2,7 +2,7 @@
 
 [简体中文](GPU-WIDE-THREE-STREET-20261212.zh-CN.md) · [Benchmark atlas](README.md)
 
-> Scope update: All training and convergence results below belong to the **earlier restricted game**, with OOP forced to check first each street. The [corrected action-tree capacity ledger](GPU-CAPACITY-LEDGER-20261212.md) reports the expanded menus and legal jam separately. The corrected trees have no GPU training result yet.
+> Scope update: All training and convergence results below belong to the **earlier restricted game**, with OOP forced to check first each street. The [corrected action-tree capacity ledger](GPU-CAPACITY-LEDGER-20261212.md) reports the expanded menus and legal jam separately. The [first corrected run with jam](GPU-CAPACITY-LEDGER-20261212.md#single-board-gpu-measurement-on-the-corrected-tree) measured a single board; it is not a matched baseline for the older results below.
 
 ## Question and method
 
