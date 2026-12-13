@@ -1,0 +1,7 @@
+__pycache__/
+*.bin
+*.dll
+*.exe
+*.private.*
+*.f32le
+*.frame
