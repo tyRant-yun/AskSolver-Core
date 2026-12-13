@@ -35,7 +35,7 @@ def combine(resources):
     return result
 
 
-def collect(root,out):
+def collect(root,out,base='757b2861d20826a859111a4fadf4dab9b83b5ee2'):
     out.mkdir(exist_ok=False)
     runs=[]
     jobs=[]
@@ -78,7 +78,7 @@ def collect(root,out):
     tables.update(roots=runs,resources=resources,losses=combine(runs),jobs=jobs)
     for name,rows in tables.items():
         if rows:write(out/(name+'.csv'),rows)
-    write(out/'versions.json',dict(base='757b2861d20826a859111a4fadf4dab9b83b5ee2',
+    write(out/'versions.json',dict(base=base,
                                   parent={f.name:sha(f) for f in BASE.iterdir() if f.suffix in ('.py','.cpp','.json')},
                                   local={f.name:sha(f) for f in root.glob('*.dll')},
                                   seconds=sum(j['seconds'] for j in jobs),jobs=manifest))

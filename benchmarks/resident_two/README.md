@@ -4,7 +4,7 @@
 
 三棵指定主树、四档裁判、分席探索树均从翻牌根完成。两档有可观察的手牌分工。七次单席重解的损失区间都含零，尚不能确定最优搭配。
 
-[English](README.en.md) · [复跑与版本](REPRODUCE.md) · [全树 EV 和最佳响应](results/roots.csv) · [单席根损失](results/losses.csv) · [训练曲线](results/curve.csv) · [逐线到达](results/lines.csv) · [资源](results/resources.csv)
+[English](README.en.md) · [半宽训练与单变量试验](CLIMB.md) · [复跑与版本](REPRODUCE.md) · [全树 EV 和最佳响应](results/roots.csv) · [单席根损失](results/losses.csv) · [训练曲线](results/curve.csv) · [逐线到达](results/lines.csv) · [资源](results/resources.csv)
 
 ## 问题
 

@@ -54,10 +54,10 @@ def report(root,out):
     generate(out)
 
 
-def repeat(name):
+def prepare_run(name):
     check(name.isascii() and name.replace('-','').isalnum(),'directory name')
     parent=HERE.parents[1]/'target'/name
-    parent.mkdir()
+    parent.mkdir(parents=True)
     root=parent/'resident-two-v1'
     root.mkdir()
     check(shutil.disk_usage(parent).free>8*GIB,'disk headroom')
@@ -71,6 +71,11 @@ def repeat(name):
     sizing.build(root)
     subprocess.run(['g++','-std=c++20','-O3','-Wall','-Wextra','-Werror','-fno-strict-aliasing',
                     '-ffp-contract=off','-static','-shared',HERE/'decode.cpp','-o',root/'decode.dll'],check=True)
+    return parent,root
+
+
+def repeat(name):
+    parent,root=prepare_run(name)
     def serial(*jobs):
         subprocess.run([sys.executable,'-B',HERE/'watch.py',root,*jobs],check=True)
         for spec in jobs:
