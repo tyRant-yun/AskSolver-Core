@@ -1,1 +1,4 @@
 /target/
+*.rlp
+*.partial
+/cuda/worker/__pycache__/

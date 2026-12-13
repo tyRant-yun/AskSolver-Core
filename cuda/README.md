@@ -1,5 +1,7 @@
 # River terminal audit
 
+For the separate [Windows resident HU flop worker](worker/README.md), see its build, input protocol, full-policy archive, and hardware checks.
+
 **Scope.** This directory contains correctness experiments for river terminals and resident FP32 updates. It is not the desktop engine or a general GPU solver. The [GPU execution plan](../docs/research/GPU-FIRST-EXECUTION.md) states what remains; the [benchmark atlas](../benchmarks/README.md) separately catalogs timed historical experiments.
 
 | Experiment | Baseline or oracle | Evidence | Limit |

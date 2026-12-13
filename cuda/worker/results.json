@@ -1,0 +1,62 @@
+[
+  {
+    "fixture": "PR15",
+    "device": "NVIDIA GeForce RTX 4070 SUPER",
+    "driverApi": 13030,
+    "buildSha256": "b3890c20e2c654125d2daae8f1b38328077831fb56671195be8c85e185dbdce1",
+    "inputSha256": "a8ce98bcfacd23662d9040fd200d83bfbd0be595b235ee45afd61e7ca5f2fe1c",
+    "manifestSha256": "f59bff8f3f4d8e6d32bcf20e24bd457f9ebcdcf6b99b63bfdfcb6a402a8cb2d6",
+    "rankIndexSha256": "71dc0a905fcd5d3a7c5f71f9d9d4b28296b2205e3d6b0027f8172c1cbbe1dac0",
+    "archiveBytes": 4332852258,
+    "handCounts": [
+      671,
+      451
+    ],
+    "publicNodes": 2348076,
+    "allocatedBytes": 9081754060,
+    "cudaDeltaBytes": 9867825152,
+    "localPeakBytes": 9421721600,
+    "localFloorBytes": 9421721600,
+    "nonlocalPeakBytes": 77594624,
+    "nonlocalBaseBytes": 77594624,
+    "residentSamples": 2216,
+    "rounds": 256,
+    "trainingSeconds": 130.02335029993992,
+    "validationSeconds": 5.369268499998725,
+    "totalSeconds": 146.08259830000316,
+    "reopenedRows": 2464,
+    "contextVerified": true,
+    "policyValidated": true,
+    "fp32TableBytes": 8665655152
+  },
+  {
+    "fixture": "holdout",
+    "device": "NVIDIA GeForce RTX 4070 SUPER",
+    "driverApi": 13030,
+    "buildSha256": "b3890c20e2c654125d2daae8f1b38328077831fb56671195be8c85e185dbdce1",
+    "inputSha256": "8e4e99a268e41ea2facdb279d4408cd0fa7ac3c8627099c831e4fec3193744f3",
+    "manifestSha256": "16dd945ea051f00ea52f608130c96957dcf2999ce3bf4720937fa64728b72dd4",
+    "rankIndexSha256": "f35029b840dfefba7f9542c76cd4141fe6773b18038009158954f6a7b6bcfa6e",
+    "archiveBytes": 3315880054,
+    "handCounts": [
+      420,
+      337
+    ],
+    "publicNodes": 2628007,
+    "allocatedBytes": 6948165406,
+    "cudaDeltaBytes": 7134511104,
+    "localPeakBytes": 7303581696,
+    "localFloorBytes": 7303581696,
+    "nonlocalPeakBytes": 77594624,
+    "nonlocalBaseBytes": 77594624,
+    "residentSamples": 1594,
+    "rounds": 256,
+    "trainingSeconds": 93.60374399998545,
+    "validationSeconds": 4.176810600001772,
+    "totalSeconds": 107.14509459999681,
+    "reopenedRows": 1597,
+    "contextVerified": true,
+    "policyValidated": true,
+    "fp32TableBytes": 6631721816
+  }
+]

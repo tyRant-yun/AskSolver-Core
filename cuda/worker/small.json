@@ -1,0 +1,11 @@
+{
+  "format": "riverline-resident-flop/1",
+  "board": ["8h", "7d", "2c"],
+  "pot": 2000, "stack": 9000, "minBet": 100,
+  "ranges": [{"KdAc": 0.25, "3d4d": 1}, {"AhJs": 1, "5c6c": 0.3, "4d3d": 0.1}],
+  "streetMenus": {
+    "flop": [{"bet":"33%,75%","raise":"60%"},{"bet":"33%,75%","raise":"60%"}],
+    "turn": [{"bet":"50%,75%","raise":"60%"},{"bet":"50%,75%","raise":"60%"}],
+    "river": [{"bet":"33%,75%","raise":"60%"},{"bet":"75%,100%","raise":"60%"}]
+  }
+}

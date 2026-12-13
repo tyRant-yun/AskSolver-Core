@@ -1,0 +1,252 @@
+.version 6.4
+.target sm_52
+.address_size 64
+
+// One thread per opponent combo; one grid Y row per edge of a depth.
+.visible .entry propagate(
+    .param .u64 reach, .param .u64 edges, .param .u64 policy, .param .u32 width, .param .u32 implicit_policy)
+{
+    .reg .pred %p<3>;
+    .reg .b32 %r<16>;
+    .reg .b64 %d<10>;
+    .reg .f32 %f<3>;
+    .reg .pred %implicit,%positive,%finished;
+    .reg .u32 %mode,%arity,%start,%a,%idx,%stride;
+    .reg .u64 %off,%ptr;
+    .reg .f32 %sum,%one_action;
+
+    ld.param.u64 %d0, [reach];
+    ld.param.u64 %d1, [edges];
+    ld.param.u64 %d2, [policy];
+    ld.param.u32 %r0, [width];
+    mov.u32 %r1, %ctaid.x;
+    mov.u32 %r2, %ntid.x;
+    mov.u32 %r3, %tid.x;
+    mad.lo.u32 %r4, %r1, %r2, %r3;
+    setp.ge.u32 %p0, %r4, %r0;
+    @%p0 bra F_end;
+
+    mov.u32 %r5, %ctaid.y;
+    ld.param.u32 %mode,[implicit_policy];
+    setp.ne.u32 %implicit,%mode,0;
+    selp.u32 %stride,20,12,%implicit;
+    mul.wide.u32 %d3, %r5, %stride;
+    add.u64 %d4, %d1, %d3;
+    ld.global.u32 %r6, [%d4];
+    ld.global.u32 %r7, [%d4+4];
+    ld.global.s32 %r8, [%d4+8];
+    add.u32 %r9, %r6, %r4;
+    mul.wide.u32 %d5, %r9, 4;
+    add.u64 %d6, %d0, %d5;
+    ld.global.f32 %f0, [%d6];
+    setp.lt.s32 %p1, %r8, 0;
+    @%p1 bra F_store;
+    add.u32 %r10, %r8, %r4;
+    mul.wide.u32 %d7, %r10, 4;
+    add.u64 %d8, %d2, %d7;
+    ld.global.f32 %f1, [%d8];
+    @!%implicit bra F_weight;
+    ld.global.u32 %start,[%d4+12];
+    ld.global.u32 %arity,[%d4+16];
+    add.u32 %start,%start,%r4;
+    mov.u32 %a,0;
+    mov.f32 %sum,0f00000000;
+F_sum:
+    setp.ge.u32 %finished,%a,%arity;
+    @%finished bra F_normalize;
+    mad.lo.u32 %idx,%a,%r0,%start;
+    mul.wide.u32 %off,%idx,4;
+    add.u64 %ptr,%d2,%off;
+    ld.global.f32 %one_action,[%ptr];
+    add.rn.f32 %sum,%sum,%one_action;
+    add.u32 %a,%a,1;
+    bra F_sum;
+F_normalize:
+    setp.gt.f32 %positive,%sum,0f00000000;
+    @%positive div.rn.f32 %f1,%f1,%sum;
+    @!%positive cvt.rn.f32.u32 %one_action,%arity;
+    @!%positive div.rn.f32 %f1,0f3f800000,%one_action;
+F_weight:
+    mul.rn.f32 %f0, %f0, %f1;
+F_store:
+    add.u32 %r11, %r7, %r4;
+    mul.wide.u32 %d5, %r11, 4;
+    add.u64 %d9, %d0, %d5;
+    st.global.f32 [%d9], %f0;
+F_end:
+    ret;
+}
+
+// Convert blocker-aware terminal triples to seat-relative chip values.
+.visible .entry terminal_values(
+    .param .u64 triples, .param .u64 columns, .param .u64 multipliers,
+    .param .u64 ev, .param .u64 br, .param .u32 width, .param .u32 store_br)
+{
+    .reg .pred %p<2>;
+    .reg .b32 %r<12>;
+    .reg .b64 %d<13>;
+    .reg .f32 %f<4>;
+    ld.param.u64 %d0, [triples];
+    ld.param.u64 %d1, [columns];
+    ld.param.u64 %d2, [multipliers];
+    ld.param.u64 %d3, [ev];
+    ld.param.u64 %d4, [br];
+    ld.param.u32 %r0, [width];
+    mov.u32 %r1, %ctaid.x;
+    mov.u32 %r2, %ntid.x;
+    mov.u32 %r3, %tid.x;
+    mad.lo.u32 %r4, %r1, %r2, %r3;
+    setp.ge.u32 %p0, %r4, %r0;
+    @%p0 bra T_end;
+    mov.u32 %r5, %ctaid.y;
+    mul.wide.u32 %d5, %r5, 4;
+    add.u64 %d6, %d1, %d5;
+    add.u64 %d7, %d2, %d5;
+    ld.global.u32 %r6, [%d6];
+    ld.global.f32 %f0, [%d7];
+    mad.lo.u32 %r7, %r5, %r0, %r4;
+    mad.lo.u32 %r8, %r7, 3, %r6;
+    mul.wide.u32 %d8, %r8, 4;
+    add.u64 %d9, %d0, %d8;
+    ld.global.f32 %f1, [%d9];
+    mul.rn.f32 %f2, %f0, %f1;
+    mul.wide.u32 %d10, %r7, 4;
+    add.u64 %d11, %d3, %d10;
+    add.u64 %d12, %d4, %d10;
+    st.global.f32 [%d11], %f2;
+    ld.param.u32 %r9, [store_br];
+    setp.ne.u32 %p1, %r9, 0;
+    @%p1 st.global.f32 [%d12], %f2;
+T_end:
+    ret;
+}
+
+// EV averages legal hero actions. BR maximizes them; opponent edges are
+// summed in both passes because their probabilities already entered reach.
+.visible .entry reduce_level(
+    .param .u64 ev, .param .u64 br, .param .u64 nodes, .param .u64 edges,
+    .param .u64 policy, .param .u32 width, .param .u32 store_br, .param .u32 implicit_policy)
+{
+    .reg .pred %p<5>;
+    .reg .b32 %r<21>;
+    .reg .b64 %d<20>;
+    .reg .f32 %f<9>;
+    .reg .pred %implicit,%positive,%finished;
+    .reg .u32 %mode,%start,%a,%idx;
+    .reg .u64 %off,%ptr;
+    .reg .f32 %sum,%one_action,%fallback;
+    ld.param.u64 %d0, [ev];
+    ld.param.u64 %d1, [br];
+    ld.param.u64 %d2, [nodes];
+    ld.param.u64 %d3, [edges];
+    ld.param.u64 %d4, [policy];
+    ld.param.u32 %r0, [width];
+    mov.u32 %r1, %ctaid.x;
+    mov.u32 %r2, %ntid.x;
+    mov.u32 %r3, %tid.x;
+    mad.lo.u32 %r4, %r1, %r2, %r3;
+    setp.ge.u32 %p0, %r4, %r0;
+    @%p0 bra B_end;
+    mov.u32 %r5, %ctaid.y;
+    mul.wide.u32 %d5, %r5, 16;
+    add.u64 %d6, %d2, %d5;
+    ld.global.u32 %r6, [%d6];
+    ld.global.u32 %r7, [%d6+4];
+    ld.global.u32 %r8, [%d6+8];
+    ld.global.u32 %r9, [%d6+12];
+    setp.ne.u32 %p1, %r9, 0;
+    ld.param.u32 %r17, [store_br];
+    setp.ne.u32 %p3, %r17, 0;
+    mov.f32 %f0, 0f00000000;
+    selp.f32 %f1, 0fFF800000, 0f00000000, %p1;
+    ld.param.u32 %mode,[implicit_policy];
+    setp.ne.u32 %implicit,%mode,0;
+    @!%implicit bra B_init;
+    @!%p1 bra B_init;
+    mul.wide.u32 %off,%r7,8;
+    add.u64 %ptr,%d3,%off;
+    ld.global.u32 %start,[%ptr+4];
+    add.u32 %start,%start,%r4;
+    mov.u32 %a,0;
+    mov.f32 %sum,0f00000000;
+B_sum:
+    setp.ge.u32 %finished,%a,%r8;
+    @%finished bra B_normalize;
+    mad.lo.u32 %idx,%a,%r0,%start;
+    mul.wide.u32 %off,%idx,4;
+    add.u64 %ptr,%d4,%off;
+    ld.global.f32 %one_action,[%ptr];
+    add.rn.f32 %sum,%sum,%one_action;
+    add.u32 %a,%a,1;
+    bra B_sum;
+B_normalize:
+    setp.gt.f32 %positive,%sum,0f00000000;
+    @!%positive cvt.rn.f32.u32 %one_action,%r8;
+    @!%positive div.rn.f32 %fallback,0f3f800000,%one_action;
+B_init:
+    mov.u32 %r10, 0;
+B_loop:
+    setp.ge.u32 %p2, %r10, %r8;
+    @%p2 bra B_store;
+    add.u32 %r11, %r7, %r10;
+    mul.wide.u32 %d7, %r11, 8;
+    add.u64 %d8, %d3, %d7;
+    ld.global.u32 %r12, [%d8];
+    ld.global.u32 %r13, [%d8+4];
+    add.u32 %r14, %r12, %r4;
+    mul.wide.u32 %d9, %r14, 4;
+    add.u64 %d10, %d0, %d9;
+    add.u64 %d11, %d1, %d9;
+    ld.global.f32 %f2, [%d10];
+    @%p3 ld.global.f32 %f3, [%d11];
+    @!%p1 bra B_opp;
+    add.u32 %r15, %r13, %r4;
+    mul.wide.u32 %d12, %r15, 4;
+    add.u64 %d13, %d4, %d12;
+    ld.global.f32 %f4, [%d13];
+    @!%implicit bra B_mix;
+    @%positive div.rn.f32 %f4,%f4,%sum;
+    @!%positive mov.f32 %f4,%fallback;
+B_mix:
+    fma.rn.f32 %f0, %f2, %f4, %f0;
+    @%p3 max.f32 %f1, %f1, %f3;
+    bra B_next;
+B_opp:
+    add.rn.f32 %f0, %f0, %f2;
+    @%p3 add.rn.f32 %f1, %f1, %f3;
+B_next:
+    add.u32 %r10, %r10, 1;
+    bra B_loop;
+B_store:
+    add.u32 %r16, %r6, %r4;
+    mul.wide.u32 %d14, %r16, 4;
+    add.u64 %d15, %d0, %d14;
+    add.u64 %d16, %d1, %d14;
+    st.global.f32 [%d15], %f0;
+    @%p3 st.global.f32 [%d16], %f1;
+B_end:
+    ret;
+}
+
+// Seed each weighted root when the prior pass has reused its arena.
+.visible .entry seed_weighted_root(.param .u64 root, .param .u64 weights, .param .u32 width)
+{
+ .reg .pred %done;
+ .reg .u32 %r<6>;
+ .reg .u64 %d<5>;
+ mov.u32 %r0,%ctaid.x;
+ mov.u32 %r1,%ntid.x;
+ mov.u32 %r2,%tid.x;
+ mad.lo.u32 %r3,%r0,%r1,%r2;
+ ld.param.u32 %r4,[width];
+ setp.ge.u32 %done,%r3,%r4;
+ @%done ret;
+ ld.param.u64 %d0,[root];
+ ld.param.u64 %d1,[weights];
+ mul.wide.u32 %d2,%r3,4;
+ add.u64 %d3,%d0,%d2;
+ add.u64 %d4,%d1,%d2;
+ ld.global.u32 %r5,[%d4];
+ st.global.u32 [%d3],%r5;
+ ret;
+}
