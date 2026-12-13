@@ -2,6 +2,9 @@
 
 # Riverline Solver：单挑德州扑克翻后求解器
 
+
+[最新 CUDA 研究基线](benchmarks/resident_two/README.md)：235 万节点完整三街全显存常驻，实测峰值 8.775 GiB；含精度取舍与证据边界。
+
 [English](README.md) · **简体中文**
 
 [![设计与取舍](docs/assets/nav-design.zh-CN.svg)](docs/README.md#工程主线) [![基准图集](docs/assets/nav-benchmark.zh-CN.svg)](benchmarks/README.zh-CN.md) [![本地复现](docs/assets/nav-reproduce.zh-CN.svg)](#复现)
@@ -14,7 +17,7 @@ Riverline 研究单挑无限注德州扑克（HU NLHE）的翻后求解。给定
 
 **在不缩减范围、不简化行动树、不放宽精度门槛的前提下，哪些实现选择能降低时间和内存成本？** 我们固定牌面、权重和实际合法行动，分别测训练、验算、写档和首次查询。每轮更快、先达到精度、先拿到可读策略，是三个不同的结论。
 
-本仓库是独立 Rust 研究内核，不是桌面客户端。CPU 有河牌、转牌至河牌和受限三街路径；CUDA 只验证了部分计算环节。规模可数、质量达标、可重开查询也应分开报告。
+本仓库是独立 Rust 研究内核，不是桌面客户端。CPU 有河牌、转牌至河牌和受限三街路径；CUDA 实验已完整训练部分三街树，但不是通用生产 GPU 解算器。规模可数、质量达标、可重开查询也应分开报告。
 
 ## 实测结果
 

@@ -1,0 +1,14 @@
+case,scope,round,half_nashconv_cbb,half_nashconv_pct_root_pot
+bb_flop_plus_half,flop_to_river,4,1544.8712727177362,77.24356363588682
+bb_flop_plus_half,flop_to_river,96,39.323931783894295,1.9661965891947148
+bb_flop_plus_half,flop_to_river,160,17.102332216970865,0.8551166108485433
+bb_flop_plus_half,flop_to_river,192,12.664653292208001,0.6332326646104001
+bb_flop_plus_half,flop_to_river,208,11.121836350486149,0.5560918175243075
+bb_flop_plus_half,flop_to_river,224,9.921953940351486,0.4960976970175743
+six_two_conditional,turn_to_river,4,1701.555801538175,85.07779007690876
+six_two_conditional,turn_to_river,24,280.5971433841897,14.029857169209484
+six_two_conditional,turn_to_river,64,108.56375764226338,5.4281878821131695
+six_two_conditional,turn_to_river,128,41.432788830002075,2.071639441500104
+six_two_conditional,turn_to_river,224,18.15347038530425,0.9076735192652124
+six_two_conditional,turn_to_river,320,10.310619700566651,0.5155309850283325
+six_two_conditional,turn_to_river,448,6.92386179471881,0.34619308973594054

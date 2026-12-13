@@ -1,5 +1,8 @@
 # Riverline Solver benchmarks
 
+
+[Resident two-size three-street baseline](resident_two/README.en.md) · [Earlier GPU expansion stage](GPU-EXPANSION-STAGE-20261213.md)
+
 **English** · [简体中文](README.zh-CN.md) · [Project home](../README.md) · [Baseline identities](BASELINES.md)
 
 [Wide three-street CUDA research](GPU-WIDE-THREE-STREET-20261212.md): layout, terminal kernels, matched capacity and convergence, plus limits.

@@ -2,6 +2,9 @@
 
 # Experiment index / 实验索引
 
+
+[Device-resident two-size baseline / 双尺度全显存基线](../../benchmarks/resident_two/README.en.md) · [中文](../../benchmarks/resident_two/README.md) · [Earlier GPU expansion stage / 此前 GPU 扩展](../../benchmarks/GPU-EXPANSION-STAGE-20261213.md)
+
 [工程导航 / Engineering guide](../README.md) · [Benchmark atlas](../../benchmarks/README.md) · [中文图集](../../benchmarks/README.zh-CN.md) · [JSON catalog](catalog.json)
 
 按工程阶段查找报告；稳定编号连接结论、图和机器可读数据。实测、结构清点、未达标和未测是不同状态；图表可重绘也不表示原始试验可复跑。 / Browse by engineering stage. A reproducible chart is not necessarily a reproducible timing run.

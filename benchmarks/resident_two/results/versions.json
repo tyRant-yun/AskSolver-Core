@@ -1,0 +1,367 @@
+{
+  "base": "757b2861d20826a859111a4fadf4dab9b83b5ee2",
+  "parent": {
+    "collect.py": "579d667729239ad4e88f7505bbd76596284caca5341c89bbd850c75d175c9d26",
+    "costs.py": "06c673389abc56e9a15272cce0b88e87ac02218c01199c4ca4003ffe0be89957",
+    "estimate.py": "996bc6c9663f8b7f6600b76a3fe41dc7fbfecf3023cdc3905907b0276a198ec1",
+    "experiment.py": "64424dec56fa6d1009bbcf98ddde28a1299f25c1ce1b2083219a5ec6e947ec94",
+    "figure.py": "d85a0df779a751d17edae940229af37cfb35abea130f6b5e5eb8e5acc42bb656",
+    "guard.py": "456c20b2eba6e5b0bdfd8f4d8dcbd91bce910fc066ec98b3b7144582b7780469",
+    "judge.cpp": "64151e480cc6795076ab62ab6ef7308b03569df453bebfbad17f6266ff91ac3f",
+    "judge.py": "c5d5b4c601168dcc3c1551628092cf442baee19441ad7e88bbee133ca7b1da4e",
+    "menu.py": "3f5339f68643a601cef644df6e8464ccafaeb7c2e290f3c32d5635f130e94608",
+    "prepare.py": "8d35605af49e5f0c5f7cd982b291c19ad402253bef1a32c5031ac7e47cd4f387",
+    "proof.py": "51a6c19fd4406026efc0acb8a1752ab91e848c864a853ca2f6b5ced1ff14e64f",
+    "reproduce.py": "7499a11d2379b3e9f81fbd5c8fffb18c39ab948696f5aac9a2b1c4054966ce30",
+    "resident.py": "13c30f530ba62e3e7ace947f18164da01be0c7914d15872899a44f8caa5118af",
+    "shape.py": "cf4fbb5dd73d83d5b2aaccce615a52c7d564525c78b6ca7a628da801fb74d230",
+    "source.json": "d89ee5c4f6718d0e39947b8195d310bf61296ece721907d2792c1d387a4b2bf6",
+    "test_shape.py": "0d3b0f385c45177af4f7aee32a90f0ff3d5a06623c8ad338c69d7cac96c6120d"
+  },
+  "local": {
+    "decode.dll": "0eacf4614735fbce6e5ba805298e91e0820d9e8e07f6fc344fd6542217ddf465",
+    "lines.dll": "fe4da9b73e67a4fb7f352282d4718c00a8b8a9f3c0332fad911cccb2440d2035",
+    "sizes.dll": "d2345cb621cec8045a866a0f9b738e8ccdaa015a90d9c5fd10f5be539b75ffec"
+  },
+  "seconds": 2249.483042900003,
+  "jobs": {
+    "120-120-0-0-pre": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10664, 35, 32",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "0ee279e696714c33830b6b09b1b79c3461f2d23c7be892f7dcce64badb59e938",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "rules.py": "22680bce15bf17e681a564ecaaa8aaa5f4b5255887bd66b924666f25af500ea1",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "dba28b6ebde688594da4f795d9f6fe05cd2e186dc485f24f3e44364fc448c96c"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "75-75-0-0-pre": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10738, 35, 16",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "0ee279e696714c33830b6b09b1b79c3461f2d23c7be892f7dcce64badb59e938",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "rules.py": "22680bce15bf17e681a564ecaaa8aaa5f4b5255887bd66b924666f25af500ea1",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "d3a95e5676dc9e17c33b90e938589c7b1004f6dbf68f97e527cc12d0ad7ae460"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "75-75-1-0-pre": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10580, 35, 17",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "0ee279e696714c33830b6b09b1b79c3461f2d23c7be892f7dcce64badb59e938",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "rules.py": "22680bce15bf17e681a564ecaaa8aaa5f4b5255887bd66b924666f25af500ea1",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "d3a95e5676dc9e17c33b90e938589c7b1004f6dbf68f97e527cc12d0ad7ae460"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "100-100-0-0-pre": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10598, 37, 3",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "0ee279e696714c33830b6b09b1b79c3461f2d23c7be892f7dcce64badb59e938",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "rules.py": "22680bce15bf17e681a564ecaaa8aaa5f4b5255887bd66b924666f25af500ea1",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "d3a95e5676dc9e17c33b90e938589c7b1004f6dbf68f97e527cc12d0ad7ae460"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "U-U-1-0-pre": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10754, 37, 2",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "0ee279e696714c33830b6b09b1b79c3461f2d23c7be892f7dcce64badb59e938",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "rules.py": "22680bce15bf17e681a564ecaaa8aaa5f4b5255887bd66b924666f25af500ea1",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "d3a95e5676dc9e17c33b90e938589c7b1004f6dbf68f97e527cc12d0ad7ae460"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "120-120-0-8-test": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10717, 35, 19",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "643ef9540accb694a5b3a5c5d2b28e6992689354b5fd3d1bb937aebc01d8ca38",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "rules.py": "22680bce15bf17e681a564ecaaa8aaa5f4b5255887bd66b924666f25af500ea1",
+        "verify.py": "2e187fb771321a7d9689353fe55a008285f31a878b23091a0f6eb355d292afc4",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "a6e41f4df04498633415117d7cf89e97facc46d14a488f3bcbb8e5962740fe82"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "120-120-0-8-smoke": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10773, 36, 23",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "643ef9540accb694a5b3a5c5d2b28e6992689354b5fd3d1bb937aebc01d8ca38",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "rules.py": "22680bce15bf17e681a564ecaaa8aaa5f4b5255887bd66b924666f25af500ea1",
+        "verify.py": "2e187fb771321a7d9689353fe55a008285f31a878b23091a0f6eb355d292afc4",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "266f95d8d9e743d7fbc411cba420dfe605512177db5d4bc1fcf604e6bee75ba7"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "120-120-0-256-save": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10745, 39, 25",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "643ef9540accb694a5b3a5c5d2b28e6992689354b5fd3d1bb937aebc01d8ca38",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "rules.py": "22680bce15bf17e681a564ecaaa8aaa5f4b5255887bd66b924666f25af500ea1",
+        "verify.py": "2e187fb771321a7d9689353fe55a008285f31a878b23091a0f6eb355d292afc4",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "266f95d8d9e743d7fbc411cba420dfe605512177db5d4bc1fcf604e6bee75ba7"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "120-120-1-256-diff": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10802, 43, 20",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "643ef9540accb694a5b3a5c5d2b28e6992689354b5fd3d1bb937aebc01d8ca38",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "rules.py": "22680bce15bf17e681a564ecaaa8aaa5f4b5255887bd66b924666f25af500ea1",
+        "verify.py": "2e187fb771321a7d9689353fe55a008285f31a878b23091a0f6eb355d292afc4",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "266f95d8d9e743d7fbc411cba420dfe605512177db5d4bc1fcf604e6bee75ba7"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "U-U-1-256-union": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10785, 40, 23",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "71ec436ebe8fe51ca6539cec19709e8dcbb868ad24f2b7bfd751d7262fcbe59a",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "diagnostic.py": "ee65c4c827935187493bf939db9c6b015853f5d14afa46d6d755d800de7c3181",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "rules.py": "2fa9b0dd66bab5f5fe26e000b6097055162930c84e8dd66d4e0c34d07b238ecb",
+        "test_rules.py": "7e04ecc384d95fc9f13b36bf61605df9ac9b296c7a51bd0b5549ff1b272f6fce",
+        "verify.py": "d3f7837d5d8fe466f11ac4a93204e01d6ce8f8871808ecd8c594c36078713b0f",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "266f95d8d9e743d7fbc411cba420dfe605512177db5d4bc1fcf604e6bee75ba7"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "75-75-1-256-main": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10812, 41, 19",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "71ec436ebe8fe51ca6539cec19709e8dcbb868ad24f2b7bfd751d7262fcbe59a",
+        "collect.py": "43b2d89489fda09413cf76fe4bd1def23883a93b6101b482bdddf1ef677a1cbe",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "diagnostic.py": "ee65c4c827935187493bf939db9c6b015853f5d14afa46d6d755d800de7c3181",
+        "hands.py": "400b581ca1fec329faae6af53d2ae60973a968d89b93e484d8c1cdac80f9cb43",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "rules.py": "2fa9b0dd66bab5f5fe26e000b6097055162930c84e8dd66d4e0c34d07b238ecb",
+        "test_rules.py": "7e04ecc384d95fc9f13b36bf61605df9ac9b296c7a51bd0b5549ff1b272f6fce",
+        "verify.py": "9705a12798276c143a22e884e0ab7fb568cfdd4174c274a181a3f3eb89593bd7",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "f877f80a8e8e67ffa8a7f37679a7100768a68bbc65f779b93f4aa06338d33bdf"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "100-100-0-256-main": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10815, 43, 20",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "71ec436ebe8fe51ca6539cec19709e8dcbb868ad24f2b7bfd751d7262fcbe59a",
+        "collect.py": "1082ae20e110b77fcd44b6a992aa39c7349ea9ec889930de2ed87077f40d4bc0",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "diagnostic.py": "ee65c4c827935187493bf939db9c6b015853f5d14afa46d6d755d800de7c3181",
+        "hands.py": "400b581ca1fec329faae6af53d2ae60973a968d89b93e484d8c1cdac80f9cb43",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "opportunity.py": "ce36d196a5afdfa010e5dbcf4b72294abf7b82163c352a321f9449c4798750c9",
+        "rules.py": "2fa9b0dd66bab5f5fe26e000b6097055162930c84e8dd66d4e0c34d07b238ecb",
+        "test_rules.py": "7e04ecc384d95fc9f13b36bf61605df9ac9b296c7a51bd0b5549ff1b272f6fce",
+        "verify.py": "9705a12798276c143a22e884e0ab7fb568cfdd4174c274a181a3f3eb89593bd7",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "f877f80a8e8e67ffa8a7f37679a7100768a68bbc65f779b93f4aa06338d33bdf"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "75-U-1-256-judge": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10798, 41, 35",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "71ec436ebe8fe51ca6539cec19709e8dcbb868ad24f2b7bfd751d7262fcbe59a",
+        "collect.py": "1082ae20e110b77fcd44b6a992aa39c7349ea9ec889930de2ed87077f40d4bc0",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "diagnostic.py": "ee65c4c827935187493bf939db9c6b015853f5d14afa46d6d755d800de7c3181",
+        "hands.py": "400b581ca1fec329faae6af53d2ae60973a968d89b93e484d8c1cdac80f9cb43",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "opportunity.py": "ce36d196a5afdfa010e5dbcf4b72294abf7b82163c352a321f9449c4798750c9",
+        "rules.py": "2fa9b0dd66bab5f5fe26e000b6097055162930c84e8dd66d4e0c34d07b238ecb",
+        "test_rules.py": "7e04ecc384d95fc9f13b36bf61605df9ac9b296c7a51bd0b5549ff1b272f6fce",
+        "verify.py": "9705a12798276c143a22e884e0ab7fb568cfdd4174c274a181a3f3eb89593bd7",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "f877f80a8e8e67ffa8a7f37679a7100768a68bbc65f779b93f4aa06338d33bdf"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "U-75-1-256-judge": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10807, 42, 29",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "71ec436ebe8fe51ca6539cec19709e8dcbb868ad24f2b7bfd751d7262fcbe59a",
+        "collect.py": "1082ae20e110b77fcd44b6a992aa39c7349ea9ec889930de2ed87077f40d4bc0",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "diagnostic.py": "ee65c4c827935187493bf939db9c6b015853f5d14afa46d6d755d800de7c3181",
+        "hands.py": "400b581ca1fec329faae6af53d2ae60973a968d89b93e484d8c1cdac80f9cb43",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "opportunity.py": "ce36d196a5afdfa010e5dbcf4b72294abf7b82163c352a321f9449c4798750c9",
+        "rules.py": "2fa9b0dd66bab5f5fe26e000b6097055162930c84e8dd66d4e0c34d07b238ecb",
+        "test_rules.py": "7e04ecc384d95fc9f13b36bf61605df9ac9b296c7a51bd0b5549ff1b272f6fce",
+        "verify.py": "9705a12798276c143a22e884e0ab7fb568cfdd4174c274a181a3f3eb89593bd7",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "f877f80a8e8e67ffa8a7f37679a7100768a68bbc65f779b93f4aa06338d33bdf"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "120-U-1-256-judge": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10808, 42, 19",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "71ec436ebe8fe51ca6539cec19709e8dcbb868ad24f2b7bfd751d7262fcbe59a",
+        "collect.py": "1082ae20e110b77fcd44b6a992aa39c7349ea9ec889930de2ed87077f40d4bc0",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "diagnostic.py": "ee65c4c827935187493bf939db9c6b015853f5d14afa46d6d755d800de7c3181",
+        "hands.py": "400b581ca1fec329faae6af53d2ae60973a968d89b93e484d8c1cdac80f9cb43",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "opportunity.py": "ce36d196a5afdfa010e5dbcf4b72294abf7b82163c352a321f9449c4798750c9",
+        "plots.py": "db9ed6dbfcbe51ca1e8b3a919dded05130ac70127fb652050ecbd58c3825c640",
+        "replay.py": "4b932509801491aac2a9072dc7649e6c19b0beeea7da0e7ddadc63f367918af9",
+        "rules.py": "2fa9b0dd66bab5f5fe26e000b6097055162930c84e8dd66d4e0c34d07b238ecb",
+        "test_rules.py": "7e04ecc384d95fc9f13b36bf61605df9ac9b296c7a51bd0b5549ff1b272f6fce",
+        "verify.py": "9705a12798276c143a22e884e0ab7fb568cfdd4174c274a181a3f3eb89593bd7",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "f877f80a8e8e67ffa8a7f37679a7100768a68bbc65f779b93f4aa06338d33bdf"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "U-120-1-256-judge": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10805, 43, 36",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "71ec436ebe8fe51ca6539cec19709e8dcbb868ad24f2b7bfd751d7262fcbe59a",
+        "collect.py": "1082ae20e110b77fcd44b6a992aa39c7349ea9ec889930de2ed87077f40d4bc0",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "diagnostic.py": "ee65c4c827935187493bf939db9c6b015853f5d14afa46d6d755d800de7c3181",
+        "hands.py": "263aa26e36d76eac8bba62ed47112c7ad10a524e81551557ddeedf8212580ab4",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "opportunity.py": "ce36d196a5afdfa010e5dbcf4b72294abf7b82163c352a321f9449c4798750c9",
+        "plots.py": "db9ed6dbfcbe51ca1e8b3a919dded05130ac70127fb652050ecbd58c3825c640",
+        "replay.py": "4b932509801491aac2a9072dc7649e6c19b0beeea7da0e7ddadc63f367918af9",
+        "rules.py": "a1ae6ad9a4e0c93fe8cdf682c99721589508035889701e75435fc2eac12b332e",
+        "sizing.py": "3ecd474b294de7c17b7249e27c004114137cf5f6586a773cd430093778bb27cf",
+        "test_rules.py": "eefa63c193b10910da32a895c87b357b783703a61c5569d8061eca41f5421cc8",
+        "verify.py": "e6f1681dc8f5f247e10e6cfcfd7b177e365580b4a175205e503071301f528c4d",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "f877f80a8e8e67ffa8a7f37679a7100768a68bbc65f779b93f4aa06338d33bdf"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "100-U-1-256-judge": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10808, 42, 25",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "71ec436ebe8fe51ca6539cec19709e8dcbb868ad24f2b7bfd751d7262fcbe59a",
+        "collect.py": "f91a9f5cabe4111cee2a53b4efd06a9f4313cc7a57323d33da3aa6eeeb30c2b0",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "diagnostic.py": "ee65c4c827935187493bf939db9c6b015853f5d14afa46d6d755d800de7c3181",
+        "hands.py": "263aa26e36d76eac8bba62ed47112c7ad10a524e81551557ddeedf8212580ab4",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "opportunity.py": "ce36d196a5afdfa010e5dbcf4b72294abf7b82163c352a321f9449c4798750c9",
+        "plots.py": "2c2f33e30f09c0d70cc5c2d38f3b950668ec0679d782ec4df2f4b4e974570861",
+        "replay.py": "577e7b14a9a9c44ee7a12e4855beeab93059c48b4c70733d70ce2c9d09f9d9d8",
+        "rules.py": "a1ae6ad9a4e0c93fe8cdf682c99721589508035889701e75435fc2eac12b332e",
+        "sizing.py": "3ecd474b294de7c17b7249e27c004114137cf5f6586a773cd430093778bb27cf",
+        "test_rules.py": "eefa63c193b10910da32a895c87b357b783703a61c5569d8061eca41f5421cc8",
+        "verify.py": "e6f1681dc8f5f247e10e6cfcfd7b177e365580b4a175205e503071301f528c4d",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "f877f80a8e8e67ffa8a7f37679a7100768a68bbc65f779b93f4aa06338d33bdf"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "U-100-1-256-judge": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10809, 42, 22",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "71ec436ebe8fe51ca6539cec19709e8dcbb868ad24f2b7bfd751d7262fcbe59a",
+        "collect.py": "f91a9f5cabe4111cee2a53b4efd06a9f4313cc7a57323d33da3aa6eeeb30c2b0",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "diagnostic.py": "ee65c4c827935187493bf939db9c6b015853f5d14afa46d6d755d800de7c3181",
+        "hands.py": "263aa26e36d76eac8bba62ed47112c7ad10a524e81551557ddeedf8212580ab4",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "opportunity.py": "ce36d196a5afdfa010e5dbcf4b72294abf7b82163c352a321f9449c4798750c9",
+        "plots.py": "2c2f33e30f09c0d70cc5c2d38f3b950668ec0679d782ec4df2f4b4e974570861",
+        "replay.py": "577e7b14a9a9c44ee7a12e4855beeab93059c48b4c70733d70ce2c9d09f9d9d8",
+        "rules.py": "a1ae6ad9a4e0c93fe8cdf682c99721589508035889701e75435fc2eac12b332e",
+        "sizing.py": "3ecd474b294de7c17b7249e27c004114137cf5f6586a773cd430093778bb27cf",
+        "test_rules.py": "eefa63c193b10910da32a895c87b357b783703a61c5569d8061eca41f5421cc8",
+        "verify.py": "e6f1681dc8f5f247e10e6cfcfd7b177e365580b4a175205e503071301f528c4d",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "f877f80a8e8e67ffa8a7f37679a7100768a68bbc65f779b93f4aa06338d33bdf"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "U-S-1-256-explore": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10808, 40, 31",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "71ec436ebe8fe51ca6539cec19709e8dcbb868ad24f2b7bfd751d7262fcbe59a",
+        "collect.py": "f91a9f5cabe4111cee2a53b4efd06a9f4313cc7a57323d33da3aa6eeeb30c2b0",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "diagnostic.py": "ee65c4c827935187493bf939db9c6b015853f5d14afa46d6d755d800de7c3181",
+        "hands.py": "263aa26e36d76eac8bba62ed47112c7ad10a524e81551557ddeedf8212580ab4",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "opportunity.py": "ce36d196a5afdfa010e5dbcf4b72294abf7b82163c352a321f9449c4798750c9",
+        "plots.py": "2c2f33e30f09c0d70cc5c2d38f3b950668ec0679d782ec4df2f4b4e974570861",
+        "replay.py": "577e7b14a9a9c44ee7a12e4855beeab93059c48b4c70733d70ce2c9d09f9d9d8",
+        "rules.py": "a1ae6ad9a4e0c93fe8cdf682c99721589508035889701e75435fc2eac12b332e",
+        "sizing.py": "3ecd474b294de7c17b7249e27c004114137cf5f6586a773cd430093778bb27cf",
+        "test_rules.py": "eefa63c193b10910da32a895c87b357b783703a61c5569d8061eca41f5421cc8",
+        "verify.py": "e6f1681dc8f5f247e10e6cfcfd7b177e365580b4a175205e503071301f528c4d",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "f877f80a8e8e67ffa8a7f37679a7100768a68bbc65f779b93f4aa06338d33bdf"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    },
+    "75-S-0-256-explore": {
+      "device": "NVIDIA GeForce RTX 4070 SUPER, 610.88, 10818, 43, 30",
+      "python": "3.13.14",
+      "code": {
+        "bind.py": "71ec436ebe8fe51ca6539cec19709e8dcbb868ad24f2b7bfd751d7262fcbe59a",
+        "collect.py": "f91a9f5cabe4111cee2a53b4efd06a9f4313cc7a57323d33da3aa6eeeb30c2b0",
+        "decode.cpp": "18b810fde3c6013d27206dbe2c782994c7ad41675356946f665923840112eda2",
+        "diagnostic.py": "ee65c4c827935187493bf939db9c6b015853f5d14afa46d6d755d800de7c3181",
+        "hands.py": "263aa26e36d76eac8bba62ed47112c7ad10a524e81551557ddeedf8212580ab4",
+        "kernels.py": "e249e0a4abb4972b53a1166144771f308184c4300046c39d7040afe53e246316",
+        "opportunity.py": "ce36d196a5afdfa010e5dbcf4b72294abf7b82163c352a321f9449c4798750c9",
+        "plots.py": "2c2f33e30f09c0d70cc5c2d38f3b950668ec0679d782ec4df2f4b4e974570861",
+        "replay.py": "577e7b14a9a9c44ee7a12e4855beeab93059c48b4c70733d70ce2c9d09f9d9d8",
+        "rules.py": "a1ae6ad9a4e0c93fe8cdf682c99721589508035889701e75435fc2eac12b332e",
+        "sizing.py": "3ecd474b294de7c17b7249e27c004114137cf5f6586a773cd430093778bb27cf",
+        "test_rules.py": "eefa63c193b10910da32a895c87b357b783703a61c5569d8061eca41f5421cc8",
+        "verify.py": "e6f1681dc8f5f247e10e6cfcfd7b177e365580b4a175205e503071301f528c4d",
+        "watch.py": "b4c4949efc7d234005284f96cc30416c304781ab46011dcbe5ea9237df9518e0",
+        "worker.py": "f877f80a8e8e67ffa8a7f37679a7100768a68bbc65f779b93f4aa06338d33bdf"
+      },
+      "ptx": "a6615d6beda9dd574b1694ee5053d17573b7ff44d447e0f8b2f70bc3c8967a10"
+    }
+  }
+}
