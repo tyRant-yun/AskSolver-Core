@@ -3,7 +3,7 @@
 # Riverline Solver：单挑德州扑克翻后求解器
 
 
-[GPU 扩树阶段](benchmarks/GPU-EXPANSION-STAGE-20261213.zh-CN.md)：327 万节点三街实算、六尺度条件转牌/河牌解，以及尚待完成的 10 GiB 验收目标。
+[最新 CUDA 研究基线](benchmarks/resident_two/README.md)：235 万节点完整三街全显存常驻，实测峰值 8.775 GiB；含精度取舍与证据边界。
 
 [English](README.md) · **简体中文**
 

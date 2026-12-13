@@ -3,7 +3,7 @@
 # Riverline Solver: heads-up no-limit hold’em postflop research
 
 
-[GPU expansion stage](benchmarks/GPU-EXPANSION-STAGE-20261213.md): a measured 3.27M-node three-street case, a conditional six-size turn/river solve, and a still-open 10 GiB acceptance target.
+[Latest CUDA research baseline](benchmarks/resident_two/README.en.md): a 2.35M-node, device-resident three-street HU solve at 8.775 GiB; see the measurements, precision trade-off and limits.
 
 **English** · [简体中文](README.zh-CN.md)
 

@@ -1,7 +1,7 @@
 # Riverline Solver benchmarks
 
 
-[GPU expansion stage](GPU-EXPANSION-STAGE-20261213.md): compare the historical residency cost, measured expanded cases and count-only rich three-street census.
+[Resident two-size three-street baseline](resident_two/README.en.md) · [Earlier GPU expansion stage](GPU-EXPANSION-STAGE-20261213.md)
 
 **English** · [简体中文](README.zh-CN.md) · [Project home](../README.md) · [Baseline identities](BASELINES.md)
 
