@@ -1,6 +1,6 @@
 //! Two-street public tree with topology sharing, not strategy sharing.
 use crate::cards::{mask, Card, Combo};
-use crate::ir::{Kind, Rules, Tree};
+use crate::ir::{Kind, ResidentRaisePolicy, Rules, Tree};
 use std::collections::BTreeMap;
 
 pub struct TurnTree {
@@ -11,6 +11,17 @@ pub struct TurnTree {
     // keys for the full turn action path, river card and river history.
     river_by_paid: BTreeMap<u32, Option<Tree>>,
     pub expanded_nodes: usize,
+}
+
+/// Count actions per acting seat in a single public betting tree.
+pub(crate) fn action_entries(tree: &Tree) -> [u64; 2] {
+    let mut counts = [0; 2];
+    for n in tree.nodes() {
+        if let Kind::Decision(seat) = n.kind {
+            counts[seat] += n.edges.len() as u64;
+        }
+    }
+    counts
 }
 
 pub struct RiverEdge<'a> {
@@ -29,6 +40,31 @@ impl TurnTree {
         river: &Rules,
         limit: usize,
     ) -> Result<Self, String> {
+        Self::build_with_policy(board, turn, river, limit, None)
+    }
+
+    /// Opt-in resident legality, with distinct opening menus for each street and seat.
+    pub fn build_resident(
+        board: [Card; 4],
+        turn: &Rules,
+        river: &Rules,
+        limit: usize,
+        policy: ResidentRaisePolicy,
+    ) -> Result<Self, String> {
+        Self::build_with_policy(board, turn, river, limit, Some(policy))
+    }
+
+    fn build_with_policy(
+        board: [Card; 4],
+        turn: &Rules,
+        river: &Rules,
+        limit: usize,
+        policy: Option<ResidentRaisePolicy>,
+    ) -> Result<Self, String> {
+        let build = |r: &Rules| match policy {
+            Some(profile) => Tree::build_resident(r, profile),
+            None => Tree::build(r),
+        };
         let mut board_mask = 0u64;
         for c in board {
             if c >= 52 || board_mask & (1u64 << c) != 0 {
@@ -36,7 +72,7 @@ impl TurnTree {
             }
             board_mask |= 1u64 << c;
         }
-        let tree = Tree::build(turn)?;
+        let tree = build(turn)?;
         let mut expanded_nodes = tree.nodes().len();
         if expanded_nodes > limit {
             return Err("two-street public node budget exceeded".into());
@@ -57,7 +93,7 @@ impl TurnTree {
                 let continuation = if a.min(b) == 0 {
                     None
                 } else {
-                    Some(Tree::build(&Rules {
+                    Some(build(&Rules {
                         pot,
                         stacks: [a, b],
                         minimum: river.minimum,
@@ -89,6 +125,23 @@ impl TurnTree {
             river_by_paid,
             expanded_nodes,
         })
+    }
+
+    /// River rows per representative river card across all turn paths.
+    /// Templates share topology but each reaching history counts separately.
+    pub(crate) fn compact_action_entries(&self) -> [[u64; 2]; 2] {
+        let mut river = [0; 2];
+        for n in self.turn.nodes() {
+            if matches!(n.kind, Kind::Showdown) {
+                if let Some(t) = self.river_by_paid[&n.paid[0]].as_ref() {
+                    let entries = action_entries(t);
+                    for p in 0..2 {
+                        river[p] += entries[p];
+                    }
+                }
+            }
+        }
+        [action_entries(&self.turn), river]
     }
 
     /// Publicly possible river, even if blocked by a particular private deal.

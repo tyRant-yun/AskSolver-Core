@@ -1,8 +1,10 @@
 //! Native independent engine entry point for isolated client integration.
+mod cuda_memory_probe;
 mod flop_capacity_stdin;
 #[path = "flop_export.rs"]
 mod flop_export;
 mod native_memory;
+mod resident_state_plan;
 mod river_cpu_review;
 #[path = "turn_export.rs"]
 mod turn_export;
@@ -80,8 +82,19 @@ fn run(args: &[String], out: &mut impl Write, log: &mut impl Write) -> Result<()
                 .map_err(|_| "invalid wide progress rounds")?;
             flop_capacity_stdin::wide_progress(io::stdin().lock(), out, log, memory_cap, count)?;
         }
+        [mode, tail @ ..] if mode == "cuda-arena-check" => {
+            cuda_memory_probe::run_arena(tail, commit, out)?
+        }
+        [mode, ordinal] if mode == "cuda-memory-probe" => {
+            cuda_memory_probe::run(ordinal, commit, out)?
+        }
         [mode] if mode == "--describe" => {
-            writeln!(out, r#"{{"protocol":"riverline-independent-cli/1","sourceCommit":"{commit}","capabilities":["bounded-turn-tsv/2","bounded-flop-tsv/1","factored-flop-review-tsv/1","alternating-turn-tsv/2","bounded-river-tsv/2","typed-raise-menus/1"]}}"#)
+            let probe_capability = if cfg!(all(windows, target_pointer_width = "64")) {
+                r#","cuda-memory-probe/1""#
+            } else {
+                ""
+            };
+            writeln!(out, r#"{{"protocol":"riverline-independent-cli/1","sourceCommit":"{commit}","capabilities":["bounded-turn-tsv/2","bounded-flop-tsv/1","factored-flop-review-tsv/1","alternating-turn-tsv/2","bounded-river-tsv/2","typed-raise-menus/1","resident-state-plan/1"{probe_capability}]}}"#)
                 .map_err(|e| e.to_string())?;
         }
         [mode] if mode == "river-wide-review-stdin" && _hold_guard.is_some() => {
@@ -89,6 +102,9 @@ fn run(args: &[String], out: &mut impl Write, log: &mut impl Write) -> Result<()
         }
         [mode, tail @ ..] if mode == "river-cpu-review" && _hold_guard.is_some() => {
             river_cpu_review::run(tail, out, log)?;
+        }
+        [mode, tail @ ..] if mode == "resident-state-plan" => {
+            resident_state_plan::run(tail, commit, out)?
         }
         [mode, tail @ ..] if mode == "turn" => turn_export::run(tail, out, log)?,
         [mode, tail @ ..] if mode == "turn-alternating-review" && _hold_guard.is_some() => {

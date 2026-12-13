@@ -62,6 +62,32 @@ pub struct Rules {
     pub bets: [Vec<u32>; 2],
     pub raises: [Vec<u32>; 2],
 }
+/// Experimental, opt-in resident-tree legality. Ordinary raises and matched-SPR
+/// all-ins are separate; the existing CPU/CLI Rules path is unchanged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ResidentRaisePolicy {
+    ordinary_bps: u32,
+}
+
+impl ResidentRaisePolicy {
+    /// One ordinary raise of 60% of the pot after matching. The matched-SPR
+    /// gate for an extra all-in is at most 3/2, including before the first raise.
+    pub const SIXTY: Self = Self {
+        ordinary_bps: 6_000,
+    };
+
+    pub fn new(ordinary_bps: u32) -> Result<Self, String> {
+        if !(1..=100_000).contains(&ordinary_bps) {
+            return Err("resident raise fraction outside supported range".into());
+        }
+        Ok(Self { ordinary_bps })
+    }
+
+    fn jam_allowed(self, cap: u32, high: u32, matched_pot: u128) -> bool {
+        2 * u128::from(cap - high) <= 3 * matched_pot
+    }
+}
+
 pub struct Tree {
     pub(crate) nodes: Vec<Node>,
     pub(crate) pot: u32,
@@ -71,10 +97,24 @@ impl Tree {
         &self.nodes
     }
     pub fn build(r: &Rules) -> Result<Self, String> {
+        Self::build_with_policy(r, None)
+    }
+
+    /// Uses each seat's opening sizes and minimum from Rules. The supplied
+    /// policy replaces Rules::raises and Rules::raise_cap, which are not read.
+    pub fn build_resident(r: &Rules, policy: ResidentRaisePolicy) -> Result<Self, String> {
+        Self::build_with_policy(r, Some(policy))
+    }
+
+    fn build_with_policy(r: &Rules, policy: Option<ResidentRaisePolicy>) -> Result<Self, String> {
         if r.pot == 0 || r.minimum == 0 || r.stacks.contains(&0) {
             return Err("positive pot, stacks and minimum required".into());
         }
-        for sizes in r.bets.iter().chain(&r.raises) {
+        for sizes in r
+            .bets
+            .iter()
+            .chain(policy.is_none().then_some(&r.raises).into_iter().flatten())
+        {
             if sizes.contains(&0)
                 || sizes
                     .iter()
@@ -89,7 +129,7 @@ impl Tree {
             nodes: vec![],
             pot: r.pot,
         };
-        tree.branch(r, 0, [0, 0], false, r.minimum, 0)?;
+        tree.branch(r, policy, 0, [0, 0], false, r.minimum, 0)?;
         Ok(tree)
     }
     fn node(&mut self, kind: Kind, paid: [u32; 2]) -> usize {
@@ -104,6 +144,7 @@ impl Tree {
     fn branch(
         &mut self,
         r: &Rules,
+        policy: Option<ResidentRaisePolicy>,
         p: usize,
         paid: [u32; 2],
         checked: bool,
@@ -125,15 +166,24 @@ impl Tree {
             let next = if checked {
                 self.node(Kind::Showdown, paid)
             } else {
-                self.branch(r, q, paid, true, last, raises)?
+                self.branch(r, policy, q, paid, true, last, raises)?
             };
             edges.push((Action::Check, next));
         }
         let cap = r.stacks[0].min(r.stacks[1]);
-        if high < cap && (!facing || raises < r.raise_cap) {
-            let sizes = if facing { &r.raises[p] } else { &r.bets[p] };
-            let pot = r.pot as u128 + 2 * high as u128;
+        if high < cap {
+            let ordinary = policy.map_or(raises < r.raise_cap, |_| raises == 0);
+            let sizes: &[u32] = match (facing, ordinary, policy.as_ref()) {
+                (false, _, _) => &r.bets[p],
+                (true, true, Some(profile)) => std::slice::from_ref(&profile.ordinary_bps),
+                (true, true, None) => &r.raises[p],
+                (true, false, _) => &[],
+            };
+            let pot = u128::from(r.pot) + 2 * u128::from(high);
             let mut targets = std::collections::BTreeSet::new();
+            if policy.is_some_and(|profile| profile.jam_allowed(cap, high, pot)) {
+                targets.insert(cap);
+            }
             for &size in sizes {
                 let (kind, depth, amount) = unpack_size(size);
                 if depth != 0 && (!facing || depth != raises + 1) {
@@ -153,8 +203,15 @@ impl Tree {
             for target in targets {
                 let mut next = paid;
                 next[p] = target;
-                let child =
-                    self.branch(r, q, next, false, target - high, raises + u32::from(facing))?;
+                let child = self.branch(
+                    r,
+                    policy,
+                    q,
+                    next,
+                    false,
+                    target - high,
+                    raises + u32::from(facing),
+                )?;
                 edges.push((
                     if facing {
                         Action::Raise(target)
