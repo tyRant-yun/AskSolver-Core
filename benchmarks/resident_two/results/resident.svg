@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="555" viewBox="0 0 1160 555"><title>三街全树实测   /   进程本地显存与训练耗时</title><g font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif">
+<rect x="0" y="0" width="1160" height="555" rx="0" fill="#f6f8fc"/>
+<text x="42" y="48" font-size="27" font-weight="700" fill="#142d48" text-anchor="start">三街全树实测   /   进程本地显存与训练耗时</text>
+<text x="42" y="81" font-size="16" font-weight="400" fill="#4d6781" text-anchor="start">RTX 4070 SUPER     ·     8♥ 7♦ 2♣     ·     671 × 451 组合     ·     双方首注相同     ·     256 轮</text>
+<rect x="30" y="109" width="1100" height="380" rx="12" fill="white"/>
+<text x="53" y="146" font-size="15" font-weight="500" fill="#4d6781" text-anchor="start">河牌</text>
+<text x="165" y="146" font-size="15" font-weight="500" fill="#4d6781" text-anchor="start">平均表</text>
+<text x="326" y="146" font-size="15" font-weight="500" fill="#4d6781" text-anchor="start">进程峰值 / GiB</text>
+<text x="850" y="146" font-size="15" font-weight="500" fill="#4d6781" text-anchor="start">训练 / 秒</text>
+<text x="991" y="146" font-size="15" font-weight="500" fill="#4d6781" text-anchor="start">半 NashConv</text>
+<rect x="326" y="164" width="1" height="283" rx="0" fill="#cbd7e4"/>
+<text x="326" y="469" font-size="14" font-weight="400" fill="#4d6781" text-anchor="middle">0</text>
+<rect x="414" y="164" width="1" height="283" rx="0" fill="#cbd7e4"/>
+<text x="414" y="469" font-size="14" font-weight="400" fill="#4d6781" text-anchor="middle">2</text>
+<rect x="502" y="164" width="1" height="283" rx="0" fill="#cbd7e4"/>
+<text x="502" y="469" font-size="14" font-weight="400" fill="#4d6781" text-anchor="middle">4</text>
+<rect x="590" y="164" width="1" height="283" rx="0" fill="#cbd7e4"/>
+<text x="590" y="469" font-size="14" font-weight="400" fill="#4d6781" text-anchor="middle">6</text>
+<rect x="678" y="164" width="1" height="283" rx="0" fill="#cbd7e4"/>
+<text x="678" y="469" font-size="14" font-weight="400" fill="#4d6781" text-anchor="middle">8</text>
+<rect x="766" y="164" width="1" height="283" rx="0" fill="#af4915"/>
+<text x="766" y="469" font-size="14" font-weight="400" fill="#af4915" text-anchor="middle">10</text>
+<text x="53" y="201" font-size="17" font-weight="600" fill="#142d48" text-anchor="start">33 / 75</text>
+<text x="165" y="201" font-size="16" font-weight="500" fill="#00756d" text-anchor="start">河牌半宽</text>
+<rect x="326" y="183" width="343.0301055908203" height="24" rx="4" fill="#00756d"/>
+<text x="660.0301055908203" y="201" font-size="16" font-weight="600" fill="white" text-anchor="end">7.80</text>
+<text x="889" y="201" font-size="17" font-weight="500" fill="#142d48" text-anchor="middle">137.53</text>
+<text x="1040" y="201" font-size="17" font-weight="600" fill="#142d48" text-anchor="middle">0.3992%</text>
+<text x="53" y="256" font-size="17" font-weight="600" fill="#142d48" text-anchor="start">33 / 100</text>
+<text x="165" y="256" font-size="16" font-weight="500" fill="#2259ac" text-anchor="start">全 FP32</text>
+<rect x="326" y="238" width="424.41358947753906" height="24" rx="4" fill="#2259ac"/>
+<text x="741.4135894775391" y="256" font-size="16" font-weight="600" fill="white" text-anchor="end">9.65</text>
+<text x="889" y="256" font-size="17" font-weight="500" fill="#142d48" text-anchor="middle">134.30</text>
+<text x="1040" y="256" font-size="17" font-weight="600" fill="#142d48" text-anchor="middle">0.3976%</text>
+<text x="53" y="311" font-size="17" font-weight="600" fill="#142d48" text-anchor="start">33 / 120</text>
+<text x="165" y="311" font-size="16" font-weight="500" fill="#2259ac" text-anchor="start">全 FP32</text>
+<rect x="326" y="293" width="404.0462341308594" height="24" rx="4" fill="#2259ac"/>
+<text x="721.0462341308594" y="311" font-size="16" font-weight="600" fill="white" text-anchor="end">9.18</text>
+<text x="889" y="311" font-size="17" font-weight="500" fill="#142d48" text-anchor="middle">135.65</text>
+<text x="1040" y="311" font-size="17" font-weight="600" fill="#142d48" text-anchor="middle">0.3865%</text>
+<text x="53" y="366" font-size="17" font-weight="600" fill="#142d48" text-anchor="start">33 / 120</text>
+<text x="165" y="366" font-size="16" font-weight="500" fill="#00756d" text-anchor="start">河牌半宽</text>
+<rect x="326" y="348" width="311.9205627441406" height="24" rx="4" fill="#00756d"/>
+<text x="628.9205627441406" y="366" font-size="16" font-weight="600" fill="white" text-anchor="end">7.09</text>
+<text x="889" y="366" font-size="17" font-weight="500" fill="#142d48" text-anchor="middle">125.53</text>
+<text x="1040" y="366" font-size="17" font-weight="600" fill="#142d48" text-anchor="middle">0.3865%</text>
+<text x="53" y="421" font-size="17" font-weight="600" fill="#142d48" text-anchor="start">四档 U</text>
+<text x="165" y="421" font-size="16" font-weight="500" fill="#00756d" text-anchor="start">河牌半宽</text>
+<rect x="326" y="403" width="424.84327697753906" height="24" rx="4" fill="#00756d"/>
+<text x="741.8432769775391" y="421" font-size="16" font-weight="600" fill="white" text-anchor="end">9.66</text>
+<text x="889" y="421" font-size="17" font-weight="500" fill="#142d48" text-anchor="middle">169.31</text>
+<text x="1040" y="421" font-size="17" font-weight="600" fill="#142d48" text-anchor="middle">0.4596%</text>
+<text x="42" y="529" font-size="16" font-weight="400" fill="#4d6781" text-anchor="start">橙线为 10 GiB 实验上限。半宽只改变河牌平均表的显存位宽。独立 CPU 复核耗时另计。</text>
+</g></svg>
