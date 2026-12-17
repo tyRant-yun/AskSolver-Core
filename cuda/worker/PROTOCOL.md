@@ -54,3 +54,33 @@ UTF-8 无 BOM，最大 512 KiB。[JSON Schema](input.schema.json) 描述结构�
 `query` 返回决策、机会或终态。动作对象给出 kind 和适用的 toCbb、jam，序号从 0 开始。机会节点列出 deals。决策页按行动席返回最多 100 个连续原始组合，包括已被发牌阻挡的行。阻挡行 strategy 为 null，其余归一化，累计量全零时均匀。reach 是自身权重乘路径行动频率，compatibleMass 是未撞牌的对手到达质量。absoluteReach 另含公共发牌概率。可供产品读取三街策略，不包含 StudyBundle 要求的逐手 equity、actionEv 和对象索引，不能直接登记为 `riverline-hu-study/1`。
 
 每段落盘后复读并比对 SHA-256，检查所有策略累计量为有限、非负且不超过轮次线性权重和。policyValidated 表示这些检查已通过。gpu 中的根 EV 和 BR 来自最后的 CUDA 检查点，单位为 bb。quality 固定为 not-evaluated，stopReason 为 iteration-limit。产品不能据此标记收敛达标。gpu.train_s 只含训练提交与同步，totalSeconds 从命令开始处理至成功提交，含准备、训练、GPU 检查、读回、归档与完整性校验，不含解释器启动及之后的重开。
+
+
+## Optional river binary16 average bank (candidate)
+
+`plan`, `preflight` and `solve` accept `--river-average binary16` to request
+the measured river-only half-width accumulation mode. The default remains
+`fp32`, with the existing 1–512 round envelope. The opt-in mode accepts 1–256
+rounds. Flop and turn averages, regrets, traversal and arithmetic remain
+FP32. River average slots in each turn bank use IEEE binary16, rounded
+after each update. This is not a new algorithm or a convergence claim.
+
+The optional response/manifest summary includes `averageStorage:
+river-binary16/1`, `residentTableBytes`, `residentAverageBytes`,
+`archiveAverageEncoding: little-endian-fp32`, and `maxAverageRounds`.
+`fp32TableBytes` continues to describe the equivalent full FP32 table sizes,
+not actual GPU residency in half-width mode. Admission uses the actual
+mixed bank plus unchanged reserves. Archives retain the v1 FP32 byte layout
+and checksums; on save the resident river bank is expanded in bounded CPU
+chunks after training. This does not reduce archive size or create a
+resumable checkpoint. No spill, CPU solve or silent change to precision.
+The published wide comparison is in ../../benchmarks/resident_two.
+
+Windows test: build with `python -B cuda/worker/build.py`, then run
+`python -B cuda/worker/test_half_average.py`. The test exhausts positive
+finite binary16 encodings, checks invalid encodings/bounds/layout, and
+proves the round ceiling and device-table byte plan. With
+`RUN_CUDA_HALF=1`, it also trains and reopens an eight-round 1×1 synthetic
+pair, compares the river strategy/EV, and rejects corruption and inconsistent
+mixed-bank metadata. This is hardware/protocol smoke only, not a new
+wide-range validation or general quality gate.

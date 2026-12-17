@@ -20,13 +20,13 @@ from game import (
     HERE,
     LIMIT,
     MAGIC,
-    MAX_ROUNDS,
     RESERVE,
     RUNTIME,
     Game,
     Tree,
     check,
     integer,
+    half_metadata,
     loads,
 )
 
@@ -90,7 +90,7 @@ def plan(game, t, cap):
     return dict(
         publicNodes=t.nodes,
         handCounts=game.widths,
-        fp32TableBytes=t.state,
+        fp32TableBytes=t.fp32_state,
         scratchBytes=t.workspace,
         staticBytes=t.static,
         mapBytes=t.map_bytes,
@@ -99,6 +99,7 @@ def plan(game, t, cap):
         runtimeMarginBytes=RUNTIME,
         reserveBytes=RESERVE,
         limitBytes=cap,
+        **(half_metadata(t) if t.half_average else {}),
     )
 
 
@@ -116,17 +117,17 @@ def execute(args, cleanup):
     check(args.input.stat().st_size <= 512 * 1024, "oversize request")
     raw = args.input.read_bytes()
     game = Game(loads(raw.decode("utf-8")))
-    t = Tree(game)
+    t = Tree(game, half_average=args.river_average == "binary16")
     cap = integer(args.cap, LIMIT)
     summary = dict(inputSha256=sha256(raw).hexdigest(), **plan(game, t, cap))
     if args.cmd == "plan":
         return dict(**summary, admission="not-evaluated")
     from driver import BudgetedDriver
     from monitor import Watch
-    from training import Engine, Solver
+    from training import Engine, Solver, ptr
 
     if args.cmd == "solve":
-        integer(args.rounds, MAX_ROUNDS)
+        integer(args.rounds, t.max_rounds)
         check(sys.platform == "win32", "Windows x64 required")
         check(
             args.out.suffix == ".rlp" and not args.out.exists(),
@@ -167,11 +168,20 @@ def execute(args, cleanup):
                 hashes = []
                 with stage.open("xb") as fp:
                     cleanup.callback(stage.unlink, missing_ok=True)
-                    for p, n in zip(solver.avg, audit.bank_sizes(t), strict=True):
+                    for p, n, cut in zip(solver.avg, audit.bank_sizes(t), solver.average_cuts, strict=True):
                         m.check()
-                        data = e.pull(p, n) if n else b""
-                        hashes.append(sha256(data).hexdigest())
-                        fp.write(data)
+                        if t.half_average:
+                            def pull_chunk(offset, count):
+                                m.check()
+                                return e.pull_bytes(ptr(p, offset), count)
+
+                            hashes.append(audit.write_half_bank(
+                                fp, n, cut, pull_chunk, ranks.lib.expand_half, poll
+                            ))
+                        else:
+                            data = e.pull(p, n) if n else b""
+                            hashes.append(sha256(data).hexdigest())
+                            fp.write(data)
                     fp.flush()
                     os.fsync(fp.fileno())
                 e.sample()
@@ -185,7 +195,7 @@ def execute(args, cleanup):
     audit_start = now()
     with stage.open("r+b") as fp:
         audit.verify(t, ranks, fp, hashes, args.rounds, poll)
-        check(fp.tell() == t.state // 2 == fp.seek(0, 2), "incomplete policy")
+        check(fp.tell() == t.fp32_state // 2 == fp.seek(0, 2), "incomplete policy")
         summary.update(
             validationSeconds=now() - audit_start,
             quality="not-evaluated",
@@ -231,6 +241,7 @@ def main():
         p.add_argument("--cap", type=int, default=LIMIT)
         p.add_argument("--cancel", type=Path)
         p.add_argument("--timeout", type=int, default=600)
+        p.add_argument("--river-average", choices=("fp32", "binary16"), default="fp32")
         if cmd == "solve":
             p.add_argument("out", type=Path)
             p.add_argument("--rounds", type=int, default=256)

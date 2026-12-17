@@ -13,9 +13,10 @@ STREETS = ("flop", "turn", "river")
 MIB = 1 << 20
 LIMIT, RESERVE, RUNTIME = 10240 * MIB, 512 * MIB, 384 * MIB
 VERSION = "riverline-resident-flop/1"
-# FP32 only. At 512 rounds the maximum linear sum is 131328, beyond
-# binary16 but exactly representable in our full-width accumulator.
+# At 512 rounds the maximum linear sum is 131328, beyond binary16.
 MAX_ROUNDS = 512
+HALF_MAX_ROUNDS = 256  # largest validated paired wide-tree measurement
+HALF_AVERAGE = "river-binary16/1"
 
 
 def check(valid, why):
@@ -184,7 +185,9 @@ class Node:
 
 
 class Tree:
-    def __init__(self, game):
+    def __init__(self, game, half_average=False):
+        self.half_average = half_average
+        self.max_rounds = HALF_MAX_ROUNDS if half_average else MAX_ROUNDS
         widths = game.widths
         self.widths = widths
         self.trunk, self.group, self.frontier = [], [], []
@@ -288,7 +291,8 @@ class Tree:
         )
         self.turn_cells = self.units[0] + 47 * self.turn
         self.river_cells = self.river // 48 * 47 * 46
-        self.state = self.turn_cells * 8 + self.river_cells * 8
+        self.fp32_state = (self.turn_cells + self.river_cells) * 8
+        self.state = self.fp32_state - (2 * self.river_cells if half_average else 0)
         # Peak of one reused forward arena plus values. Four prefixes never overlap.
         self.reach_words = self.n * max(widths) + 3 * max(widths) * self.ntrunk
         self.workspace = 4 * (
@@ -353,12 +357,23 @@ class Tree:
                     pos += arity * pitch
                 if river:
                     split = pos
+            check(not self.half_average or split % 2 == 0, "binary16 bank misalignment")
             self.infos.append((pos, split, indices, inv))
         check(
             sum(r[1] for r in self.infos) == self.river_cells
             and sum(r[0] - r[1] for r in self.infos) + self.units[0] == self.turn_cells,
             "live count mismatch",
         )
+
+
+def half_metadata(t):
+    return dict(
+        averageStorage=HALF_AVERAGE,
+        residentTableBytes=t.state,
+        residentAverageBytes=t.state - t.fp32_state // 2,
+        archiveAverageEncoding="little-endian-fp32",
+        maxAverageRounds=HALF_MAX_ROUNDS,
+    )
 
 
 FORMAT = "riverline-resident-policy/1"

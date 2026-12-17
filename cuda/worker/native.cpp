@@ -93,6 +93,18 @@ void tables(int h,int v,const Mask *hero,const Mask *villain,const Mask *boards,
 
 // Reject corrupt or out-of-range FP32 accumulators before commit.
 extern "C" __declspec(dllexport)
+// Input is little-endian binary16 from CUDA, decoded in bounded host chunks.
+int expand_half(const uint16_t *raw, float *dst, uint32_t count) {
+    for (uint32_t i=0; i<count; ++i) {
+        const unsigned v = raw[i], exponent = (v >> 10) & 31, fraction = v & 1023;
+        if ((v & 0x8000) || exponent == 31) return 0;
+        dst[i] = exponent == 0 ? ldexp(static_cast<float>(fraction), -24)
+                               : bit_cast<float>(((exponent + 112) << 23) | (fraction << 13));
+    }
+    return 1;
+}
+
+extern "C" __declspec(dllexport)
 int valid_bank(const float *raw, int count, int rounds) {
     const float max_weight = rounds * (rounds+1) / 2.0f;
     for (int i=0; i<count; ++i) {
