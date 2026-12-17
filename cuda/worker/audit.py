@@ -24,6 +24,8 @@ class Ranks:
         self.lib.tables.argtypes = [C.c_int] * 2 + [C.c_void_p] * 8
         self.lib.tables.restype = None
         self.lib.valid_bank.argtypes = [C.c_void_p, C.c_int, C.c_int]
+        self.lib.expand_half.argtypes = [C.c_void_p, C.c_void_p, C.c_uint]
+        self.lib.expand_half.restype = C.c_int
         self.masks = [array("Q", m) for m in game.masks]
         self.pair = {p: i for i, p in enumerate(combinations(game.cards, 2))}
         flop = sum(1 << c for c in game.board)
@@ -51,6 +53,26 @@ class Ranks:
 
 def bank_sizes(t):
     return [t.units[0]] + [n for n, _, _, _ in t.infos]
+
+
+def write_half_bank(fp, n, cut, read, expand, poll):
+    """Transcode a mixed device bank into unchanged v1 FP32 wire bytes."""
+    check(0 <= cut <= n and cut % 2 == 0, "binary16 export layout")
+    h = sha256()
+    for bits, count, offset in ((True, cut, 0), (False, n - cut, 2 * cut)):
+        width = 2 if bits else 4
+        for start in range(0, count, 1 << 18):
+            poll()
+            size = min(1 << 18, count - start)
+            data = read(offset + width * start, width * size)
+            check(len(data) == width * size, "short device bank")
+            if bits:
+                out = array("f", [0]) * size
+                check(expand(*pointers(data, out), size), "invalid binary16 average")
+                data = out
+            h.update(data)
+            fp.write(data)
+    return h.hexdigest()
 
 
 def read_bank(fp, n, digest):

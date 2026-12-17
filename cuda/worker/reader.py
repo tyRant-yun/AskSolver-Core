@@ -11,6 +11,7 @@ from game import (
     ALGORITHM,
     DECK,
     FORMAT,
+    HALF_AVERAGE,
     MAGIC,
     Game,
     Tree,
@@ -18,6 +19,8 @@ from game import (
     compatible,
     exact,
     joint,
+    half_metadata,
+    integer,
     loads,
 )
 
@@ -42,19 +45,25 @@ def metadata(fp, expected):
         "input mismatch",
     )
     game = Game(loads(m["input"]))
-    t = Tree(game)
+    precision = summary.get("averageStorage")
+    check("averageStorage" not in summary or precision == HALF_AVERAGE, "unknown average storage")
+    t = Tree(game, half_average=precision == HALF_AVERAGE)
+    if t.half_average:
+        check(all(summary.get(k) == v for k, v in half_metadata(t).items()), "mixed bank metadata")
+        integer(summary["gpu"]["rounds"], t.max_rounds)
+        check(summary["gpu"]["state_bytes"] == t.state, "mixed bank state size")
     check(
         summary["algorithm"] == ALGORITHM
         and summary["publicNodes"] == t.nodes
         and summary["handCounts"] == game.widths
-        and summary["fp32TableBytes"] == t.state
+        and summary["fp32TableBytes"] == t.fp32_state
         and summary["gpu"]["nodes"] == t.nodes
         and summary["gpu"]["rounds"] > 0
         and summary["memory"]["resident_samples"] > 0
         and summary.get("policyValidated") is True
         and summary["quality"] == "not-evaluated"
         and summary["contextVerified"] is True
-        and end - 48 - size == t.state // 2,
+        and end - 48 - size == t.fp32_state // 2,
         "inconsistent archive",
     )
     t.layouts(game.masks, game.cards)

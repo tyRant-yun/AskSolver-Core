@@ -8,7 +8,7 @@ from itertools import combinations
 from time import perf_counter as now
 
 from driver import F, P, Q, ScheduledStream, U, Z, call
-from game import HERE, MAX_ROUNDS, MIB, check, joint
+from game import HERE, MIB, check, joint
 
 
 def ptr(p, b):
@@ -83,6 +83,12 @@ class Engine:
         self.d.bytes["diagnostic_readback"] += n * 4
         return out
 
+    def pull_bytes(self, p, n):
+        out = array("B", [0]) * n
+        call("cuMemcpyDtoH_v2", [P, Q, Z], P(out.buffer_info()[0]), p, n)
+        self.d.bytes["diagnostic_readback"] += n
+        return out
+
     def free(self):
         d = self.d
         d.sync()
@@ -126,9 +132,13 @@ class Solver:
         self.reg.append(d.zeros(tree.units[0]))
         self.avg.append(d.zeros(tree.units[0]))
         self.lookup = [((), ())]
-        for n, _, index, inverse in tree.infos:
+        self.average_cuts = [0]
+        for n, split, index, inverse in tree.infos:
+            cut = split if tree.half_average else 0
+            check(0 <= cut <= n and cut % 2 == 0, "binary16 bank layout")
             self.reg.append(d.zeros(max(n, 1)))
-            self.avg.append(d.zeros(max(n, 1)))
+            self.avg.append(d.zeros(max(n - cut // 2, 1)))
+            self.average_cuts.append(cut)
             self.lookup.append(
                 [
                     (e.upload(x.tobytes()), e.upload(y.tobytes() or bytes(8)), U(0))
@@ -196,6 +206,7 @@ class Solver:
         red = e.packed_reduce_level if g else e.reduce_level
         update = e.packed_update_cfr_plus if g else e.update_cfr_plus_counter
         me, them = self.lookup[g][s], self.lookup[g][1 - s]
+        avg_me = (*me[:-1], U(self.average_cuts[g])) if g else me
         key = bool(g)
         frontier = t.frontier
         if key not in cache:
@@ -377,12 +388,12 @@ class Solver:
             count,
             info,
             4,
-            lambda q: (reg, avg, reg, val, own, q, kids, U(a), self.ctr, U(1), *me),
+            lambda q: (reg, avg, reg, val, own, q, kids, U(a), self.ctr, U(1), *avg_me),
         )
         return fw, ow, terms, bw, upd
 
     def run(self, until):
-        check(MAX_ROUNDS >= until > self.rounds, "rounds")
+        check(self.tree.max_rounds >= until > self.rounds, "rounds")
         while self.rounds < until:
             n = min(until - self.rounds, 2)
             t = now()
@@ -409,12 +420,17 @@ class Solver:
                         if fn is e.propagate or fn is e.packed_propagate:
                             if g:
                                 fn = e.packed_avg_propagate
+                                # Only average-policy reads use the mixed-bank offset.
+                                if self.average_cuts[g]:
+                                    args = (*args[:-1], U(self.average_cuts[g]))
                             job = d.invocation(
                                 fn, b, count, args[0], args[1], self.avg[g], *args[3:]
                             )
                         elif fn is e.reduce_level or fn is e.packed_reduce_level:
                             if g:
                                 fn = e.packed_avg_reduce_level
+                                if not best and self.average_cuts[g]:
+                                    args = (*args[:-1], U(self.average_cuts[g]))
                             if best:
                                 job = d.invocation(
                                     e.audit_br,
