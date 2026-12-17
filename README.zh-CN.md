@@ -61,3 +61,5 @@ PowerShell 将第二行替换为 `$env:RIVERLINE_INDEPENDENT_SOURCE_COMMIT = (gi
 ## 仓库结构
 
 [工程导航与源码入口](docs/README.md) · [实验索引与机器可读目录](docs/research/README.md) · [来源与复用边界](docs/research/source-provenance.md) · [历史内核快照](https://github.com/tyRant-yun/riverline-solver/tree/eb4f40fb2e6e2343ba2e4d23f3dae454961c8717)
+
+[翻前范围编辑器](tools/range-studio/README.md)可离线编辑加权范围，并导出给 CPU 河牌求解参考 CLI。

@@ -61,3 +61,5 @@ On PowerShell replace the export line with `$env:RIVERLINE_INDEPENDENT_SOURCE_CO
 ## Repository map
 
 [Engineering guide and source entry points](docs/README.md) · [Experiment index and machine-readable catalog](docs/research/README.md) · [Provenance and reuse](docs/research/source-provenance.md) · [Historical solver snapshot](https://github.com/tyRant-yun/riverline-solver/tree/eb4f40fb2e6e2343ba2e4d23f3dae454961c8717)
+
+[Range Studio](tools/range-studio/README.md) is an offline weighted-range editor with an export for the CPU river reference CLI.
