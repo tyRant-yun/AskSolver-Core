@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Range Studio · 翻前范围编辑器</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f0;color:#172f31;font:14px/1.5 Inter,'Segoe UI','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;--coral:#e44d25;--blue:#557fc9;--green:#168974;--muted:#607272;--line:#e3e5de}button,input,select{font:inherit;color:inherit;cursor:pointer}button,select{border-radius:8px;background:white;border:1px solid #d9ded8;font-weight:600;padding:7px 12px;transition:background .14s}button:hover:not(:disabled),select:hover{background:#f4f3ed;border-color:#749190}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #3b6cce;outline-offset:1px}button:disabled{cursor:not-allowed;opacity:.45}small,.note{color:var(--muted);font-size:12px}h1,h2,h3,p{margin:0}h2{font-size:18px;letter-spacing:.2px}h3{font-size:14px}b{font-weight:650}.row,header,nav,.pair,.btns,.legend,.pills{display:flex;align-items:center;gap:10px}.pair{justify-content:space-between}.fill{flex:1}header{height:70px;gap:12px;border-bottom:1px solid #dbded7}.brand{letter-spacing:-.9px;font-size:23px;font-weight:750}.brand i{font-style:normal;color:var(--coral)}.sig{width:36px;height:36px}.sample{font-size:12px;padding:4px 9px;border-radius:6px;background:#fce5d8;color:#963e1f;font-weight:600}.dark,button.dark:hover:not(:disabled){background:#193738;color:white;border-color:transparent}.titleSmall{font-size:13px;color:var(--muted)}main{width:min(1140px,96vw);margin:auto;padding:0 6px}nav{gap:28px;padding:0 4px;margin:0 0 16px;border-bottom:1px solid #dbded7}nav button{padding:14px 0 13px;border:none;border-radius:0;background:transparent;font-size:15px;color:#667572;position:relative}nav button.active{color:#ad3513}nav button.active:after{content:"";position:absolute;background:var(--coral);bottom:-1px;height:3px;border-radius:4px;left:0;right:0}nav em{font-style:normal;font-size:11px;opacity:.75;margin-right:7px;font-weight:700}article{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(355px,1fr);background:#fff;border-radius:18px;box-shadow:0 4px 20px #142b2e06,0 1px 2px #142b2e08;border:1px solid #dcdfd8;overflow:hidden}.left{padding:20px 24px;display:flex;flex-direction:column}.left .pair{margin-bottom:14px}.matrix{display:grid;grid-template-columns:repeat(13,1fr);gap:3px;flex:1;grid-template-rows:repeat(13,1fr);min-height:clamp(410px,60vh,600px)}.hand{position:relative;isolation:isolate;background:#f0f2ee;border:none;border-radius:5px;padding:0;color:#697777;font-size:clamp(11px,1.1vw,14px);font-weight:550;min-width:0;overflow:hidden;line-height:1.12}.hand.pocket{background:#e1e7e1}.hand.live{color:#1c3233;background:#fbeae1;font-weight:700}.hand.full{color:white;text-shadow:0 1px 2px #5f1a0e3e}.hand:hover:not(:disabled){box-shadow:inset 0 0 0 1.5px #546c6e}.hand.selected{outline:2px solid #123235;outline-offset:0;box-shadow:inset 0 0 0 2px white;z-index:1}.ink,.ghost{position:absolute;bottom:0;left:0;right:0;z-index:-1}.ghost{background:#c8d4d5}.ink{background:#e95732}.hand.middle{color:#152e30;text-shadow:0 0 3px #fffbf9,0 1px 1px white,0 -1px 1px white,1px 0 1px white,-1px 0 1px white}.legend{margin-top:14px;flex-wrap:wrap;justify-content:space-between;font-size:12px;color:var(--muted);gap:6px}.key{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:0;margin-right:4px}.right{border-left:1px solid var(--line);background:#fffefa;display:flex;flex-direction:column;justify-content:center}.group{padding:18px 24px;display:grid;gap:12px}.group+.group{border-top:1px solid var(--line)}.stats{display:grid;grid-template-columns:1.4fr 1fr 1fr;align-items:end;gap:8px}.stats b,.stats span{display:block;white-space:nowrap}.stats span{font-size:12px;color:var(--muted)}.stats b{font-size:22px;letter-spacing:-.6px;line-height:1.35}.stats .big{font-size:33px;letter-spacing:-1.1px;color:#b93715}.btns{padding:3px;background:#eef0eb;border-radius:10px;gap:3px}.btns button{flex:1;background:transparent;border:1px solid transparent;color:#50605c;font-size:13px;padding:6px 4px;white-space:nowrap}.btns button.on{background:white;color:#9f3418;border-color:#e4e7df;box-shadow:0 1px 3px #142b2e15}.pills{gap:6px;flex-wrap:wrap}.pills button{padding:4px 9px;font-size:12px;flex:1;color:#4b6361;border-radius:6px}.pills .on,button.accent{background:#fff0e8;color:#ad3513;border-color:#e8b7a5}.v{font-size:17px;font-weight:700;color:#a73212;letter-spacing:-.25px}.range{margin:0;width:100%;appearance:none;border-radius:10px;height:6px;background:linear-gradient(to right,var(--bar,#e95732) var(--w),#e6eae5 var(--w))}.range::-webkit-slider-thumb{appearance:none;background:white;width:18px;height:18px;border:4px solid var(--bar,#e95732);border-radius:100%;box-shadow:0 1px 4px #233c3b30}.range::-moz-range-thumb{background:white;width:12px;height:12px;border:3px solid var(--bar,#e95732);border-radius:100%}.range:disabled{opacity:.4;cursor:not-allowed}.slider{display:grid;gap:10px;padding-bottom:4px}.cards{display:flex;gap:3px;align-items:center}.cards strong{font-size:25px;letter-spacing:-1.1px}.cards small{margin-left:9px}.cards span{color:#c34721;font-size:19px}.foot{font-size:12px;color:#657a76;margin:12px 4px 18px}.box{background:#f0f4ef;padding:10px 12px;border-radius:8px;letter-spacing:.1px;font-size:13px;line-height:1.6}.box strong{color:#0b6b5f}.warn{color:#943c16;background:#fff1e3}.chart{display:flex;gap:5px;align-items:flex-end;height:63px;padding:0 6px}.chart button{flex:1;position:relative;padding:0;font-size:11px;border:none;background:#ffded0;color:#91371a;border-radius:4px 4px 0 0}.chart button span{position:absolute;top:-17px;left:0;right:0}.chart button.on{background:#e95732}.bar{display:flex;height:9px;overflow:hidden;border-radius:8px;background:#e4eae7}.right button{font-size:13px}.action{display:grid;gap:7px}.action .pair{font-size:13px}.action .v{font-size:15px}.small{padding:4px 8px}.group .minor{font-size:12px;color:#516662}.palette{color:#245957}.info{max-width:175px;white-space:nowrap;font-size:12px;color:#637373;text-align:right}.hint{color:var(--muted);font-size:12px;line-height:1.6}.choice{display:flex;align-items:center;gap:8px}.choice button{flex:1}.num{width:79px;background:white;border:1px solid #d9ded8;border-radius:6px;font-size:14px;font-weight:650;color:#8b321a;text-align:right;padding:3px 0}.hidden,[hidden]{display:none!important}#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);color:white;background:#183c38;padding:10px 16px;border-radius:9px;z-index:5;max-width:96vw}button{touch-action:manipulation}button:active{transform:translateY(1px)}
+@media(max-height:810px) and (min-width:821px){header{height:56px}nav{margin-bottom:10px}nav button{padding:10px 0}.group{padding:12px 20px;gap:9px}.left{padding:16px 20px}.stats .big{font-size:29px}.stats b{font-size:20px}.box{padding:8px 10px}.foot{margin-top:7px}.slider{gap:8px}.legend{margin-top:10px}.matrix{min-height:clamp(390px,60vh,530px)}}
+@media(max-width:960px){.left{padding:15px}.group{padding:14px 15px}.matrix{gap:2px}.hand{font-size:11px}.titleSmall{display:none}}
+@media(max-width:820px){article{display:flex;flex-direction:column}.right{border-left:none;border-top:1px solid var(--line)}main{width:min(100%,660px);padding:0 9px}.matrix{min-height:0;aspect-ratio:1.12;flex:auto}.hand{font-size:clamp(9px,2.45vw,14px);border-radius:3px}.left{padding:12px 10px}.left .pair{margin-bottom:10px}.legend{margin-top:10px;font-size:11px}.brand{font-size:18px}.sample{font-size:10px;padding:3px 5px}.sig{width:28px;height:28px}header{height:55px;gap:6px}header button{padding:6px 9px;font-size:12px}nav{justify-content:space-between;gap:5px;margin-bottom:9px}nav button{padding:10px 0;font-size:13px}nav em{margin-right:4px}h2{font-size:16px}.group{gap:12px}.foot{font-size:11px}.stats .big{font-size:28px}.stats b{font-size:20px}.hand.selected{outline-width:1.5px}.info{font-size:11px}.left .pair .note{font-size:11px}}
+@media(max-width:410px){.brand{font-size:16px}.sig{width:24px}.sample{font-size:10px}header button{padding:6px}.legend{font-size:10px}.hand{font-size:9px}.matrix{gap:1.5px}.info{font-size:10px}.pills button{padding:4px 6px}}
+.global{margin-top:12px;background:#eef2ee;border-radius:10px;padding:11px 12px}.global h3{margin-bottom:5px}.global form{display:flex;align-items:center;gap:6px;margin-top:8px}.global .num{display:flex;align-items:center;gap:3px;white-space:nowrap;flex-shrink:0;border:1px solid #cdd8d2;background:white;border-radius:7px;padding:0 8px;font-weight:700;font-size:13px}.global input{border:0;background:transparent;color:inherit;min-width:0;width:52px;padding:6px 0;font:inherit}.global button{padding:6px 9px}.global .feedback{font-size:11px;margin-top:6px;color:#34504e}.global .feedback.error{color:#963619}.global small{display:block;margin-top:6px}
+#mainGrid[hidden],button[hidden]{display:none}.pane{max-width:770px;width:100%;margin:auto}.pane[hidden]{display:none}.pane .group{padding-top:0}.pane input:not([type=file]){width:100%;padding:7px 9px;border:1px solid #d4ded6;border-radius:7px;color:inherit;font:inherit;background:white}.pane label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:700}.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.fields label:first-child{grid-column:1/-1}.seatGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.seatBox{padding:12px;background:#eef2ee;border-radius:10px}.presetTools{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.presetTools button{font-size:11px;padding:5px 8px}.pane textarea{width:100%;height:100px;resize:vertical;font:12px ui-monospace,monospace;padding:8px;border:1px solid #cedbd5;border-radius:7px}
+.band{margin:10px 0;padding:10px 11px;background:#eef2ee;border-radius:9px}.band form{display:grid;grid-template-columns:1fr 1fr;gap:6px}.band .num{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px}.band input{border:1px solid #cdd8d2;border-radius:6px;padding:5px;width:58px;font:inherit;color:inherit}.band button,.band select{font-size:12px}.band select{max-width:100%;padding:5px;background:white;color:inherit;border:1px solid #cdd8d2;border-radius:6px}.band small{display:block;margin-top:6px}.band .wide{grid-column:1/-1}.band .result{margin-top:6px;line-height:1.5;font-size:12px;color:#34504e}.band .result.error{color:#963619}.advanced summary{font-size:12px;cursor:pointer;color:#506769}</style>
+<body>
+<main>
+<header><svg class="sig" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#f66136"/><path fill="#fff9f0" d="M10 32V8h12c12 0 13 15 4 17l6 7h-8l-9-13h7c4 0 4-5 0-5h-6v18z"/></svg><div class="brand">Range<i>.</i>Studio</div><div class="titleSmall">翻前范围编辑器</div><div class="fill"></div><div class="sample">示例 · 非 GTO</div><button id="reset">重置</button><button id="download" class="dark">导出 JSON</button></header>
+<nav aria-label="切换演示"><button><em>01</em>进攻范围</button><button><em>02</em>受限防守</button><button><em>03</em>范围裁剪</button><button><em>04</em>Riverline</button></nav>
+<article id="mainGrid"><div class="left"><div class="pair"><div><h2 id="matrixTitle"></h2><p id="matrixHint" class="note"></p></div><div class="info" id="hover"></div></div><div class="matrix" id="matrix"></div><div class="legend" id="legend"></div></div>
+<aside id="panel" class="right"></aside></article><div class="pane" id="solverPane" hidden></div>
+<div class="pair foot"><span>对子 6 组合 · 同花 4 组合 · 非同花 12 组合</span><span>翻前 1,326 组合</span></div>
+</main>
+<div role="status" id="toast" hidden></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),ranks='AKQJT98765432',hands=Array.from({length:169},(_,i)=>{let a=Math.floor(i/13),b=i%13;return ranks[Math.min(a,b)]+ranks[Math.max(a,b)]+(a==b?'':a<b?'s':'o')});
+const n=h=>h.length===2?6:h[2]==='s'?4:12;
+const map=fn=>Object.fromEntries(hands.map((h,i)=>[h,fn(h,i)])),empty=()=>map(()=>0),clamp=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x));
+const total=v=>hands.reduce((s,h)=>s+v[h]*n(h),0),pct=v=>total(v)/13.26,N=(x,d=2)=>Number(x).toFixed(d),P=(x,d=2)=>N(x,d)+'%',short=x=>+N(x,3)+'%',pos=v=>hands.filter(h=>v[h]>1e-10).length;
+const list=s=>s.trim().split(/\s+/),linear=list('AA KK QQ JJ AKs TT AQs AKo AJs KQs 99 AQo ATs KJs 88 KTs QJs AJo A9s KQo 77 QTs JTs A8s ATo K9s A7s 66 T9s KJo A5s A6s Q9s A4s J9s A3s K8s 98s A2s 55 QJo KTo T8s 87s K7s A9o Q8s K6s J8s 44 97s 76s A8o T7s K5s QTo A7o JTo 33 65s Q7s K4s 86s Q6s A5o 22 K3s A6o 75s 54s J7s K2s');
+const score=h=>{let a=14-ranks.indexOf(h[0]),b=14-ranks.indexOf(h[1]);return a*1.4+b+2*(h[2]==='s')+1.5*(a-b<=2)};
+const order=[...linear,...hands.filter(h=>!linear.includes(h)).sort((a,b)=>score(b)-score(a))];
+function fill(arr,k){const v=empty();for(const h of arr){v[h]=clamp(k/n(h));k=Math.max(0,k-v[h]*n(h))}return v}
+const pairA=6/13.26,pairAK=12/13.26;
+const polarTight=new Map([
+ [pairA,{AA:1}],[.5,{AA:1,A5s:.10}],[.75,{AA:1,KK:.50,A5s:.20}],
+ [1,{AA:1,KK:.90,A5s:.25}],[1.25,{AA:1,KK:1,QQ:.30,A5s:.40,A4s:.20}],
+ [2,{AA:1,KK:1,QQ:1,AKs:1,A5s:.70,A4s:.40}],
+ [3,{AA:1,KK:1,QQ:1,JJ:1,AKs:1,AKo:.50,A5s:.80,A4s:.55}],
+ [5,{AA:1,KK:1,QQ:1,JJ:1,TT:1,AKs:1,AKo:1,AQs:1,KQs:1,A5s:.90,A4s:.75,A3s:.50,A2s:.425,K5s:.50}]
+]);
+function polar(c){if(c===0||c===100)return map(()=>c/100);
+ if(polarTight.has(c))return {...empty(),...polarTight.get(c)};
+ const v=empty(),core=list('AA KK QQ JJ TT AKs AQs AJs KQs AKo AQo'),tail=list('99 88 77 ATs A9s KJs KTs QJs QTs JTs T9s 98s 87s 76s 65s 54s A4s A3s A2s K9s K8s K7s K6s K5s K4s Q9s Q8s J9s T8s 97s 86s AJo ATo KQo A5o A4o K9o K5o');
+
+ core.forEach(h=>v[h]=1);v.A5s=({11:.75,12:.25,15:.5,20:.9})[c];
+ if(c===20)tail.push(...list('66 55 44 33 22 A8s A7s A6s K3s K2s Q7s Q6s J8s T7s 96s 75s 64s 53s A9o A3o A2o KJo KTo QJo'));
+ const coeff=tail.map((h,i)=>h==='99'||h==='KJs'||h==='ATs'?.94:h[2]==='o'?.21+(i%3)*.08:.4+(i%5)*.105);
+ const need=c*13.26-total(v);
+ let lo=0,hi=10;for(let j=0;j<60;j++){let f=(lo+hi)/2;let bulk=tail.reduce((sum,h,i)=>sum+n(h)*Math.min(1,f*coeff[i]),0);if(bulk<need)lo=f;else hi=f}
+ tail.forEach((h,i)=>v[h]=Math.min(1,hi*coeff[i]));return v}
+function anchors(kind){const cs=kind==='polar'?[0,...polarTight.keys(),11,12,15,20,100]:[0,pairA,.5,.75,pairAK,1,18/13.26,24/13.26,28/13.26,2.5,3,5,11,12,15,20,100];
+ return cs.map(c=>({c,v:kind==='polar'?polar(c):fill(order,c===1?12:c*13.26)}))}
+function interpolate(a,c){let idx=a.findIndex(x=>x.c>=c-1e-8);if(idx<0)return {...a[a.length-1].v};if(idx===0||Math.abs(a[idx].c-c)<1e-8)return {...a[idx].v};const l=a[idx-1],r=a[idx],t=(c-l.c)/(r.c-l.c);return map(h=>clamp(l.v[h]*(1-t)+r.v[h]*t))}
+let tab=0,focusHand=['A5s','A5s','A5s'],g,d,t;
+const solverDraft={board:'Qh,8c,3d,6s,2c',pot:'10',stack:'40',seat:[null,null]};
+function initGen(){g={a:{polar:anchors('polar'),linear:anchors('linear')},kind:'polar',c:11,v:polar(11),dirty:false}}
+function initDef(){const prior=fill(order,62*13.26);prior.A5s=.4;const call=map(h=>prior[h]?h==='A5s'?.25:order.indexOf(h)<5?.21:order.indexOf(h)<45?.68:order.indexOf(h)<80?.38:.08:0);
+ const raise=map(h=>prior[h]?h==='A5s'?.35:order.indexOf(h)<5?.77:order.indexOf(h)<45?.19:.04:0);
+ d={prior,call,raise,view:'call',baseline:null,goal:'',feedback:'',error:false,band:{upper:'25',lower:'8',action:'call',policy:'keep',undo:null,applied:null,error:'',advanced:false}}}
+// One ranking of the prior reach mass; two prefixes of it are nested by construction.
+function defenseBand(prior, upper, lower){
+ if (![upper,lower].every(v=>Number.isFinite(v)&&v>=0&&v<=100)||lower>upper)throw Error('输入 0–100%，并且被减去的前 Y% 不得大于前 X%。');
+ const mass=total(prior);if(!(mass>0))throw Error('没有到达组合可供选择。');
+ const cut=X=>{let remain=mass*X/100,r=empty();for(const h of order){
+   const w=Math.min(remain,prior[h]*n(h));r[h]=w/n(h);remain=Math.max(0,remain-w);
+ }return r};
+ const high=cut(upper),low=cut(lower);
+ return {want:map(h=>Math.max(0,high[h]-low[h])),mass};
+}
+function planDefenseBand(def,upper,lower,action,policy){
+ const {want,mass}=defenseBand(def.prior,upper,lower),other=action==='call'?'raise':'call';
+ const desired=map(h=>def.prior[h]>0?clamp(want[h]/def.prior[h]):0),updatedOther={...def[other]};
+ const chosen=map(h=>{
+   if(def.prior[h]===0)return def[action][h];
+   if(policy==='replace')updatedOther[h]=Math.min(def[other][h],1-desired[h]);
+   return Math.min(desired[h],Math.max(0,1-updatedOther[h]));
+ });
+ const actual=total(map(h=>def.prior[h]*chosen[h])),replaced=total(map(h=>def.prior[h]*(def[other][h]-updatedOther[h])));
+ return {chosen,other,updatedOther,actual,mass,replaced,target:total(want)};
+}
+function defenseTotals(b=d){let reach=0,mass=0,cap=0;
+ for(const h of hands){const r=d.prior[h]*n(h),q=b.call[h]+b.raise[h];reach+=r;mass+=r*q;if(q>0)cap+=r}
+ return {reach,rate:reach?100*mass/reach:0,max:reach?100*cap/reach:0}}
+function applyDefenseTarget(target){
+ const base=d.baseline||{call:{...d.call},raise:{...d.raise}},cap=defenseTotals(base);
+ if(!Number.isFinite(target)||target<0||target>100)return {error:'请输入 0 到 100 之间的目标。'};
+ if(!cap.reach)return {error:'当前没有到达组合，本次未改动。'};
+ if(target>cap.max+1e-8)return {error:'目标不可达：超出现有续玩牌可承载的上限，本次未改动。'};
+ let k=0;if(target>0){
+   const min=Math.min(...hands.filter(h=>d.prior[h]>0&&base.call[h]+base.raise[h]>0).map(h=>base.call[h]+base.raise[h]));
+   let lo=0,hi=1/min;
+   for(let i=0;i<55;i++){const mid=(lo+hi)/2;const x=hands.reduce((m,h)=>m+d.prior[h]*n(h)*Math.min(1,mid*(base.call[h]+base.raise[h])),0);
+      if(100*x/cap.reach<target)lo=mid;else hi=mid}
+   k=hi;
+ }
+ d.baseline=base;let changed=0,saturated=0;
+ for(const h of hands){const q=base.call[h]+base.raise[h],s=q&&d.prior[h]?Math.min(k,1/q):1;
+   d.call[h]=s*base.call[h];d.raise[h]=s*base.raise[h];
+   if(Math.abs(d.call[h]-base.call[h])+Math.abs(d.raise[h]-base.raise[h])>1e-9)changed++;
+   if(q>0&&q<1&&s*q>=1-1e-9)saturated++;
+ }
+ return {changed,saturated};
+}
+function initTrim(v=polar(12),source='极化示例 · 12%'){t={v:{...v},orig:{...v},source,mode:'uniform',ratio:25,custom:false};trim(25)}
+function trim(ratio){t.custom=false;t.ratio=ratio;t.v={...t.orig};if(t.mode==='uniform'){t.v=map(h=>t.orig[h]*(1-ratio/100));return}
+ let remainder=total(t.orig)*ratio/100;for(const h of t.mode==='strong'?order:[...order].reverse()){let take=Math.min(remainder,n(h)*t.orig[h]);t.v[h]=clamp(t.orig[h]-take/n(h),0,t.orig[h]);remainder=Math.max(0,remainder-take)}}
+function view(){if(tab===0)return g.v;if(tab===2)return t.v;return map(h=>d.prior[h]*(d.view==='fold'?clamp(1-d.call[h]-d.raise[h]):d[d.view][h]))}
+const labels={call:'跟注',raise:'4-bet',fold:'弃牌'},colors={call:'#168974',raise:'#e95732',fold:'#557fc9'};
+const matrix=$('matrix');const cells={};let notice;
+function toast(s){clearTimeout(notice);$('toast').textContent=s;$('toast').hidden=false;notice=setTimeout(()=>$('toast').hidden=true,2600)}
+function showHover(h){let v=view();$('hover').textContent=h+' · '+short(v[h]*100)+' · '+N(v[h]*n(h))+' 组合'}
+hands.forEach(h=>{const b=document.createElement('button');cells[h]=b;b.innerHTML='<i class="ghost"></i><i class="ink"></i>'+h;b.onclick=()=>{focusHand[tab]=h;render()};b.onmouseenter=()=>showHover(h);b.onfocus=()=>showHover(h);matrix.append(b)});
+matrix.onmouseleave=()=>showHover(focusHand[tab]);
+function paint(){const v=view(),base=tab===1?d.prior:tab===2?t.orig:null,col=tab===1?colors[d.view]:'#e95732';
+ for(let h of hands){let b=cells[h],weight=v[h];b.className='hand'+(n(h)===6?' pocket':'')+(weight>0?' live':'')+(weight>.7?' full':weight>.25?' middle':'')+(h===focusHand[tab]?' selected':'');
+ b.firstChild.style.height=base?base[h]*100+'%':'0';b.children[1].style.cssText='height:'+weight*100+'%;background:'+col;
+ let info=h+'  '+short(weight*100)+' · '+N(weight*n(h))+' / '+n(h)+' 组合';b.title=info;b.setAttribute('aria-label',info);b.setAttribute('aria-pressed',h===focusHand[tab])}
+ showHover(focusHand[tab]);$('matrixTitle').textContent=tab===0?(g.kind==='polar'?'极化':'线性')+'进攻范围':tab===1?'SB 开池 → BB 3-bet → SB '+labels[d.view]:'裁剪后的范围';
+ $('matrixHint').textContent=tab===0?'色块高度 = 权重':tab===1?'色块高度 = 到达权重 × 动作频率':'色块高度 = 保留权重';
+ $('legend').innerHTML='<span><i class="key" style="background:'+col+'"></i>'+(tab===0?'入选权重':tab===1?labels[d.view]+'权重':'保留权重')+'</span><span><i class="key" style="background:'+(tab?'#c8d4d5':'#e1e7e1')+'"></i>'+(tab===0?'对子对角线':tab===1?'此前开池权重':'原始权重')+'</span><span>'+pos(v)+' / 169 牌型</span>';
+ $('stats').innerHTML=(tab===2?[['剩余覆盖率',P(pct(v))],['原始覆盖率',P(pct(t.orig))],['移除比例',P((1-total(v)/total(t.orig))*100)]]:[[tab===0?'实际覆盖率':labels[d.view]+'覆盖率',P(pct(v))],['加权组合',N(total(v))],['牌型数',pos(v)]]).map(([name,val],i)=>'<div><span>'+name+'</span><b class="'+(i?'':'big')+'">'+val+'</b></div>').join('');
+ $('download').textContent='导出 JSON';}
+function slider(id,label,val,bar='#e95732',max=100){return '<div class="slider"><div class="pair"><b>'+label+'</b><span class="v" id="'+id+'Label">'+short(val)+'</span></div><input class="range" type="range" aria-label="'+label+'" id="'+id+'" min="0" max="'+max+'" step="'+(id==='width'?'0.01':'0.1')+'" value="'+val+'" style="--bar:'+bar+';--w:'+val/max*100+'%"></div>'}
+function setRange(id,num,disabled=false){let el=$(id);el.value=num;el.style.setProperty('--w',num/Number(el.max)*100+'%');el.disabled=disabled;$(id+'Label').textContent=short(num)}
+function card(h){return '<div class="pair"><div class="cards"><strong>'+h+'</strong><small>'+(n(h)===6?'对子':n(h)===4?'同花':'非同花')+' · '+n(h)+' 组合</small></div><div class="note" id="combo"></div></div>'}
+function pills(names,id,active){return '<div class="btns" id="'+id+'">'+Object.entries(names).map(([v,l])=>'<button data-id="'+v+'" class="'+(v===active?'on':'')+'">'+l+'</button>').join('')+'</div>'}
+function bind(id,fn){$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>fn(b.dataset.id))}
+function genPanel(h){const a=g.a[g.kind];$('panel').innerHTML='<section class="group">'+pills({linear:'线性',polar:'极化'},'style',g.kind)+'<div class="stats" id="stats"></div>'+slider('width','目标范围',g.c)+'<div class="pills" id="anchors"></div><details class="advanced"><summary>预设规则</summary><p class="note" id="presetInfo"></p></details></section><section class="group">'+card(h)+slider('weight','当前牌型权重',g.v[h]*100)+'<div class="pills" id="weights">'+[0,25,50,75,100].map(x=>'<button data-id="'+x+'">'+x+'%</button>').join('')+'</div><div class="box" id="calc"></div><div class="choice"><button id="restore">撤销手调</button><button id="save" class="dark">保存当前锚点</button></div><details class="advanced"><summary>预设文件</summary><div class="presetTools"><button id="savePresets">保存自定义预设 JSON</button><button id="importPresets">导入预设 JSON</button><input id="presetFile" aria-label="预设文件" type="file" accept="application/json,.json" hidden></div></details></section>';
+ $('anchors').innerHTML=a.filter(x=>x.c>0&&x.c<100&&![pairA,pairAK,18/13.26,24/13.26,28/13.26].includes(x.c)).map(x=>'<button data-id="'+x.c+'">'+short(x.c)+'</button>').join('');
+ function update(){paint();setRange('width',g.c,g.dirty);setRange('weight',g.v[h]*100);
+ $('combo').textContent=N(g.v[h]*n(h))+' 加权组合';$('save').disabled=$('restore').disabled=!g.dirty;
+ $('anchors').querySelectorAll('button').forEach(b=>{b.disabled=g.dirty;b.className=Math.abs(+b.dataset.id-g.c)<1e-6?'on':''});$('style').querySelectorAll('button').forEach(b=>b.disabled=g.dirty);
+ $('weights').querySelectorAll('button').forEach(b=>b.className=Math.abs(+b.dataset.id-g.v[h]*100)<1e-6?'on':'');
+ $('presetInfo').textContent=g.kind==='polar'?(g.c<=3?'极紧再加注示意：保留价值牌与有 A 阻断的诈唬候选，先移除中段。':'试试 1% 看极紧范围；依次点 11%、12% 可对比 A5s 混频。'):'默认强牌优先：紧到 1% 时只允许 AA / KK，目标可不填满。';
+ $('calc').className=g.dirty?'box warn':'box';$('calc').innerHTML=g.dirty?'实际 '+P(pct(g.v),3)+'，目标 '+short(g.c)+'。保存或撤销后可继续拖动。':g.kind==='polar'&&g.c<=3?'<b>价值端与阻断诈唬 · 不强行填满</b><br>价值端示例　AA '+short(g.v.AA*100)+'　KK '+short(g.v.KK*100)+'<br>诈唬端示例　A5s '+short(g.v.A5s*100)+'　A4s '+short(g.v.A4s*100)+'<br>A 减少对手 AA、AK 的组合；诈唬份额不是固定比例。'+(pct(g.v)<g.c-1e-8?'<br>未用预算 '+N(g.c-pct(g.v),3)+' 个百分点。':''):g.kind==='linear'&&g.c<=1.000001?'<b>极紧线性 · 先填 AA，再填 KK</b><br>AA '+short(g.v.AA*100)+'　KK '+short(g.v.KK*100)+'　AKs / AKo '+short(g.v.AKs*100)+' / '+short(g.v.AKo*100)+(pct(g.v)<g.c-1e-8?'<br>仅保留这两类，未用预算 '+N(g.c-pct(g.v),3)+' 个百分点。':''):'<b>'+h+' · 锚点对照</b><br>11% 档　<strong>'+short(interpolate(a,11)[h]*100)+'</strong>　→　12% 档　<strong>'+short(interpolate(a,12)[h]*100)+'</strong>'}
+ function change(c){g.c=c;g.v=interpolate(a,c);update()}
+ function setWeight(w){g.v[h]=w/100;g.dirty=true;update()}
+ bind('style',kind=>{g.kind=kind;g.v=interpolate(g.a[kind],g.c);render()});bind('anchors',c=>change(+c));bind('weights',w=>setWeight(+w));$('width').oninput=e=>change(+e.target.value);$('weight').oninput=e=>setWeight(+e.target.value);
+ $('restore').onclick=()=>{g.dirty=false;change(g.c)};
+ $('savePresets').onclick=()=>{if(g.dirty){toast('请先保存或撤销当前手调');return}saveText('riverline-range-presets.json',JSON.stringify({format:PRESET_FORMAT,anchors:g.a},null,2),'application/json')};
+ const f=$('presetFile');$('importPresets').onclick=()=>f.click();f.onchange=async()=>{
+   const file=f.files[0];if(!file)return;f.value='';
+   try{if(file.size>1024*1024)throw Error('文件超过 1 MiB');const next=readPresets(await file.text());if(g.dirty&&!confirm('导入将放弃当前未保存的手调，继续吗？'))return;
+      g.a=next;g.v=interpolate(g.a[g.kind],g.c);g.dirty=false;render();toast('已导入两套锚点，默认预设不变');
+   }catch(e){toast('未导入：'+e.message)}
+ };
+ $('save').onclick=()=>{let c=clamp(pct(g.v),0,100);let old=a.findIndex(x=>Math.abs(x.c-c)<1e-8);if(old<0&&a.length>=128){toast('每种形状最多保存 128 个锚点');return}if(old>=0&&!confirm('覆盖已有 '+short(c)+' 锚点？'))return;const point={c,v:{...g.v}};if(old>=0)a[old]=point;else a.push(point);a.sort((x,y)=>x.c-y.c);g.c=c;g.dirty=false;render();toast('本次编辑已保存为 '+short(c)+' 锚点')};update()}
+function defensePanel(h){$('panel').innerHTML='<section class="group"><h3>查看 SB 的行动范围</h3>'+pills(labels,'views',d.view)+'<div class="stats" id="stats"></div><div class="band"><h3>区间防守 · 前 X% − 前 Y%</h3><form id="bandForm" novalidate><label class="num">前 X <input id="bandUpper" type="number" step="any" min="0" max="100" aria-label="前 X 百分比"> %</label><label class="num">减前 Y <input id="bandLower" type="number" step="any" min="0" max="100" aria-label="减前 Y 百分比"> %</label><select id="bandAction" aria-label="应用到哪个动作"><option value="call">选为跟注</option><option value="raise">选为 4-bet</option></select><select id="bandPolicy" aria-label="遇到另一动作冲突"><option value="keep">保留另一动作</option><option value="replace">允许重分配冲突</option></select><div class="wide"><button class="dark" type="submit">应用区间</button> <button type="button" id="bandUndo">撤销</button></div></form><div id="bandStatus" class="result" aria-live="polite"></div><details class="advanced"><summary>区间规则</summary><small>按同一示例顺序累计到达权重，边界牌可部分入选；冲突不补回。</small></details></div><details class="advanced" id="advanced"><summary>高级：按比例整体调整续玩</summary><div class="global"><h3>整体调整续玩</h3><div class="pair"><span>实际 <b id="globalActual"></b></span><span>可达上限 <b id="globalMax"></b></span></div><form id="globalForm" novalidate><label class="num" for="globalGoal">目标 <input type="number" id="globalGoal" placeholder="35" step="any" min="0" max="100" aria-label="目标续玩率"> %</label><button class="dark" type="submit">应用</button><button type="button" id="globalUndo">撤销整体</button></form><small id="globalStatus" class="feedback" aria-live="polite"></small><small>同比缩放跟注与 4-bet；满频封顶，不新增原先不续玩的牌。</small></div></details></section><section class="group">'+card(h)+slider('prior','此前开池权重',d.prior[h]*100,'#617776')+slider('call','跟注频率',d.call[h]*100,colors.call)+slider('raise','4-bet 频率',d.raise[h]*100,colors.raise)+'<div class="pair"><b>弃牌频率 · 自动补余</b><b id="fold" style="color:#4063a8"></b></div><div class="bar" id="stack"></div><div class="box" id="calc"></div></section>';
+ function update(){paint();updateBand();const cur=defenseTotals(),cap=defenseTotals(d.baseline||d);
+ $('globalActual').textContent=cur.reach?P(cur.rate):'—';$('globalMax').textContent=cap.reach?P(cap.max):'—';
+ $('globalUndo').disabled=!d.baseline;
+ $('globalStatus').textContent=d.feedback||'续玩率 =（跟注＋4-bet 的加权组合数）÷ 到达组合数。';
+ $('globalStatus').className='feedback'+(d.error?' error':'');let x=d.prior[h],y=d.call[h],z=d.raise[h],f=clamp(1-y-z);setRange('prior',x*100);setRange('call',y*100,!x);setRange('raise',z*100,!x);
+ $('fold').textContent=x?short(f*100):'不可达';$('stack').innerHTML=x?[y,z,f].map((v,i)=>'<i style="width:'+v*100+'%;background:'+Object.values(colors)[i]+'"></i>').join(''):'';
+ $('combo').textContent='到达 '+N(x*n(h))+' 组合';let w=d.view==='fold'?f:d[d.view][h];$('calc').innerHTML=!x?'此牌型未开池，所有行动的输出权重均为 0。':'<b>'+h+' · '+labels[d.view]+'权重</b><br>'+short(100*x)+' × '+short(100*w)+' = <strong>'+short(100*x*w)+'</strong>　('+N(x*w*n(h))+' 组合)'+(d.baseline?'<br>本手续玩　'+short((d.baseline.call[h]+d.baseline.raise[h])*100)+' → '+short((y+z)*100):'')}
+ bind('views',v=>{d.view=v;render()});
+ const band=d.band, bandFields={bandUpper:'upper',bandLower:'lower',bandAction:'action',bandPolicy:'policy'};
+ const read=n=>n.trim()===''?NaN:Number(n);
+ const bandPlan=()=>planDefenseBand(d,read(band.upper),read(band.lower),band.action,band.policy);
+ function updateBand(){
+   const label=$('bandStatus');$('bandUndo').disabled=!band.undo;
+   try{const plan=bandPlan(),hit=P(100*plan.actual/plan.mass),goal=P(100*plan.target/plan.mass);
+     const applied=band.applied, same=applied&&Object.values(bandFields).every(k=>applied[k]===band[k]);
+     label.className='result';label.textContent=(same?'已应用':'预览')+' · '+labels[band.action]+' '+hit+' / 目标 '+goal+'（到达 '+N(plan.mass)+' 组合） · 全牌 '+P(plan.actual/13.26);
+     if(plan.target-plan.actual>1e-8)label.textContent+=' 冲突少取 '+N(plan.target-plan.actual)+' 组合。';
+     const replaced=same?applied.replaced:plan.replaced;
+     if(replaced>1e-8)label.textContent+=' 从另一动作转移 '+N(replaced)+' 组合。';
+   }catch(e){label.className='result error';label.textContent=e.message+' 未改动。'}
+ }
+ for(const [id,key] of Object.entries(bandFields)){$(id).value=band[key];$(id).oninput=e=>{band[key]=e.target.value;band.applied=null;updateBand()}}
+ $('advanced').open=band.advanced;$('advanced').ontoggle=()=>band.advanced=$('advanced').open;
+ $('bandForm').onsubmit=e=>{
+   e.preventDefault();let plan;try{plan=bandPlan()}catch{updateBand();return}
+   band.undo={call:{...d.call},raise:{...d.raise}};
+   d[band.action]=plan.chosen;d[plan.other]=plan.updatedOther;d.view=band.action;d.baseline=null;
+   band.applied={upper:band.upper,lower:band.lower,action:band.action,policy:band.policy,replaced:plan.replaced};render();
+ };
+ $('bandUndo').onclick=()=>{d.call=band.undo.call;d.raise=band.undo.raise;band.undo=null;band.applied=null;d.baseline=null;render();toast('已撤销区间调整')};
+ $('globalGoal').value=d.goal;
+ $('globalGoal').oninput=e=>{d.goal=e.target.value};
+ $('globalForm').onsubmit=e=>{e.preventDefault();
+   const z=applyDefenseTarget(d.goal.trim()===''?NaN:Number(d.goal));d.error=!!z.error;
+   if(!z.error){d.band.undo=null;d.band.applied=null}
+   d.feedback=z.error||('相对调整前：改变 '+z.changed+' 类牌，'+z.saturated+' 类新达满频。');update()};
+ $('globalUndo').onclick=()=>{d.call=d.baseline.call;d.raise=d.baseline.raise;d.baseline=null;d.goal='';d.error=false;
+   d.feedback='已恢复本次整体调整前的频率。';$('globalGoal').value='';update()};
+ for(let id of ['prior','call','raise'])$(id).oninput=e=>{let val=+e.target.value/100;d[id][h]=id==='prior'?val:clamp(val,0,1-d[id==='call'?'raise':'call'][h]);
+   d.baseline=null;d.band.undo=null;d.band.applied=null;d.goal='';d.error=false;d.feedback='已手调 '+h+'，之后将以当前范围为新基准。';$('globalGoal').value='';update()};update()}
+function trimPanel(h){$('panel').innerHTML='<section class="group"><div class="pair"><div><h3>原始范围</h3><small>'+t.source+'</small></div><button class="small" id="load">载入 01 当前范围</button></div><div class="stats" id="stats"></div>'+pills({uniform:'等比减频',strong:'先裁强牌',weak:'先裁弱牌'},'mode',t.mode)+slider('cut','从原范围移除',t.ratio)+'<div class="pills" id="cutPills">'+[0,10,25,50,75,100].map(x=>'<button data-id="'+x+'">'+x+'%</button>').join('')+'</div><details class="advanced"><summary>裁剪规则</summary><p class="hint">按组合数裁剪，边界牌可部分保留。</p></details></section><section class="group">'+card(h)+slider('remain','该牌保留原权重的比例',0)+'<div class="box" id="calc"></div><div class="pair"><small id="cutHint"></small><button class="small" id="clearCut">恢复原范围</button></div></section>';
+ function recalc(){paint();let o=t.orig[h],v=t.v[h],removed=clamp(1-total(t.v)/total(t.orig))*100;
+ setRange('cut',removed);setRange('remain',o?v/o*100:0,!o);
+ $('combo').textContent='已减 '+N((o-v)*n(h))+' 组合';
+ $('cutPills').querySelectorAll('button').forEach(b=>b.className=Math.abs(removed-Number(b.dataset.id))<1e-6?'on':'');
+ $('calc').innerHTML=o?'<b>'+h+'</b>　原始 '+short(o*100)+'　→　保留 <strong>'+short(v*100)+'</strong><br>共减去 '+N(total(t.orig)-total(t.v))+' 个加权组合，剩余 '+N(total(t.v))+' 个。':'该牌不在原范围内，不可通过裁剪新增。';
+ $('cutHint').textContent=t.custom?'已手调。批量裁剪将按原范围重算。':''}
+ $('load').onclick=()=>{if(total(g.v)<1e-9){toast('进攻范围为空，请先增加权重');return}initTrim(g.v,'01 快照 · '+P(pct(g.v)));focusHand[2]=focusHand[0];trim(0);render()};
+ bind('mode',m=>{t.mode=m;trim(t.ratio);render()});bind('cutPills',r=>{trim(+r);recalc()});$('cut').oninput=e=>{trim(+e.target.value);recalc()};
+ $('remain').oninput=e=>{t.v[h]=t.orig[h]*+e.target.value/100;t.custom=true;t.ratio=clamp(1-total(t.v)/total(t.orig))*100;recalc()};
+ $('clearCut').onclick=()=>{trim(0);recalc()};recalc()}
+const PRESET_FORMAT='riverline-range-studio-presets/1';
+function readPresets(str){
+ let z;try{z=JSON.parse(str)}catch{throw Error('无效 JSON')}
+ if(z?.format!==PRESET_FORMAT)throw Error('不是 Range Studio 预设格式');
+ const all={};
+ for(const kind of ['linear','polar']){
+   const a=z.anchors?.[kind];
+   if(!Array.isArray(a)||a.length<2||a.length>128)throw Error('每种形状须有 2–128 个锚点');
+   if(a[0]?.c!==0||a.at(-1)?.c!==100)throw Error('缺少 0% 或 100% 边界');
+   all[kind]=a.map((x,i)=>{
+     if(!x||!Number.isFinite(x.c)||x.c<0||x.c>100||(i>0&&x.c<=a[i-1].c))throw Error('锚点必须按覆盖率严格递增');
+     if(!x.v||Object.keys(x.v).length!==169||!hands.every(h=>Object.hasOwn(x.v,h)&&Number.isFinite(x.v[h])&&x.v[h]>=0&&x.v[h]<=1))throw Error('锚点必须含 169 个合法的 0–1 牌型权重');
+     if(pct(x.v)>x.c+1e-7||(x.c===100&&Math.abs(pct(x.v)-100)>1e-7))throw Error('锚点实际覆盖率与目标不符');
+     return {c:x.c,v:map(h=>x.v[h])};
+   });
+ }
+ return all;
+}
+function saveText(filename,txt,mime='text/plain'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:mime}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+function solverBoard(s){const a=s.trim().split(/[ ,]+/).map(v=>v[0]?.toUpperCase()+v[1]?.toLowerCase());
+ if(!/^[2-9TJQKA][cdhs](?:[ ,]+[2-9TJQKA][cdhs]){4}$/i.test(s.trim())||a.length!==5||new Set(a).size!==5)throw Error('请输入 5 张不同的河牌牌面，如 Qh,8c,3d,6s,2c。');
+ return a;
+}
+function riverCombos(v,board=[]){
+ const ranks='23456789TJQKA',suits='cdhs',deck=[...ranks].flatMap(r=>[...suits].map(s=>r+s)).filter(c=>!board.includes(c)),out=[];
+ for(let i=0;i<deck.length;i++){const a=deck[i];for(let j=i+1;j<deck.length;j++){const b=deck[j];
+   const h=b[0]+a[0]+(a[0]===b[0]?'':a[1]===b[1]?'s':'o'),w=v[h];if(w>0)out.push([a,b,w]);
+ }}
+ return out;
+}
+const riverLine=x=>x.map(([a,b,w])=>a+b+':'+w.toString()).join(',');
+function cbb(s,label){if(!/^\d+(\.\d{1,2})?$/.test(s))throw Error(label+'须为正数，最多两位小数。');const x=Math.round(Number(s)*100);if(x<1||x>1e6)throw Error(label+'超出范围。');return x}
+function riverFrame(x){const board=solverBoard(x.board);
+ if(x.seat.some(v=>!v))throw Error('请先为 IP 和 OOP 各载入一个范围快照。');
+ const rr=x.seat.map(s=>riverCombos(s.weights,board)),text=rr.map(riverLine);
+ if(text.some(s=>!s.length||s.length>16384))throw Error('过滤牌面后范围为空或超出现有 CLI 的单侧输入限制。请删减范围，不会自动截断。');
+ if(!rr[0].some(([a,b])=>rr[1].some(([c,d])=>a!==c&&a!==d&&b!==c&&b!==d)))throw Error('两侧范围没有兼容的底牌组合。');
+ const frame=['riverline-river-review/1',board.join(','),cbb(x.pot,'底池'),cbb(x.stack,'后手'),1,...text,'0/3300/5000/-/-',500,1].join('\n')+'\n';
+ return {frame,rr};
+}
+function solverPanel(){const el=$('solverPane');el.innerHTML='<div class="group"><h2>送入 Riverline 求解</h2><div class="fields"><label>河牌牌面<input id="sBoard" placeholder="Qh,8c,3d,6s,2c"></label><label>底池 (bb)<input id="sPot" inputmode="decimal"></label><label>有效后手 (bb)<input id="sStack" inputmode="decimal"></label></div></div><div class="group"><div class="seatGrid" id="seats"></div><details class="advanced"><summary>快照规则</summary><p class="hint">快照不会随其他页更改。双方范围应对应同一条翻前行动线。</p></details></div><div class="group"><div class="pair"><button class="dark" id="saveFrame">下载河牌求解输入</button></div><p id="solverStatus" role="status" class="note"></p><details class="advanced"><summary>CPU 导出规格</summary><small>river-wide-review-stdin；OOP 33%、IP 50%，无加注，最多 500 轮。仅导出，不自动求解。</small></details></div>';
+ const x=solverDraft,fields={sBoard:'board',sPot:'pot',sStack:'stack'};
+ for(const [id,key] of Object.entries(fields)){$(id).value=x[key];$(id).oninput=e=>{x[key]=e.target.value;update()}}
+ const update=()=>{
+  const prev={};for(const b of $('seats').querySelectorAll('select'))prev[b.id]=b.value;
+  $('seats').innerHTML=x.seat.map((s,i)=>'<div class="seatBox"><h3>'+['OOP','IP'][i]+'</h3><p class="note" id="sSeat'+i+'"></p><select aria-label="范围来源 '+['OOP','IP'][i]+'" id="sSource'+i+'"><option value="attack">01 当前进攻</option><option value="call">02 跟注结果</option><option value="raise">02 4-bet 结果</option><option value="trim">03 裁剪结果</option></select> <button id="sSet'+i+'">载入快照</button></div>').join('');
+  for(let i=0;i<2;i++){
+    const id='sSource'+i,sel=$(id);sel.value=prev[id]||(i===0?'attack':'call');
+    const s=x.seat[i];let blocked='';
+    if(s){try{const aa=riverCombos(s.weights,solverBoard(x.board));blocked=' · 牌面合法 '+aa.length+' 组合'}catch{}}
+    $('sSeat'+i).textContent=s?s.label+' · 翻前 '+P(pct(s.weights))+blocked:'未设定';
+    $('sSet'+i).onclick=()=>{
+     const mode=sel.value,v=mode==='attack'?g.v:mode==='trim'?t.v:map(h=>d.prior[h]*d[mode][h]);
+     x.seat[i]={weights:{...v},label:sel.options[sel.selectedIndex].textContent};update();
+    };
+  }
+  try{riverFrame(x);$('solverStatus').textContent='输入就绪。下载后可交给 Riverline 参考 CLI。';$('saveFrame').disabled=false}
+  catch(e){$('solverStatus').textContent=e.message;$('saveFrame').disabled=true}
+ };
+ $('saveFrame').onclick=()=>{try{saveText('riverline-river-input.txt',riverFrame(x).frame)}catch(e){toast(e.message)}};update();
+}
+const tabs=[...document.querySelectorAll('nav button')];
+function render(){tabs.forEach((b,i)=>{b.className=i===tab?'active':'';b.setAttribute('aria-pressed',i===tab)});$('mainGrid').hidden=tab===3;$('solverPane').hidden=tab!==3;$('download').hidden=tab===3;
+ if(tab===3)solverPanel();else [genPanel,defensePanel,trimPanel][tab](focusHand[tab])}
+tabs.forEach((b,i)=>b.onclick=()=>{tab=i;render()});$('reset').onclick=()=>{if(tab===3){solverDraft.seat=[null,null];render();toast('已清空范围快照');return}[initGen,initDef,initTrim][tab]();focusHand[tab]='A5s';render();toast('已重置本页示例')};
+$('download').onclick=()=>{const v=view(),kind=[g.kind,d.view,'trim'][tab],data={format:'preflop-range-demo-v1',synthetic:true,kind,unit:'probability_0_to_1',combos:total(v),coveragePercent:pct(v),weights:v,settings:[g,d,t][tab]};
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download='range-'+kind+'-'+N(pct(v))+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)};
+initGen();initDef();initTrim();render();
+</script></body></html>
