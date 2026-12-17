@@ -39,6 +39,20 @@ assert.throws(() => evaluate(`(()=>{
 assert.throws(() => evaluate(`riverFrame({
   ...solverDraft,board:'Ac,Ad,Ah,As,2c',seat:[{weights:polar(0)},{weights:polar(1)}]
 })`), /范围为空/);
+assert.ok(evaluate(`(()=>{
+  const prior={...empty(),AA:1,KK:.5,A5s:.5};
+  const def={prior,call:empty(),raise:{...empty(),AA:.9}};
+  const eq=(a,b)=>Math.abs(a-b)<1e-9;
+  const raw=defenseBand(prior,25,8);
+  const capped=planDefenseBand(def,25,8,'call','keep');
+  const moved=planDefenseBand(def,25,8,'call','replace');
+  return eq(total(raw.want),1.87) && eq(raw.want.AA,1.87/6) && raw.want.KK===0
+    && eq(capped.actual,.6) && eq(moved.actual,1.87) && eq(moved.replaced,1.27)
+    && Object.values(moved.chosen).every(x=>x>=0&&x<=1) && eq(moved.chosen.AA+moved.updatedOther.AA,1);
+})()`));
+assert.throws(() => evaluate("defenseBand(map(()=>1),25,30)"), /Y% 不得大于前 X%/);
+assert.throws(() => evaluate("defenseBand(empty(),25,8)"), /没有到达组合/);
+assert.ok(evaluate("total(defenseBand(map(()=>1),25,25).want)===0"));
 const frame=evaluate(`(()=>{
   const x={...solverDraft,board:'Qh,8c,3d,6s,Ah',seat:[{weights:polar(1)},{weights:polar(1)}]};
   const result=riverFrame(x);

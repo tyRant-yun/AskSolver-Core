@@ -7,7 +7,7 @@ Range Studio builds weighted **preflop input ranges** for Riverline postflop ana
 1. 在「进攻范围」选择线性或极化，并设置覆盖率；点任一牌型编辑 0–100% 频率。
 2. 「保存当前锚点」以实际覆盖率登记该快照；未保存时不自动重新分配其他牌的权重。相邻锚点之间逐手插值。可继续编辑其他锚点。
 3. 「保存自定义预设 JSON」导出两套锚点；在新会话「导入预设 JSON」恢复。输入严格验证 169 牌型、0–1 权重与锚点次序，导入失败不改变当前设置。顶栏「导出 JSON」用于导出**当前范围**，不是可导入的锚点文件。
-4. 「受限防守」支持按到达组合数整体编辑续玩率及逐手调整。范围裁剪只从原范围扣除份额。所有默认值均为合成示例。
+4. 「受限防守」用同一示例顺序把到达范围按加权组合排序；前 25% − 前 8% 选中其 8–25% 区间，边界牌可部分入选。按默认策略保留另一动作，发生冲突时只取可用份额；选择「允许重分配冲突」才会从另一动作转移缺口。显示到达口径与全牌口径，支持撤销。逐手调整和高级的整体缩放仍可用。范围裁剪只从原范围扣除份额。所有默认值均为合成示例。
 
 Range coverage is weighted combinations divided by 1,326, not the count of colored matrix cells. Tight presets may intentionally come in below the target rather than add unwanted hands. Combine defense outputs only with a range from the matching preflop line; the tool does not infer that line for you.
 
