@@ -1,0 +1,34 @@
+{
+  "calls": {
+    "tick_round": 25,
+    "propagate": 600,
+    "fold_block": 1850,
+    "forward_cards": 25200,
+    "reach_train": 16200,
+    "showdown": 1800,
+    "reduce_level": 16500,
+    "reduce_flop_cards": 10800,
+    "iso_collect": 1800,
+    "pruned_own": 14400,
+    "update_cfr_plus": 1800,
+    "update_cfr_plus_counter": 50,
+    "iso_flop": 50
+  },
+  "events_per_round": 3643,
+  "category_ns": {
+    "other": 3143433,
+    "reach": 415302010,
+    "fold": 126891908,
+    "showdown": 1038340107,
+    "reduce": 447077203,
+    "CFR": 492021888
+  },
+  "pct": {
+    "other": 0.125,
+    "reach": 16.462,
+    "fold": 5.03,
+    "showdown": 41.159,
+    "reduce": 17.722,
+    "CFR": 19.503
+  }
+}

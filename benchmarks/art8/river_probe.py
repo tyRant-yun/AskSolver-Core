@@ -148,19 +148,30 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--bin", type=Path, default=LIB)
     p.add_argument("--gpu", action="store_true")
-    p.add_argument("--baseline", type=Path)
+    against = p.add_mutually_exclusive_group()
+    against.add_argument("--baseline", type=Path)
+    against.add_argument("--g3-scan", action="store_true",
+                         help="compare G3 against the G2 scan at the two screening widths")
     p.add_argument("--generic", action="store_true")
     args = p.parse_args()
     baseline = args.baseline.read_bytes() if args.baseline else None
     src = (HERE / "river.cu").read_text(encoding="ascii")
+    original = src
+    if args.g3_scan:
+        import g3_scan
+        src = g3_scan.source(original)
     print(json.dumps(dict(source_sha256=sha256(src.encode()).hexdigest(),
                           baseline_sha256=sha256(baseline).hexdigest() if baseline else None,
-                          gpu=args.gpu, generic=args.generic)), flush=True)
-    with (HERE / "baseline.csv").open(encoding="utf8") as fp:
-        widths = [(int(r["OOP"]), int(r["IP"])) for r in csv.DictReader(fp)]
-    for x, y in [(1, 1), (5, 8), *widths, (800, 800)]:
+                          gpu=args.gpu, generic=args.generic, g3_scan=args.g3_scan)), flush=True)
+    with (HERE / "baseline.csv").open(encoding="utf-8-sig") as fp:
+        widths = {r["id"]: (int(r["OOP"]), int(r["IP"])) for r in csv.DictReader(fp)}
+    cases = ([widths[k] for k in ("3BP1", "BIG2")] if args.g3_scan
+             else [(1, 1), (5, 8), *widths.values(), (800, 800)])
+    for x, y in cases:
         prefix = "" if args.generic else f"#define RIVER_WIDTH {max(x,y)}\n"
         code = compile_source(prefix + src, args.bin.resolve()).encode("ascii")
+        if args.g3_scan:
+            baseline = compile_source(prefix + original, args.bin.resolve()).encode("ascii")
         for h, v in dict.fromkeys(((x, y), (y, x))):
             n = 1024 if baseline and args.gpu else 12
             data, truth = fixture(h, v, n)

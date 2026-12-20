@@ -19,14 +19,15 @@ SCORES = {
 }
 
 
-def collect(folder):
+def collect(folder, variants=PROBES | SCORES, extra_fields=()):
     evidence = {}
-    for variant in PROBES | SCORES:
+    for variant in variants:
         rows = {}
         for key in SPOTS:
             raw = json.loads((folder / variant / (key + ".json")).read_text("utf8"))
             row = public(raw)
-            for field in ("train_jobs", "trunk_sha256", "fusion_sha256", "showdown_batch_rows"):
+            for field in ("train_jobs", "trunk_sha256", "fusion_sha256", "showdown_batch_rows",
+                          *extra_fields):
                 if field in raw:
                     row[field] = raw[field]
             rows[key] = row
