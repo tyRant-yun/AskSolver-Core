@@ -63,11 +63,11 @@ def quality(audit, gpu):
     return pct
 
 
-def query(root, manifest, raw):
+def query(root, manifest, raw, *, board=BOARD):
     check(root["ok"] is True and root["protocol"] == PROTOCOL
           and root["manifestSha256"] == manifest, "query receipt")
     page = root["page"]
-    check(page["path"] == [] and page["board"] == BOARD
+    check(page["path"] == [] and page["board"] == board
           and page["counts"] == [671, 451] and page["absoluteReach"] == 1
           and page["kind"] == "decision" and page["actor"] == 0
           and page["actions"] == ACTIONS, "query root")

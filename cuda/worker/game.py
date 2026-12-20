@@ -18,6 +18,16 @@ VERSION = "riverline-resident-flop/1"
 MAX_ROUNDS = 512
 # Opt-in delayed averaging for research. T(T+1)/2 < 2**24 at T=4096.
 MAX_DELAYED = 4096
+MAX_CHECKPOINTS = 64
+MAX_TIMEOUT_SECONDS = 86_400
+
+
+def round_limit(delay, dcfr):
+    return MAX_DELAYED if delay or dcfr else MAX_ROUNDS
+
+
+def valid_delay(delay, rounds):
+    return type(delay) is int and 0 <= delay <= MAX_ROUNDS and delay < rounds
 
 
 def check(valid, why):
@@ -368,3 +378,10 @@ MAGIC = b"RLFP32V1"
 ALGORITHM = "alternating-cfr-plus-linear-f32/1"
 DELAYED = "alternating-cfr-plus-delayed-linear-f32/1"
 DCFR = "alternating-dcfr-1.5-0-2-f32/1"
+
+
+def policy_algorithm(delay, dcfr_algorithm):
+    # Research launchers can supply their own DCFR label at the wire boundary.
+    if dcfr_algorithm is not None:
+        return dcfr_algorithm
+    return DELAYED if delay else ALGORITHM

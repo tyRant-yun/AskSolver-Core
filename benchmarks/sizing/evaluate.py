@@ -306,10 +306,12 @@ def bucket(g, hand):
     return "twoOver" if min(ranks) > max(board) else "otherUnpaired"
 
 
-def evaluate(path, expected, scan=False, workers=4, direct=False, overlay=None):
+def evaluate(path, expected, scan=False, workers=4, direct=False, overlay=None, *, read_metadata=None):
+    if read_metadata is None:
+        read_metadata = metadata
     start = now()
     with path.open("rb") as fp:
-        g, t, summary = metadata(fp, expected)
+        g, t, summary = read_metadata(fp, expected)
         resident(summary)
         check(not direct or max(g.widths) <= 12, "direct audit is a tiny-game test")
         counts = list(map(len, OPTIONS)) if scan else [1, 1, 1]

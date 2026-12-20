@@ -1,30 +1,14 @@
 # Riverline Solver benchmarks
 
-[W1–W4 research](tts/STAGE.md) · [W3 quality checkpoints](tts/README.md) · [W4 paired first-query results](tts/w4/README.md)
+**English** · [简体中文](README.zh-CN.md) · [Project home](../README.md)
 
+## Published three-street benchmark
 
-[Resident two-size three-street baseline](resident_two/README.en.md) · [Earlier GPU expansion stage](GPU-EXPANSION-STAGE-20261213.md)
+Start with [W4 paired time to first query](tts/w4/README.md) for the two-board results, public evidence checks and hardware rerun. [W1–W4 stage history](tts/STAGE.md) connects W4 to the fixed-work and quality checkpoint studies.
 
-**English** · [简体中文](README.zh-CN.md) · [Project home](../README.md) · [Baseline identities](BASELINES.md)
+Match physical cards and weights, pot, stacks, legal actions and quality before comparing speed. Measure training, verification, save, reopen and first usable query at their own boundaries. The archived upstream-based CPU comparator and independent CPU and CUDA builds have separate identities. [Comparison protocol](HEAD-TO-HEAD.md) · [Benchmark method](PROTOCOL.md) · [Baseline identities](BASELINES.md)
 
-[Wide three-street CUDA research](GPU-WIDE-THREE-STREET-20261212.md): layout, terminal kernels, matched capacity and convergence, plus limits.
-
-[Action-tree capacity correction and output ledger](GPU-CAPACITY-LEDGER-20261212.md): corrected OOP menus, low-SPR jam, observed vs estimated memory and saved-result costs.
-
-
-## Research question
-
-On the **same postflop game at the same verified quality**, can the independent solver return a queryable strategy sooner or use less memory? The workload is no-limit hold’em postflop with two players still eligible to win the pot. Iteration throughput misses convergence; a finish timestamp misses persistence and querying; pruning a tree changes the game being compared.
-
-**Current evidence:** Some traversal and audit changes reduce local work, and a tiny river pilot shows a latency improvement under one target. The results do not establish a wide-tree advantage over the reference or end-to-end GPU superiority.
-
-## Background and method
-
-The **Postflop Solver reference** is Riverline's archived CPU build around upstream `b-inary/postflop-solver@9d1509f`, not the stock upstream binary. Independent CPU, historical CUDA, and current independent CUDA experiments also have separate provenance. Do not combine their speed ratios.
-
-Match the public cards, weighted physical combos, pot, effective stack, legal bet and raise menus, rounding, and chance rules. The quality measure is **half-NashConv**: half the sum of both players' gains from best responding to the other player's frozen policy. One cbb is 0.01 bb; 0.1% of a 20 bb pot is 2 cbb. At matched quality, report training, save, reopen and first usable query separately. Record timeouts and refusals as outcomes, not as missing points to interpolate.
-
-[Comparison protocol](HEAD-TO-HEAD.md) · [Benchmark method](PROTOCOL.md) · [Research index](../docs/research/README.md)
+The atlas below retains earlier measurements. [Historical evidence index](RESEARCH-RESULTS.md) covers product probes, resident CUDA capacity and experimental plans.
 
 <a id="four-charts-to-start-with"></a>
 

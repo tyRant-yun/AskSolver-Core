@@ -2,7 +2,11 @@
 import argparse
 from hashlib import sha256
 from pathlib import Path
-from tts import verified, check_proof, TARGET, board, synthetic, write, read, check, digest, snapshot
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "w2"))
+from bench import verified, check_proof, TARGET, board, synthetic, write, check, digest
+from compare import read, snapshot
 from check import IMAGE, WORKER, LIB, compile_source, run, spots
 from check_showdown import kernel_images
 from micro import run as measure

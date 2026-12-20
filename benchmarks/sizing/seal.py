@@ -34,7 +34,9 @@ def verify(note, status):
     )
 
 
-def record(job, again=False):
+def record(job, again=False, *, read_metadata=None):
+    if read_metadata is None:
+        read_metadata = metadata
     status = read(job / "status.json")
     anchor = read(job / "receipt.json")["manifestSha256"]
     check(
@@ -48,7 +50,7 @@ def record(job, again=False):
         note = read(dest)
     else:
         with (job / "policy.rlp").open("rb") as fp:
-            _, _, receipt = metadata(fp, anchor)
+            _, _, receipt = read_metadata(fp, anchor)
             fp.seek(-16, 2)
             n = int.from_bytes(fp.read(8), "little")
             check(0 < n <= 1 << 22 and fp.read(8) == MAGIC, "bad footer")

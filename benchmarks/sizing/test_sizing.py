@@ -250,7 +250,8 @@ class Hardware(unittest.TestCase):
         from contextlib import ExitStack
         from evaluate import evaluate
         from complete import Overlay, stitch
-        from inspect_policy import inspect
+        from inspect_policy import inspect, summarize
+        from paired_policy import paired
         from reader import metadata
 
         with tempfile.TemporaryDirectory() as d:
@@ -332,9 +333,6 @@ class Hardware(unittest.TestCase):
                 flow["sizes"][0]["picked"] += 0.5
                 with self.assertRaises(ValueError):
                     verify_usage(Game(read(compact / "input.json")), flow, anchors)
-            from paired_policy import paired
-            from inspect_policy import summarize
-
             with paired(*seats) as view:
                 root = summarize(*view)
                 self.assertEqual(root, inspect(seats[0]))

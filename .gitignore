@@ -1,1 +1,8 @@
 /target/
+/src/cpu/target/
+/.riverline/
+__pycache__/
+*.py[cod]
+*.rlp
+*.partial
+/.venv/

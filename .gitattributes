@@ -1,6 +1,2 @@
-benchmarks/figures/*.svg text eol=lf
-
-benchmarks/profiling/** text eol=lf
-benchmarks/sizing/** text eol=lf
-benchmarks/tts/** text eol=lf
-cuda/worker/** text eol=lf
+# Frozen fixtures, source fingerprints and generated figures use identical bytes on Windows and Linux.
+* text=auto eol=lf

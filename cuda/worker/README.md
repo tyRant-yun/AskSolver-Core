@@ -14,3 +14,16 @@ python -B cuda/worker/test_reader_session.py
 ~~~
 
 公开的宽范围硬件复现见 [W3](../../benchmarks/tts/README.md#从源码复现)和 [W4](../../benchmarks/tts/w4/README.md#从源码重测)。这些实验以独立启动器显式加载候选。查询接口见 [协议](PROTOCOL.md)。
+
+## 运行时模块
+
+| 模块 | 职责 |
+| --- | --- |
+| [worker.py](worker.py) | CLI 默认值、请求规划、检查点计划与停止、资源生命周期和原子提交。 |
+| [game.py](game.py) | 冻结输入、合法行动与布局，以及 CLI、训练和档案共同使用的轮数上限。 |
+| [training.py](training.py)、[discount.py](discount.py) | CUDA 图、设备轮次推进与折扣形式。 |
+| [audit.py](audit.py) | 主机牌力、策略段大小和写档前逐段校验。 |
+| [reader.py](reader.py) | 档案尾部编码、只读完整性校验、查询和长会话。 |
+| [driver.py](driver.py)、[monitor.py](monitor.py)、[build.py](build.py) | 驱动调用、资源监控和主机 DLL 构建。 |
+
+`buildSha256` 按现有清单读取运行时 Python 源码、PTX 和主机 DLL 的字节。修改清单内的 Python 源码会生成新的构建摘要。既有档案重开仍以其 manifest 摘要为身份。

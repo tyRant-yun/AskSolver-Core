@@ -1,67 +1,94 @@
 <a name="riverline-solverhu-nlhe-翻后求解器"></a>
 
-# Riverline Solver：单挑德州扑克翻后求解器
-
-
-[历史 CUDA 全常驻基线](benchmarks/resident_two/README.md)：235 万节点完整三街全显存常驻，实测峰值 8.775 GiB；含精度取舍与证据边界。
-
-[W1–W4 阶段研究](benchmarks/tts/STAGE.md)汇总等工作量内核实验与两张牌面的达标首查对照。
+# Riverline Solver · 单挑德州扑克翻后求解器
 
 [English](README.md) · **简体中文**
 
-[![设计与取舍](docs/assets/nav-design.zh-CN.svg)](docs/README.md#工程主线) [![基准图集](docs/assets/nav-benchmark.zh-CN.svg)](benchmarks/README.zh-CN.md) [![本地复现](docs/assets/nav-reproduce.zh-CN.svg)](#复现)
+[示例](#一手合成牌) · [架构](#内核与复验) · [性能](#发布基准) · [运行](#复现) · [源码地图](#仓库导航与后续实验)
 
-[设计与取舍](docs/README.md#工程主线) · [基准图集](benchmarks/README.zh-CN.md) · [本地复现](#复现)
+Riverline 研究单挑无限注德州扑克翻后求解。输入公共牌、双方带权手牌范围、起始底池、有效后手和合法下注与加注尺度。求解器计算逐手逐动作策略，估计改用最佳回应能多赢多少，并支持下列路径的策略存档和查询。
 
-## 研究问题
+## 一手合成牌
 
-Riverline 研究单挑无限注德州扑克（HU NLHE）的翻后求解。给定公共牌、双方可能持有的手牌及其权重，以及允许的下注和加注，求解器需要为各个决策点计算策略。双方范围越宽，要维护的手牌状态越多；增加下注尺度还会扩大后续分支。能快速解出小树的实现，不一定能在实际内存预算内处理宽范围局面。
+公共牌为 2♣ 7♦ J♥ 9♠ 4♣，底池 2 bb，双方后手各 1 bb。先行动一方等权持有 A♣ A♦ 或 Q♣ Q♦，后行动一方持有 K♣ K♦。先行动一方可以过牌直接摊牌，或下注 1 bb。面对下注的一方可以弃牌或跟注。导出的策略分别给出 AA 和 QQ 的下注频率。[公开夹具](benchmarks/cases.json) · [河牌独立验算](tests/oracle/RIVER-CROSSCHECK.md)
 
-**在不缩减范围、不简化行动树、不放宽精度门槛的前提下，哪些实现选择能降低时间和内存成本？** 我们固定牌面、权重和实际合法行动，分别测训练、验算、写档和首次查询。每轮更快、先达到精度、先拿到可读策略，是三个不同的结论。
+## 内核与复验
 
-本仓库是独立 Rust 研究内核，不是桌面客户端。CPU 有河牌、转牌至河牌和受限三街路径；CUDA 实验已完整训练部分三街树，但不是通用生产 GPU 解算器。规模可数、质量达标、可重开查询也应分开报告。
-
-## 实测结果
-
-### 宽范围转牌：遍历方式是否影响求解成本？
-
-转牌至河牌用例有 11,115 个公共节点、576 × 407 个加权实体组合、两档开注和一次加注。先比较更新规则，再把 DCFR 固定下来，只改变遍历返回的价值向量：由两席改为只保留当前更新席位。目标是少做当前更新不需要的计算；代价是这一结果只验证了这条遍历路径，不能外推到所有树。
-
-![宽转牌训练时间与半 NashConv；虚线是根底池 0.1% 的门槛](benchmarks/figures/wide-turn-time-quality.zh-CN.svg)
-
-图的横轴只算训练；半 NashConv 衡量双方偏离当前策略、改用最佳回应能获益多少。另一个计时口径中，两条 DCFR 路线均在 180 轮达标，候选 TSV 逐字节一致，原生进程从启动到退出的耗时由 **68.22 秒降至 47.38 秒**（各一路一次冷启动观察，不是稳定提速估计）。基于 Postflop Solver 的历史 Riverline 构建约 6.05 秒写出自己的原生档；该格式与自研候选不同，不作同口径首查倍率。
-
-[实验条件与方法](docs/research/WIDE-TURN.md) · [原始曲线与汇总](benchmarks/README.zh-CN.md) · [历史对照身份](benchmarks/BASELINES.md)
-
-## 设计与取舍
-
-![从博弈输入到可查询策略：冻结游戏、训练、验算、存档与查询](docs/assets/pipeline.zh-CN.svg)
-
-| 工程阶段 | 问题 |
+| 路径 | 能力 |
 | --- | --- |
-| [1. 定义游戏](docs/README.md#工程主线) | 哪些范围、阻断、下注和收益约定必须锁定，才能比较两个实现？ |
-| [2. 验证策略](docs/research/ALGORITHMS.md) | CFR、CFR+ 和 DCFR 改变了什么？为什么同轮数不能替代同精度？ |
-| [3. CPU 热路径](benchmarks/ENGINEERING-LESSONS.zh-CN.md) | 时间花在终局、遍历还是审计？哪些优化没能跨用例复现？ |
-| [4. 内存与可查询](docs/research/SRP-DEPTH-WIDTH-ACCEPTANCE.md) | 容量准入、实际峰值、完整存档分别验证了什么？ |
-| [5. GPU](benchmarks/PERFORMANCE-GPU-ACCEPTANCE.md) | 设备批处理节省的时间，能否覆盖传输、启动和同步成本？ |
+| Rust CPU | 河牌和转牌至河牌的参考与训练路径、有界三街训练，以及可独立重放的策略导出。[CPU 源码地图](src/cpu/README.md) |
+| Windows x64 CUDA worker | 在单张 NVIDIA GPU 上以显存常驻 FP32 表训练受支持的完整三街树。规则为双方有效后手相同、无抽水、无锁定，每街至多一次普通加注。读取器无需 GPU 即可验证和查询存档。[CUDA 导航](cuda/README.md) |
+| 独立复验 | Python 河牌验算从 CPU 导出重建博弈。W4 在 CPU 上以 FP64 重放冻结的 CUDA 策略。两者均计算策略收益和最佳回应，先聚合相容对手手牌，再选择动作。[河牌验算](tests/oracle/RIVER-CROSSCHECK.md) · [W4 方法](benchmarks/tts/w4/paper.zh-CN.md) |
+
+Riverline 提供研究用可执行程序和 worker 协议。桌面接入和生产验收另有记录。[验收范围](docs/research/acceptance.md)
+
+![博弈定义、训练、复验、存档与首次查询](docs/assets/pipeline.zh-CN.svg)
+
+CFR 更新反事实遗憾并输出平均策略。CFR+ 将负的累计遗憾截为零。DCFR 折扣历史遗憾，并提高后期策略在平均值中的权重。Windows worker 默认使用交替 CFR+ 和 tile 摊牌后端，可选 DCFR 采用平方平均权重（γ=2）。W4 在同一份 W2 实验训练图上比较 γ=2 与立方平均权重（γ=3）。[算法](docs/research/ALGORITHMS.md) · [Worker 协议](cuda/worker/PROTOCOL.md)
+
+## 发布基准
+
+W4 在 RTX 4070 SUPER 上测量截至达标首个根查询的总耗时。每张翻牌采用 671 × 451 个合成组合、20 bb 根底池、90 bb 有效后手和 1,150,908 个公共节点。每张牌按 ABBA 顺序每种配置各运行两次。验收要求同树半 NashConv ≤ 根底池的 0.1%，通过独立 CPU FP64 复验后实际重开存档并查询。半 NashConv 是双方最佳回应额外收益的平均值。
+
+| 翻牌 | γ=2 均值（秒） | γ=3 均值（秒） | 耗时降幅 | γ=3 轮数 |
+| --- | ---: | ---: | ---: | ---: |
+| Q♠ 9♠ 4♥ | 121.36 | 106.09 | 12.58% | 464 |
+| 8♥ 7♦ 2♣ | 75.74 | 66.39 | 12.35% | 256 |
+
+![W4 达标首查配对耗时](benchmarks/tts/w4/results/elapsed.svg)
+
+只有 8♥ 7♦ 2♣ 进入 90 秒，两张牌都未进入 30 秒。GPU 进程本地显存峰值约 4,369 MiB。到达权重传播候选通过逐位差分，计时批次受外部负载干扰，速度影响仍待确定。W3 深度档在 768 轮封顶，半 NashConv 为根底池的 0.039178%，未达到 0.03% 目标。W4 的实测范围为同一 GPU 上的两张开发牌。公开合成输入和脱敏测量支持离线复核及重新做硬件试验。历史私有范围和原始策略档留在本地。[W4 证据与重测](benchmarks/tts/w4/README.md) · [基准图集](benchmarks/README.zh-CN.md)
+
+### 从性能数字追到算法
+
+[W5 与 W6](research/README.md)追查了 Q♠ 9♠ 4♥ 的收敛反弹。第 203 轮起，两种平均权重下的偏差都开始回升。大盲过牌后，小盲下注 75% 底池的当前频率从第 201 轮的 0.61% 增至第 204 轮的 14.43%，但平均策略当时只下注 0.52%。下一步需要替换该分支并复算最佳回应，才能检验因果关系。
+
+动态折扣在这张牌上提前 16 轮达标，在另一张牌上轮数相同。每组仅一次。两轮图回放减少了 CUDA 提交次数，未稳定提速。这些候选仍处于实验阶段。
 
 ## 复现
 
-下面是公开小样例的正确性检查和图表重绘检查，不运行历史宽树。Rust 1.85.1 与依赖先行安装和缓存，再使用离线模式。
+在仓库根目录运行。CPU 示例需要 Rust 1.85.1 和 Python 3.11+。以下命令使用 PowerShell。
 
-```sh
-cargo +1.85.1 test --offline --locked
-export RIVERLINE_INDEPENDENT_SOURCE_COMMIT="$(git rev-parse HEAD)"
-cargo +1.85.1 test --offline --locked --manifest-path src/cpu/Cargo.toml
-python -B benchmarks/verify.py
-python -B benchmarks/generate_figures.py --check
-python -B benchmarks/generate_audit_pairs_figure.py --check
+### CPU 河牌导出与复验
+
+构建河牌导出器，独立验算脚本会调用它运行半池和非对称夹具，分别核对 32 和 332 项，包括收益、最佳回应和到达概率。非 Windows 系统请去掉二进制路径的 `.exe` 后缀。
+
+```powershell
+cargo +1.85.1 build --offline --locked --release --manifest-path src/cpu/Cargo.toml --target-dir target/quickstart/cpu --bin river-export
+python -B tests/oracle/compare_rust.py target/quickstart/cpu/release/river-export.exe
 ```
 
-PowerShell 将第二行替换为 `$env:RIVERLINE_INDEPENDENT_SOURCE_COMMIT = (git rev-parse HEAD)`。完整运行条件、未分发的输入和复跑范围见[基准图集](benchmarks/README.zh-CN.md)。
+### Windows CUDA 求解与查询
 
-## 仓库结构
+需要 Windows x64、Python 3.11+、支持 C++20 的 UCRT64 `g++`，以及提供 CUDA 和 NVML 的 NVIDIA 驱动。公开夹具为先行动两手、后行动三手，展开物理转牌和河牌。`plan` 无需 CUDA。两轮训练用来走完写档和首查流程，策略质量标为未验证。查询在 CPU 上运行，并校验求解回执中的清单摘要。
 
-[工程导航与源码入口](docs/README.md) · [实验索引与机器可读目录](docs/research/README.md) · [来源与复用边界](docs/research/source-provenance.md) · [历史内核快照](https://github.com/tyRant-yun/riverline-solver/tree/eb4f40fb2e6e2343ba2e4d23f3dae454961c8717)
+```powershell
+python -B cuda/worker/worker.py plan cuda/worker/small.json
+python -B cuda/worker/build.py
+$archive = "target/resident/small-$([guid]::NewGuid().ToString('N')).rlp"
+$receipt = python -B cuda/worker/worker.py solve cuda/worker/small.json $archive --rounds 2 | ConvertFrom-Json
+if (-not $receipt.ok) { throw ($receipt | ConvertTo-Json -Compress) }
+python -B cuda/worker/worker.py query $archive '[]' --manifest $receipt.manifestSha256
+```
 
-[翻前范围编辑器](tools/range-studio/README.md)可离线编辑加权范围，并导出给 CPU 河牌求解参考 CLI。
+### 纯离线证据复核
+
+用 Python 标准库即可复核合成小局和 W4 发布数据。
+
+```powershell
+python -B benchmarks/verify.py
+python -B benchmarks/tts/w4/verify.py
+python -B benchmarks/tts/w4/test_w4.py
+python -B research/verify.py
+```
+
+## 仓库导航与后续实验
+
+| 查找内容 | 入口 |
+| --- | --- |
+| 规则、筹码单位和源码布局 | [工程导航](docs/README.md) · [IR 协议](docs/research/ir-protocol.md) |
+| 公开记录、对照条件与历史结果 | [实验索引](docs/research/README.md) · [机器可读目录](docs/research/catalog.json) |
+| 范围编辑与测试 | [离线范围编辑器](tools/range-studio/README.md) · [河牌 Oracle](tests/oracle/RIVER-CROSSCHECK.md) · [可信门禁](tools/solver-gate/README.md) |
+| 配置与执行 | [实验参数](configs/README.md) · [公共调度](benchmarks/framework/tts_run.py) · [训练](cuda/worker/training.py) · [归档查询](cuda/worker/reader.py) |
+| 研究路线 | 近期目标为 30 秒内达到同树 0.1% 并返回首查。先验证反弹分支，再分解验算与存档成本，并在留出牌面检验泛化。长期方向为交互式扑克研究平台。 |
+| 来源与贡献 | [源码来源](docs/research/source-provenance.md) · [贡献指南](CONTRIBUTING.md) · [变更记录](CHANGELOG.md) |

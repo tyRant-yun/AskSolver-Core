@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -13,7 +14,7 @@ import verify_wide as wide
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-OLD = ROOT.parent / "I-01/target/v01-wide-32"
+OLD = Path(os.environ.get("RIVERLINE_EVIDENCE_ROOT", ROOT / "target")) / "v01-wide-32"
 
 
 def put(path, data):

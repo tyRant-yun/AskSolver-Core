@@ -13,10 +13,13 @@ from array import array
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import combinations
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 from build import DLL
 from fixtures import menus, public
 from game import DECK, HERE, STREETS, VERSION, Game, Tree, loads
+from worker import checkpoint_schedule, run_checkpoints
 
 sys.path.insert(0, str(HERE.parents[1] / "tests/oracle"))
 from exact import strength
@@ -171,6 +174,50 @@ class Rules(unittest.TestCase):
             self.assertEqual(scores.setdefault(key, score), score)
         ordered = [scores[k] for k in sorted(scores)]
         self.assertEqual(ordered, sorted(set(ordered)))
+
+
+class Checkpoints(unittest.TestCase):
+    def test_schedule_bounds(self):
+        def schedule(**overrides):
+            args = dict(rounds=512, dcfr=False, delay=0, checkpoints="", target_half_pct=None)
+            args.update(overrides)
+            return checkpoint_schedule(SimpleNamespace(**args))
+
+        self.assertEqual(schedule(), [512])
+        self.assertEqual(schedule(rounds=4096, delay=512, checkpoints="513,2048"), [513, 2048, 4096])
+        self.assertEqual(schedule(rounds=4096, dcfr=True), [4096])
+        for overrides, error in (
+            (dict(rounds=513), "integer outside supported range"),
+            (dict(rounds=4097, dcfr=True), "integer outside supported range"),
+            (dict(delay=512), "bad delay"),
+            (dict(delay=1, dcfr=True), "cannot delay DCFR"),
+            (dict(delay=1, checkpoints="1"), "bad checkpoint schedule"),
+            (dict(checkpoints="3,2"), "bad checkpoint schedule"),
+            (dict(checkpoints="2,2"), "bad checkpoint schedule"),
+            (dict(checkpoints="512"), "bad checkpoint schedule"),
+            (dict(checkpoints=",".join(map(str, range(1, 65)))), "bad checkpoint schedule"),
+            (dict(target_half_pct=float("nan")), "bad stopping target"),
+        ):
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(ValueError, error):
+                schedule(**overrides)
+
+    def test_first_eligible_checkpoint_and_terminal_reason(self):
+        schedule = [32, 64, 128]
+        for target, final, count, reason in (
+            (0.12, 0.0, 2, "gpu-checkpoint-target"),
+            (0.01, 0.0, 3, "gpu-checkpoint-target"),
+            (0.01, 0.02, 3, "iteration-limit"),
+            (None, 0.0, 3, "iteration-limit"),
+        ):
+            with self.subTest(target=target, final=final):
+                records = [
+                    dict(rounds=n, half_pct=p)
+                    for n, p in zip(schedule, [-0.1, 0.12, final])
+                ]
+                solver = Mock()
+                solver.run.side_effect = records
+                self.assertEqual(run_checkpoints(solver, schedule, target), (records[:count], reason))
+                self.assertEqual([call.args[0] for call in solver.run.call_args_list], schedule[:count])
 
 
 CMD = [sys.executable, "-B", str(HERE / "worker.py")]

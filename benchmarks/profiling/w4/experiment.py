@@ -1,23 +1,24 @@
 """Run isolated W4 pilots. Fixed-work equivalence is required before full reach TTS."""
 import argparse
-import os
 from pathlib import Path
-from shutil import disk_usage
-from time import perf_counter
 from statistics import mean
+import sys
 
-from paired import tts, HERE, POINTS
-from tts import runner, TARGET, read, write, check, digest, schedule, snapshot
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))
+from framework.tts_run import ABBA, PROFILING, TARGET, prepare_host, run_job, snapshot, w2_backend
+from framework.experiment_config import DEFAULT, cli_config, load, w4_checkpoints
+from game import DCFR, check
+from menus import digest, read, write
 from verify_tts import first_hit, quality, query, timing, timeline
 
 
 def configure(mode):
-    runner.env()
-    base = tts.verified(TARGET/"v01-checked.json")
-    new = tts.check_proof(TARGET/"w2-proof.json", base)
-    os.environ.update(W2_MODE="new", W2_SHA_base=base, W2_SHA_new=new, W4_MODE=mode)
-    runner.WORKER = HERE.parent/"w2" if mode == "base" else HERE
-    import reader
+    check(mode in ("base", "quartic", "reach", "reach-cubic"), "unknown experiment")
+    new, env = w2_backend()
+    env["W4_MODE"] = mode
+    script = PROFILING / "w2/worker.py" if mode == "base" else HERE / "worker.py"
+    algorithm = DCFR
     if mode.startswith("reach"):
         from differential import PTX, SOURCE, REFERENCE, image, sha256, ARITIES
         p = read(TARGET/"w4-proof.json")
@@ -26,38 +27,30 @@ def configure(mode):
               and p["arities"] == ARITIES and [c["width"] for c in p["cases"]] == [451,671]
               and all(c["matched"] == c["width"]*72 and c["parents"]==18 for c in p["cases"]),
               "unverified reach differential")
-        os.environ["W4_REACH_SHA"] = p["candidate"]
+        env["W4_REACH_SHA"] = p["candidate"]
     if mode == "quartic":
         from w4_discount import ALGORITHM
-        reader.DCFR = ALGORITHM
+        algorithm = ALGORITHM
     elif mode == "reach-cubic":
         from w3_discount import ALGORITHM
-        reader.DCFR = ALGORITHM
-    return new, reader.DCFR
+        algorithm = ALGORITHM
+    return new, script, env, algorithm
 
 
-def run(folder, mode, fixed):
-    new, algorithm = configure(mode)
-    from seal import record
-    from ledger import timings
-    spot, config = tts.synthetic(tts.board(), 671, 451), tts.profile(*tts.G)
-    points = [16,32] if fixed else POINTS
-    plan = schedule(points[-1], points[:-1], None if fixed else 0.1)
-    check(not folder.exists() and disk_usage(folder.parent).free > 6<<30, "fresh path and space")
-    before = snapshot()
-    print(folder, mode, before, flush=True)
-    start = perf_counter()
-    audit,_,s = runner.solve(folder, spot, config, plan, exploratory=True, workers=4,
-                             timeout=600, cancel=folder/"STOP")
-    q = perf_counter()
-    if not fixed:
-        page = runner.worker(["query",folder/"policy.rlp","[]","--manifest",s["manifestSha256"]],
-                             folder/"root.json")
-        query(page, s["manifestSha256"], (folder/"input.json").read_bytes())
-    end = perf_counter()
-    runner.validate(folder, spot, config, plan, exploratory=True)
-    sig = record(folder)
-    r, t = read(folder/"receipt.json"), read(folder/"timeline.json")
+def run(folder, mode, fixed, config=None):
+    config = load() if config is None else config
+    timings = prepare_host()
+    new, script, env, algorithm = configure(mode)
+    cards = config["boards"][config["primary_board"]]
+    points = config["fixed_checkpoints"] if fixed else w4_checkpoints(config)
+    target = None if fixed else config["comparison_target_pct"]
+
+    def check_root(page, manifest):
+        query(page, manifest, (folder / "input.json").read_bytes(), board=cards)
+
+    job = run_job(folder, config, cards, points, target, script, env, algorithm,
+                  check_root=None if fixed else check_root)
+    audit, s, r, t, sig = job.audit, job.status, job.receipt, job.timeline, job.signature
     curve = r["schedule"]["curve"]
     rounds = [x["rounds"] for x in curve]
     check(t["graph"]["entries"] == {"new":[882,889056]} and r["algorithm"] == algorithm
@@ -66,21 +59,22 @@ def run(folder, mode, fixed):
     timeline(t, rounds, r)
     fp64 = quality(audit, curve[-1])
     row = dict(mode=mode, train_s=r["gpu"]["train_s"], rounds=s["iterations"],
-               half_pct=audit["half_pct"], strategy=sig["strategySha256"], pre=before,
+               half_pct=audit["half_pct"], strategy=sig["strategySha256"], pre=job.before,
                post=snapshot(), peak_MiB=s["localPeak"]/2**20, peak_C=r["memory"]["peak_temp"],
                stop=s["stop"], algorithm=algorithm, input_sha256=s["inputSha256"],
-               kernel=new, launcher=digest(Path(__file__)), worker=digest(runner.WORKER/"worker.py"),
+               kernel=new, launcher=digest(Path(__file__)), worker=digest(script),
                build=r["buildSha256"], solve_s=s["end_to_end_s"],
                phases=timings(dict(status=s, receipt=r, audit=audit), t))
     if mode.startswith("reach"):
         row["reach"] = read(folder/"reach.json")
-        check(row["reach"]["sha256"] == os.environ["W4_REACH_SHA"], "unbound reach graph")
+        check(row["reach"]["sha256"] == env["W4_REACH_SHA"], "unbound reach graph")
     if fixed:
         check(rounds==points and s["stop"]=="iteration-limit", "fixed-work schedule")
         write(folder/"metrics.json",row)
     else:
-        hit = first_hit(curve, .1, s["stop"], points)
-        row.update(target_pct=.1, query_s=end-q, tts_s=end-start, passed=hit is not None and fp64<=.1)
+        hit = first_hit(curve, target, s["stop"], points)
+        row.update(target_pct=target, query_s=job.query_s, tts_s=job.tts_s,
+                   passed=hit is not None and fp64 <= target)
         timing(row,s,audit)
         write(folder/"tts.json",row)
         if not row["passed"]:
@@ -89,11 +83,12 @@ def run(folder, mode, fixed):
     return row, r, audit, sig
 
 
-def fixed_work(out):
+def fixed_work(out, config=None):
+    config = load() if config is None else config
     out.mkdir(exist_ok=False)
     rows = []
-    for name in ("A1","B1","B2","A2"):
-        row,r,audit,sig = run(out/name, "base" if name[0]=="A" else "reach", True)
+    for name in ABBA:
+        row,r,audit,sig = run(out/name, "base" if name[0]=="A" else "reach", True, config)
         values = [[x[k] for k in ("bb_ev","sb_ev","bb_br","sb_br","half_pct")]
                   for x in [*r["schedule"]["curve"],audit]]
         key = (row["input_sha256"], r["device"]["uuid"], row["algorithm"], sig["banks"], values)
@@ -113,13 +108,17 @@ if __name__ == "__main__":
     p.add_argument("mode", choices=["quartic","fixed","reach","reach-cubic"])
     p.add_argument("out", type=Path)
     p.add_argument("--proof", type=Path)
+    p.add_argument("--config", type=Path, default=DEFAULT)
     a = p.parse_args()
+    config = cli_config(p, a.config)
     if a.mode == "fixed":
-        fixed_work(a.out)
+        fixed_work(a.out, config)
     else:
         if a.mode.startswith("reach"):
             from w4_reach import PTX
-            check(a.proof and read(a.proof)["saved_pct"]>0 and
-                  all(read(a.proof)["rows"][i]["reach"]["sha256"] == digest(PTX) for i in (1,2)),
+            check(a.proof, "requires a winning reach comparison")
+            proof = read(a.proof)
+            check(proof["saved_pct"] > 0 and
+                  all(proof["rows"][i]["reach"]["sha256"] == digest(PTX) for i in (1, 2)),
                   "requires a winning reach comparison")
-        run(a.out, a.mode, False)
+        run(a.out, a.mode, False, config)
