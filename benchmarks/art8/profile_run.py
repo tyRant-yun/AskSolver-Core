@@ -13,7 +13,7 @@ from fixture import require
 def category(name):
     if "showdown" in name:
         return "showdown"
-    if "propagate" in name or "forward_" in name or name.startswith("reach_"):
+    if "propagate" in name or "forward_" in name or name.startswith("reach_") or name == "pruned_own":
         return "reach"
     if "update_" in name:
         return "CFR"

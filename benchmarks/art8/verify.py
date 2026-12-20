@@ -42,6 +42,12 @@ def verify(key, r, old):
             r["features"] == FEATURES and r["algorithm"] == "alternating-dcfr-1.5-0-3" and
             r["storage"] == "alternating-dcfr-1.5-0-3-f32-packed-e6m9-weyl/1" and
             all(r[k] == v for k, v in game.items() if k != "pot"), key + " identity")
+    verify_measurement(key, r)
+
+
+def verify_measurement(key, r):
+    """Shared ART8 stop, residency and replay checks after variant identity checks."""
+    game = GAMES[key]
     status = r["status"]
     require(status in ("passed", "limit", "timeout", "VRAM", "error"), key + " not scored")
     require(status == "passed" or ("seconds" not in r and "ratio" not in r), "spurious score")

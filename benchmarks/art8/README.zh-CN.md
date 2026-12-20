@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文** · [协议](PROTOCOL.md) · [历史基线](baseline.csv) · [全部检查点](results.json) · [逐项对照](diagnostics.json)
 
+[G2 后续实测](G2.md)只覆盖 3BP1 与 BIG2，比较摊牌合批、到达传播融合、裁剪无效写入与四次方平均权重。下表仍为完整 G1 八组基线。
+
 G1 在 RTX 4070 SUPER 12 GB 上由 **4/8 提升到 8/8 达标**。原先能跑完的四组，逐组计算旧版耗时除以新版耗时，中位数为 **2.04 倍**。同四组相对 [ART/GTO 公布时间](https://artgto.com/benchmarks/)的耗时倍数中位数由 20.66 降至 10.05。新版八组的中位数为 **11.06 倍**。
 
 | 牌局 | 转牌组 | ART/GTO 秒 | 原版秒 | G1 秒 | 双席轮数 | CPU 复算 | 峰值 MiB | G1 / ART |
