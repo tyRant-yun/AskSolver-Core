@@ -21,11 +21,17 @@ def layout(g, t, row, options):
         t.estimate += actual - t.state
         t.state = actual
         row["storage"] = state.ALGORITHM
-        if getattr(options, "g2_dcfr", False):
+        if getattr(options, "g3_convergence", False):
+            from g3_convergence import ALGORITHM
+            row["storage"] = ALGORITHM
+        elif getattr(options, "g2_dcfr", False):
             from g2_dcfr import ALGORITHM
             row["storage"] = ALGORITHM
     else:
         row["storage"] = "fp32"
+    if getattr(options, "g3_terminal", False):
+        import g3_terminal
+        g3_terminal.layout(g, t, row)
     row.update(plan_bytes=t.estimate, state_bytes=t.state, plan_mib=t.estimate / MIB)
     require(0 < t.state <= t.estimate, "invalid storage plan")
 
@@ -33,7 +39,14 @@ def layout(g, t, row, options):
 def showdown_image(g, options):
     from emit import compile_source
     if options.river:
-        source = f"#define RIVER_WIDTH {max(g.widths)}\n" + (HERE / "river.cu").read_text("utf8")
+        source = (HERE / "river.cu").read_text("utf8")
+        if options.g3_scan:
+            import g3_scan
+            source = g3_scan.source(source)
+        if options.g3_terminal:
+            import g3_terminal
+            source = g3_terminal.source(source)
+        source = f"#define RIVER_WIDTH {max(g.widths)}\n" + source
     else:
         # Preserve the W2 prefix scan and the measured pre-G1 payout math.
         w2 = (WORKER / "kernels/showdown_w2.cu").read_text("ascii")
@@ -74,6 +87,10 @@ def solver_class(options):
             import g2_prune
             g2_prune.bind(names)
             source = g2_prune.adapt(source)
+    if options.g3_terminal:
+        import g3_terminal
+        g3_terminal.bind(names)
+        source = g3_terminal.adapt(source)
     exec(source, names)
     return names["Solver"]
 
@@ -84,7 +101,9 @@ def make_engine(g, ranks, monitor, driver, options, row):
     import w3_discount
     from driver import U
 
-    if options.g2_dcfr:
+    if options.g3_convergence:
+        from g3_convergence import image
+    elif options.g2_dcfr:
         from g2_dcfr import image
     elif options.compact:
         from state import image
@@ -123,4 +142,7 @@ def make_engine(g, ranks, monitor, driver, options, row):
     if options.fusion:
         import g2_fusion
         g2_fusion.prepare(engine, options, row)
+    if options.g3_terminal:
+        import g3_terminal
+        g3_terminal.prepare(engine, options, row)
     return engine
