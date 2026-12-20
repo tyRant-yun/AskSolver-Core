@@ -45,6 +45,16 @@
       "reproduction": "pinned_external_pack_and_offline_replay_checks"
     },
     {
+      "id": "ART8-G5",
+      "status": "measured_exploratory",
+      "stage": "gpu-art8",
+      "report": "benchmarks/art8/G5.md",
+      "runner": "benchmarks/art8/bench.py",
+      "data": ["benchmarks/art8/g5.json", "benchmarks/art8/g5_profile.json"],
+      "related": ["ART8-G4"],
+      "reproduction": "3BP1_BIG2_SRP1_only"
+    },
+    {
       "id": "WT-01",
       "status": "measured_exploratory",
       "report": "docs/research/WIDE-TURN.md",

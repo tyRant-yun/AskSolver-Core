@@ -39,12 +39,19 @@ def source(options):
     require(options.g2_dcfr and options.g3_terminal, "G4 update requires G3 engineering")
     prefix = [f"#define {name} {getattr(state, name)}u" for name in
               ("BIAS", "REGRET_STEP", "AVERAGE_STEP", "ARITY_STEP", "ACTION_STEP")]
-    if getattr(options, "g4_schedule", False):
+    if getattr(options, "g5_conv", False):
+        import g5_conv
+        prefix.append(g5_conv.cuda())
+    elif getattr(options, "g4_schedule", False):
         import g4_schedule
         prefix.append(g4_schedule.cuda())
     else:
         prefix.append("__device__ __forceinline__ float adjust_average(float, float r) { return r; }")
-    return "\n".join(prefix) + "\n" + (HERE / "g4_update.cu").read_text("ascii")
+    src = "\n".join(prefix) + "\n" + (HERE / "g4_update.cu").read_text("ascii")
+    if getattr(options, "g5_reach", False):
+        import g5_reach
+        src = g5_reach.update(src)
+    return src
 
 
 def prepare(engine, options, row):

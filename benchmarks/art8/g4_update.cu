@@ -37,7 +37,11 @@ __device__ __forceinline__ void reduce_row(
 
     const unsigned ti = *counter;
     const float t = __uint2float_rn(ti);
+#ifdef G5_CONV
+    float power = regret_power(t);
+#else
     float power = __fmul_rn(__fsqrt_rn(t), t);
+#endif
     float pos = __fdiv_rn(power, __fadd_rn(power, 1.0f));
     float neg = 0.5f;
     float ratio = adjust_average(t, __fdiv_rn(__fsub_rn(t, 1.0f), t));

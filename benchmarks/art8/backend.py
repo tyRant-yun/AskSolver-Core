@@ -21,7 +21,10 @@ def layout(g, t, row, options):
         t.estimate += actual - t.state
         t.state = actual
         row["storage"] = state.ALGORITHM
-        if getattr(options, "g4_schedule", False):
+        if getattr(options, "g5_conv", False):
+            from g5_conv import ALGORITHM
+            row["storage"] = ALGORITHM
+        elif getattr(options, "g4_schedule", False):
             from g4_schedule import ALGORITHM
             row["storage"] = ALGORITHM
         elif getattr(options, "g3_convergence", False):
@@ -52,6 +55,9 @@ def showdown_image(g, options):
         if options.g4_river:
             import g4_river
             source = g4_river.source(source)
+        if options.g5_river:
+            import g5_river
+            source = g5_river.source(source, g)
         source = f"#define RIVER_WIDTH {max(g.widths)}\n" + source
     else:
         # Preserve the W2 prefix scan and the measured pre-G1 payout math.
@@ -101,6 +107,10 @@ def solver_class(options):
         import g4_update
         g4_update.bind(names)
         source = g4_update.adapt(source)
+    if options.g5_reach:
+        import g5_reach
+        g5_reach.bind(names)
+        source = g5_reach.adapt(source)
     exec(source, names)
     return names["Solver"]
 
@@ -111,7 +121,9 @@ def make_engine(g, ranks, monitor, driver, options, row):
     import w3_discount
     from driver import U
 
-    if options.g4_schedule:
+    if options.g5_conv:
+        from g5_conv import image
+    elif options.g4_schedule:
         from g4_schedule import image
     elif options.g3_convergence:
         from g3_convergence import image
@@ -121,6 +133,12 @@ def make_engine(g, ranks, monitor, driver, options, row):
         from state import image
     else:
         image = w3_discount.image
+    if options.g4_river:
+        import g4_river
+        ranks = g4_river.pack(g, ranks, row)
+    if options.g5_river:
+        import g5_river
+        ranks = g5_river.pack(g, ranks, row)
     kernel = showdown_image(g, options)
     row["showdown_sha256"] = sha256(kernel).hexdigest()
     row["packed_sha256"] = sha256(image(WORKER / "kernels/packed.ptx")).hexdigest()
@@ -135,10 +153,6 @@ def make_engine(g, ranks, monitor, driver, options, row):
                 self.fused, 64, min(count-lo, self.batch_rows), val, reach, *self.lookup[seat],
                 U(h), U(v), training.ptr(desc, lo*16), self.fold_args[seat][0])
                 for lo in range(0, count, self.batch_rows)]
-
-    if options.g4_river:
-        import g4_river
-        ranks = g4_river.pack(g, ranks, row)
 
     # The worker imports discount.image when building the engine only.
     original = discount.image
