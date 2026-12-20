@@ -1,0 +1,140 @@
+.version 6.4
+.target sm_52
+.address_size 64
+
+.visible .entry reduce_flop_cards(.param .u64 values,.param .u64 rows,.param .u32 width,
+ .param .u32 first,.param .u32 count,.param .u32 last)
+{
+ .reg .b32 %r<14>;
+ .reg .b64 %d<12>;
+ .reg .pred %p<4>;
+ .reg .f32 %f<3>;
+ ld.param.u32 %r0,[width];
+ mov.u32 %r1,%tid.x;
+ mov.u32 %r2,%ntid.x;
+ mov.u32 %r3,%ctaid.x;
+ mad.lo.u32 %r4,%r3,%r2,%r1;
+ setp.ge.u32 %p0,%r4,%r0;
+ @%p0 ret;
+ ld.param.u32 %r5,[first];
+ ld.param.u32 %r6,[count];
+ ld.param.u32 %r7,[last];
+ mov.u32 %r8,%ctaid.y;
+ ld.param.u64 %d0,[values];
+ ld.param.u64 %d1,[rows];
+ mul.wide.u32 %d2,%r8,200;
+ add.u64 %d3,%d1,%d2;
+ ld.global.u32 %r9,[%d3];
+ mad.lo.u32 %r10,%r9,%r0,%r4;
+ mul.wide.u32 %d4,%r10,4;
+ add.u64 %d5,%d0,%d4;
+ mov.f32 %f0,0f00000000;
+ setp.ne.u32 %p1,%r5,0;
+ @%p1 ld.global.f32 %f0,[%d5];
+ add.u32 %r11,%r5,%r6;
+C_loop:
+ setp.ge.u32 %p2,%r5,%r11;
+ @%p2 bra C_save;
+ mul.wide.u32 %d6,%r5,4;
+ add.u64 %d7,%d3,%d6;
+ ld.global.u32 %r12,[%d7+4];
+ mad.lo.u32 %r13,%r12,%r0,%r4;
+ mul.wide.u32 %d8,%r13,4;
+ add.u64 %d9,%d0,%d8;
+ ld.global.f32 %f1,[%d9];
+ add.rn.f32 %f0,%f0,%f1;
+ add.u32 %r5,%r5,1;
+ bra C_loop;
+C_save:
+ setp.ne.u32 %p3,%r7,0;
+ @%p3 div.rn.f32 %f0,%f0,0f42300000;
+ st.global.f32 [%d5],%f0;
+ ret;
+}
+
+// A fold sums compatible reach, while a showdown sums rank-signed reach.
+// One warp covers consecutive hero combos; no pair-payoff matrix.
+.visible .entry flop_leaf_ev(.param .u64 values,.param .u64 reach,.param .u64 rows,
+ .param .u64 hm,.param .u64 vm,.param .u64 hr,.param .u64 vr,.param .u32 nh,.param .u32 nv)
+{
+ .reg .b32 %r<19>;
+ .reg .b64 %d<24>;
+ .reg .pred %p<7>;
+ .reg .f32 %f<6>;
+ ld.param.u32 %r0,[nh];
+ ld.param.u32 %r1,[nv];
+ mov.u32 %r2,%tid.x;
+ mov.u32 %r3,%ntid.x;
+ mov.u32 %r4,%ctaid.x;
+ mad.lo.u32 %r5,%r4,%r3,%r2;
+ setp.ge.u32 %p0,%r5,%r0;
+ @%p0 ret;
+ ld.param.u64 %d0,[values];
+ ld.param.u64 %d1,[reach];
+ ld.param.u64 %d2,[rows];
+ ld.param.u64 %d3,[hm];
+ ld.param.u64 %d4,[vm];
+ ld.param.u64 %d5,[hr];
+ ld.param.u64 %d6,[vr];
+ mov.u32 %r6,%ctaid.y;
+ mul.wide.u32 %d7,%r6,24;
+ add.u64 %d8,%d2,%d7;
+ ld.global.u32 %r7,[%d8];
+ ld.global.u32 %r8,[%d8+4];
+ ld.global.u32 %r9,[%d8+8];
+ ld.global.f32 %f0,[%d8+12];
+ mul.wide.u32 %d9,%r5,8;
+ add.u64 %d10,%d3,%d9;
+ ld.global.u64 %d11,[%d10];
+ ld.global.u64 %d13,[%d8+16];
+ and.b64 %d14,%d11,%d13;
+ or.b64 %d11,%d11,%d13;
+ mov.f32 %f1,0f00000000;
+ setp.ne.u64 %p2,%d14,0;
+ @%p2 bra L_write;
+ setp.ne.u32 %p3,%r9,0;
+ @!%p3 bra L_setup;
+ mad.lo.u32 %r10,%r8,%r0,%r5;
+ mul.wide.u32 %d9,%r10,4;
+ add.u64 %d10,%d5,%d9;
+ ld.global.u32 %r11,[%d10];
+L_setup:
+ mul.lo.u32 %r12,%r7,%r1;
+ mul.lo.u32 %r13,%r8,%r1;
+ mov.u32 %r14,0;
+L_loop:
+ setp.ge.u32 %p4,%r14,%r1;
+ @%p4 bra L_write;
+ mul.wide.u32 %d9,%r14,8;
+ add.u64 %d10,%d4,%d9;
+ ld.global.u64 %d15,[%d10];
+ and.b64 %d16,%d11,%d15;
+ setp.ne.u64 %p4,%d16,0;
+ @%p4 bra L_next;
+ add.u32 %r15,%r12,%r14;
+ mul.wide.u32 %d9,%r15,4;
+ add.u64 %d10,%d1,%d9;
+ ld.global.f32 %f2,[%d10];
+ @%p3 bra L_compare;
+ add.rn.f32 %f1,%f1,%f2;
+ bra L_next;
+L_compare:
+ add.u32 %r16,%r13,%r14;
+ mul.wide.u32 %d9,%r16,4;
+ add.u64 %d10,%d6,%d9;
+ ld.global.u32 %r17,[%d10];
+ setp.gt.u32 %p5,%r11,%r17;
+ setp.lt.u32 %p6,%r11,%r17;
+ @%p5 add.rn.f32 %f1,%f1,%f2;
+ @%p6 sub.rn.f32 %f1,%f1,%f2;
+L_next:
+ add.u32 %r14,%r14,1;
+ bra L_loop;
+L_write:
+ mul.rn.f32 %f3,%f0,%f1;
+ mad.lo.u32 %r18,%r7,%r0,%r5;
+ mul.wide.u32 %d9,%r18,4;
+ add.u64 %d10,%d0,%d9;
+ st.global.f32 [%d10],%f3;
+ ret;
+}

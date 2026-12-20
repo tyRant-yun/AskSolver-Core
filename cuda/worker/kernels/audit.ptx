@@ -1,0 +1,48 @@
+.version 6.4
+.target sm_52
+.address_size 64
+// Separate frozen best-response pass. All child CFVs include opposing reach.
+.visible .entry audit_br(.param .u64 ev,.param .u64 nodes,.param .u64 edges,.param .u32 width){
+.reg .u32 r<18>;
+.reg .u64 d<10>;
+.reg .pred p,q;
+.reg .f32 v,x;
+mov.u32 r0,%ctaid.x;
+mov.u32 r1,%tid.x;
+mad.lo.u32 r0,r0,64,r1;
+ld.param.u32 r2,[width];
+setp.ge.u32 p,r0,r2;
+@p ret;
+mov.u32 r3,%ctaid.y;
+ld.param.u64 d0,[nodes];
+ld.param.u64 d1,[ev];
+ld.param.u64 d2,[edges];
+mul.wide.u32 d3,r3,16;
+add.u64 d4,d0,d3;
+ld.global.u32 r4,[d4];
+ld.global.u32 r5,[d4+4];
+ld.global.u32 r6,[d4+8];
+ld.global.u32 r7,[d4+12];
+setp.ne.u32 q,r7,0;
+selp.f32 v,0fFF800000,0f00000000,q;
+mov.u32 r8,0;
+loop_next:
+add.u32 r9,r5,r8;
+mul.wide.u32 d5,r9,8;
+add.u64 d6,d2,d5;
+ld.global.u32 r10,[d6];
+add.u32 r11,r10,r0;
+mul.wide.u32 d7,r11,4;
+add.u64 d8,d1,d7;
+ld.global.f32 x,[d8];
+@q max.f32 v,v,x;
+@!q add.rn.f32 v,v,x;
+add.u32 r8,r8,1;
+setp.lt.u32 p,r8,r6;
+@p bra loop_next;
+add.u32 r12,r4,r0;
+mul.wide.u32 d7,r12,4;
+add.u64 d8,d1,d7;
+st.global.f32 [d8],v;
+ret;
+}

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "riverline-resident-flop/1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "board", "pot", "stack", "minBet", "ranges", "streetMenus"],
+  "properties": {
+    "format": {"const": "riverline-resident-flop/1"},
+    "board": {
+      "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[2-9TJQKA][cdhs]$"}
+    },
+    "pot": {"$ref": "#/$defs/cbb"},
+    "stack": {"$ref": "#/$defs/cbb"},
+    "minBet": {"$ref": "#/$defs/cbb"},
+    "ranges": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": {
+        "type": "object", "minProperties": 1, "maxProperties": 1176,
+        "propertyNames": {"pattern": "^(?:[2-9TJQKA][cdhs]){2}$"},
+        "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "streetMenus": {
+      "type": "object", "required": ["flop", "turn", "river"], "additionalProperties": false,
+      "properties": {
+        "flop": {"$ref": "#/$defs/seats"},
+        "turn": {"$ref": "#/$defs/seats"},
+        "river": {"$ref": "#/$defs/seats"}
+      }
+    }
+  },
+  "$defs": {
+    "cbb": {"type": "integer", "minimum": 1, "maximum": 1000000},
+    "seats": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": {
+        "type": "object", "required": ["bet", "raise"], "additionalProperties": false,
+        "properties": {
+          "bet": {"type": "string", "maxLength": 160},
+          "raise": {"type": "string", "maxLength": 160}
+        }
+      }
+    }
+  }
+}
