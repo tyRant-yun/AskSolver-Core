@@ -4,6 +4,8 @@
 
 [G2 follow-up on 3BP1 and BIG2](G2.md) compares graph batching, fused reach, dead stores and quartic averaging. The eight-case table below remains the G1 reference.
 
+[G3](G3.md) tests register-local river scans, shared reach inputs and negative regret discounting on the same two cases.
+
 G1 reached **8/8** on a 12 GB RTX 4070 SUPER. The previous FP32 run reached 4/8. Among those four comparable cases, the median of prior time divided by G1 time was **2.04×**. The median time ratio to [ART/GTO's published series](https://artgto.com/benchmarks/) fell from 20.66× to 10.05× on the same four games. Across all eight it was **11.06×**.
 
 | Case | Turn groups | ART/GTO s | Prior s | G1 s | Rounds | CPU gap | Peak MiB | G1 / ART |
