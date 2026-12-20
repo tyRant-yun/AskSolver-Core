@@ -1,8 +1,11 @@
-                value = diff * row.pay - legal * row.half_fee;
+                // All positive opponents fall within the tie interval. Removing
+                // blockers cannot change the outcome. Only the rake remains.
+                bool ties = first_live >= (q.x & 4095u) && last_live < (q.x >> 12);
+                value = ties ? -legal * row.half_fee : diff * row.pay - legal * row.half_fee;
                 // A near-zero legal fraction amplifies prefix errors. Also
                 // retry near-cancelling win/loss or raked payouts and tiny reaches.
                 if (legal < 1e-3f * total[0] || total[0] < 1e-30f ||
-                    fabsf(diff) < 8e-6f * total[0] ||
+                    (ties ? legal < 0.25f * total[0] : fabsf(diff) < 8e-6f * total[0]) ||
                     fabsf(value) < 8e-6f * row.pay * total[0]) {
                     retry |= bit;
                     continue;

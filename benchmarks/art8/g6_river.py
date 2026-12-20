@@ -28,6 +28,21 @@ def source(src, g):
     unsigned pending = ~0u;
     do {""", "    {"),
         ("            if (!(pending & bit)) continue;\n", ""),
-        ("double ab = (double)a + b;", "double ab = a + b;"))
+        ("double ab = (double)a + b;", "double ab = a + b;"),
+        ("unsigned positive[53];", "unsigned positive[53], first_live, last_live;"),
+        ("unsigned count = 0;\n            double carry",
+         "unsigned count = 0, first = n, last = 0;\n            double carry"),
+        ("count += (a > 0) + (b > 0) + (c > 0);", """
+                count += (a > 0) + (b > 0) + (c > 0);
+                if (a > 0 || b > 0 || c > 0) {
+                    first = min(first, p - 1 + (a > 0 ? 0u : b > 0 ? 1u : 2u));
+                    last = p - 1 + (c > 0 ? 2u : b > 0 ? 1u : 0u);
+                }"""),
+        ("count += __shfl_down_sync(0xffffffff, count, d);", """{
+                    count += __shfl_down_sync(0xffffffff, count, d);
+                    first = min(first, __shfl_down_sync(0xffffffff, first, d));
+                    last = max(last, __shfl_down_sync(0xffffffff, last, d));
+                }"""),
+        ("positive[0] = count;", "positive[0] = count; first_live = first; last_live = last;"))
     # The original kernel is emitted unchanged and remains the sole EV/BR path.
     return src + "\n" + train.replace("double", "float") + Path(__file__).with_suffix(".cu").read_text("ascii")
