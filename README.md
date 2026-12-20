@@ -26,6 +26,10 @@ Riverline provides research executables and a worker protocol. Desktop integrati
 
 CFR updates counterfactual regrets and returns an averaged strategy. CFR+ clips accumulated regrets at zero. DCFR discounts past regrets and weights the average toward later rounds. The Windows worker defaults to alternating CFR+ with tiled showdown. Its optional DCFR uses quadratic averaging (γ=2). W4 compared γ=2 with cubic averaging (γ=3) using the same W2 experimental training graph. [Algorithms](docs/research/ALGORITHMS.md) · [Worker protocol](cuda/worker/PROTOCOL.md)
 
+## Offline strategy studies
+
+The [Study guide](study/README.md) imports a complete bounded subtree from a verified policy archive or a synthetic game. Re-solve on CPU with per-hand locks, EV-guided shifts or fixed-reference aggregate constraints. Export strategies, equity, action EVs and reports for both seats. The [offline viewer](tools/study/README.md) uses only the Python standard library. The original GPU training protocol remains separate and does not accept locks.
+
 ## Published benchmark
 
 W4 measured elapsed time through a verified first root query on an RTX 4070 SUPER. Each flop used 671 × 451 synthetic combinations, a 20 bb pot, 90 bb effective stacks and 1,150,908 public nodes. Each setting ran twice per flop in ABBA order. The same-tree target was half NashConv ≤ 0.1% of the root pot, confirmed by independent CPU FP64 replay before querying a reopened archive. Half NashConv is the mean of the two best-response gains.
