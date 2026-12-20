@@ -13,7 +13,7 @@ from fixture import require
 def category(name):
     if "showdown" in name:
         return "showdown"
-    if "propagate" in name or "forward_" in name:
+    if "propagate" in name or "forward_" in name or name.startswith("reach_") or name == "pruned_own":
         return "reach"
     if "update_" in name:
         return "CFR"
@@ -43,12 +43,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--tools", type=Path, default=activity.TOOLS)
+    for flag in bench.CANDIDATES:
+        parser.add_argument("--" + flag.replace("_", "-"), action="store_true")
     parser.add_argument("--nvrtc", type=Path, default=bench.ROOT / "target/profile-nvrtc/nvidia/cuda_nvrtc/bin")
     args = parser.parse_args()
     args.folder.mkdir(parents=True, exist_ok=False)
     activity.TOOLS = args.tools.resolve()
     activity.BIN = activity.TOOLS / "nvidia/cuda_cupti/bin"
-    probe = bench.parse([str(args.folder / "run"), "--river", "--iso", "--compact",
+    extra = ["--" + k.replace("_", "-") for k in bench.CANDIDATES if getattr(args, k)]
+    probe = bench.parse([str(args.folder / "run"), "--river", "--iso", "--compact", *extra,
                          "--probe", "25", "--spots", "3BP1", "--nvrtc", str(args.nvrtc)])
     with activity.Trace(args.folder):
         require(bench.run(probe) == 0, "probe failed")

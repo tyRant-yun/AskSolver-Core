@@ -4,6 +4,25 @@
   "path_base": "repository_root",
   "experiments": [
     {
+      "id": "ART8-G1",
+      "status": "measured_exploratory",
+      "stage": "gpu-art8",
+      "report": "benchmarks/art8/README.md",
+      "runner": "benchmarks/art8/bench.py",
+      "data": ["benchmarks/art8/baseline.csv", "benchmarks/art8/results.json", "benchmarks/art8/diagnostics.json"],
+      "reproduction": "pinned_external_pack_and_offline_replay_checks"
+    },
+    {
+      "id": "ART8-G2",
+      "status": "measured_exploratory",
+      "stage": "gpu-art8",
+      "report": "benchmarks/art8/G2.md",
+      "runner": "benchmarks/art8/bench.py",
+      "data": ["benchmarks/art8/g2.json", "benchmarks/art8/g2_profile.json"],
+      "related": ["ART8-G1"],
+      "reproduction": "3BP1_BIG2_only"
+    },
+    {
       "id": "WT-01",
       "status": "measured_exploratory",
       "report": "docs/research/WIDE-TURN.md",

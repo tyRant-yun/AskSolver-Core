@@ -21,6 +21,9 @@ def layout(g, t, row, options):
         t.estimate += actual - t.state
         t.state = actual
         row["storage"] = state.ALGORITHM
+        if getattr(options, "g2_dcfr", False):
+            from g2_dcfr import ALGORITHM
+            row["storage"] = ALGORITHM
     else:
         row["storage"] = "fp32"
     row.update(plan_bytes=t.estimate, state_bytes=t.state, plan_mib=t.estimate / MIB)
@@ -63,6 +66,14 @@ def solver_class(options):
     if options.iso:
         import iso
         source = iso.adapt(source)
+    if options.fusion:
+        import g2_fusion
+        g2_fusion.bind(names)
+        source = g2_fusion.adapt(source)
+        if options.prune:
+            import g2_prune
+            g2_prune.bind(names)
+            source = g2_prune.adapt(source)
     exec(source, names)
     return names["Solver"]
 
@@ -73,21 +84,26 @@ def make_engine(g, ranks, monitor, driver, options, row):
     import w3_discount
     from driver import U
 
-    if options.compact:
+    if options.g2_dcfr:
+        from g2_dcfr import image
+    elif options.compact:
         from state import image
     else:
         image = w3_discount.image
     kernel = showdown_image(g, options)
     row["showdown_sha256"] = sha256(kernel).hexdigest()
     row["packed_sha256"] = sha256(image(WORKER / "kernels/packed.ptx")).hexdigest()
+    row["trunk_sha256"] = sha256(image(WORKER / "kernels/resident-river-cfr-plus.ptx")).hexdigest()
 
     class ArtEngine(training.Engine):
+        batch_rows = 1024
+
         def showdown_jobs(self, seat, val, reach, desc, count, **kwargs):
             h, v = self.widths[seat], self.widths[1-seat]
             return [self.d.invocation(
-                self.fused, 64, min(count-lo, 1024), val, reach, *self.lookup[seat],
+                self.fused, 64, min(count-lo, self.batch_rows), val, reach, *self.lookup[seat],
                 U(h), U(v), training.ptr(desc, lo*16), self.fold_args[seat][0])
-                for lo in range(0, count, 1024)]
+                for lo in range(0, count, self.batch_rows)]
 
     # The worker imports discount.image when building the engine only.
     original = discount.image
@@ -101,4 +117,10 @@ def make_engine(g, ranks, monitor, driver, options, row):
         import iso
         engine.iso_image = iso.image(options.nvrtc)
         row["iso_sha256"] = sha256(engine.iso_image).hexdigest()
+    if options.graph:
+        import g2_graph
+        g2_graph.prepare(engine, options, row)
+    if options.fusion:
+        import g2_fusion
+        g2_fusion.prepare(engine, options, row)
     return engine
