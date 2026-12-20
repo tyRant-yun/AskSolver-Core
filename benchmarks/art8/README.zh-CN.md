@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文** · [协议](PROTOCOL.md) · [历史基线](baseline.csv) · [全部检查点](results.json) · [逐项对照](diagnostics.json)
 
+[G6 · 对照 TexasSolver GPU](G6.md)在 3BP1、BIG2、SRP1 比较混合精度摊牌、FP32 状态与显存布局，增加配对计时。
+
 [G5 · 三组开发对照](G5.md)分别验证到达传播、河牌前缀写入和正遗憾折扣，并将 G4 八组成绩与其他 GPU 求解器对照。
 
 [G4 · 完整八组复测](G4.md)使用统一配置，逐组对照 G1 与 ART/GTO 公布的时间。

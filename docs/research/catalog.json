@@ -55,6 +55,16 @@
       "reproduction": "3BP1_BIG2_SRP1_only"
     },
     {
+      "id": "ART8-G6",
+      "status": "measured_exploratory",
+      "stage": "gpu-art8",
+      "report": "benchmarks/art8/G6.md",
+      "runner": "benchmarks/art8/g6_timing.py",
+      "data": ["benchmarks/art8/g6.json", "benchmarks/art8/g6_profile.json"],
+      "related": ["ART8-G5"],
+      "reproduction": "3BP1_BIG2_SRP1_only"
+    },
+    {
       "id": "WT-01",
       "status": "measured_exploratory",
       "report": "docs/research/WIDE-TURN.md",

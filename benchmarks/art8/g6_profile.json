@@ -1,0 +1,74 @@
+{
+  "control": {
+    "calls": {
+      "tick_round": 25,
+      "propagate": 600,
+      "fold_block": 1850,
+      "forward_cards": 12600,
+      "reach_train": 16200,
+      "showdown": 1800,
+      "pruned_own": 9900,
+      "reduce_update": 16200,
+      "reduce_flop_cards": 10800,
+      "iso_collect": 1800,
+      "reduce_level": 300,
+      "update_cfr_plus_counter": 50,
+      "iso_flop": 50
+    },
+    "events_per_round": 2887,
+    "category_ns": {
+      "other": 3658397,
+      "reach": 346599548,
+      "fold": 145757500,
+      "showdown": 1172007095,
+      "reduce+CFR": 623329955,
+      "reduce": 81158315,
+      "CFR": 300640
+    },
+    "pct": {
+      "other": 0.154,
+      "reach": 14.607,
+      "fold": 6.143,
+      "showdown": 49.393,
+      "reduce+CFR": 26.27,
+      "reduce": 3.42,
+      "CFR": 0.013
+    }
+  },
+  "river": {
+    "calls": {
+      "tick_round": 25,
+      "propagate": 600,
+      "fold_block": 1850,
+      "forward_cards": 12600,
+      "reach_train": 16200,
+      "showdown_train": 1800,
+      "pruned_own": 9900,
+      "reduce_update": 16200,
+      "reduce_flop_cards": 10800,
+      "iso_collect": 1800,
+      "reduce_level": 300,
+      "update_cfr_plus_counter": 50,
+      "iso_flop": 50
+    },
+    "events_per_round": 2887,
+    "category_ns": {
+      "other": 3140436,
+      "reach": 340163945,
+      "fold": 138620625,
+      "showdown": 261566512,
+      "reduce+CFR": 594736681,
+      "reduce": 80968874,
+      "CFR": 169696
+    },
+    "pct": {
+      "other": 0.221,
+      "reach": 23.966,
+      "fold": 9.766,
+      "showdown": 18.428,
+      "reduce+CFR": 41.902,
+      "reduce": 5.705,
+      "CFR": 0.012
+    }
+  }
+}

@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Protocol](PROTOCOL.md) · [Previous run](baseline.csv) · [All checkpoints](results.json) · [Diagnostics](diagnostics.json)
 
+[G6 · TexasSolver GPU comparison](G6.md) measures mixed-precision training, FP32 state and alternative layouts with paired timings on 3BP1, BIG2 and SRP1.
+
 [G5 · Three development cases](G5.md) isolates reach propagation, river prefix writes and positive regret discounting. It also compares the G4 series with other GPU solvers.
 
 [G4 · Eight-game rerun](G4.md) compares the latest fixed configuration with G1 and the published ART/GTO times.

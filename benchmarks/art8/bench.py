@@ -19,7 +19,8 @@ G2 = ("graph", "fusion", "prune", "g2_dcfr")
 G3 = ("g3_scan", "g3_terminal", "g3_convergence")
 G4 = ("g4_river", "g4_update", "g4_schedule")
 G5 = ("g5_river", "g5_reach", "g5_conv")
-CANDIDATES = G2 + G3 + G4 + G5
+G6 = ("g6_river", "g6_mem", "g6_fp32", "g6_align")
+CANDIDATES = G2 + G3 + G4 + G5 + G6
 
 
 def build_info(features):
@@ -177,8 +178,14 @@ def parse(argv=None):
     mode.add_argument("--plan", action="store_true", help="host layout only, no GPU admission")
     mode.add_argument("--probe", type=int, help="fixed rounds, never counts as passed")
     args = p.parse_args(argv)
-    if any(getattr(args, k) for k in CANDIDATES) and not all(getattr(args, k) for k in BASE):
-        p.error("G2 experiments require --river --compact --iso")
+    if any(getattr(args, k) for k in G6):
+        if not args.g5_reach or args.g5_conv or args.g5_river:
+            p.error("G6 requires G5 reach with G4 river and discount")
+        if args.g6_fp32 and (args.compact or args.g6_river or args.g6_mem or args.g6_align):
+            p.error("--g6-fp32 replaces --compact for an isolated storage comparison")
+    if any(getattr(args, k) for k in CANDIDATES) and not (
+            args.river and args.iso and (args.compact or args.g6_fp32)):
+        p.error("GPU experiments require --river --iso and an explicit storage format")
     if args.prune and not args.fusion:
         p.error("--prune requires --fusion")
     if any(getattr(args, k) for k in G3) and not all(getattr(args, k) for k in G2):
