@@ -1,0 +1,4195 @@
+{
+  "baseline": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9648496640,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "b41ea61881ca3eb2708ea5aefb59bfbdc233a694c69ebe91b4451bac77ea162c",
+        "commit": "1c07b133ddd860c1614ba9dc923998253b345128",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 40
+      },
+      "owned": 1955039184,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.3175248999905307,
+          "ev": [
+            -0.5258499332337873,
+            -1.3504324489059316
+          ],
+          "br": [
+            2.4789035189548265,
+            1.4370835347360589
+          ],
+          "half": 16.089637321751677
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 2.3175248999905307
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 5859722320,
+      "plan_bytes": 6710448372,
+      "budget_bytes": 9635323904,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "5b6f2bacb7a99239e5d4b84e30a5fb3866fdf9296c2ae591ea6240878a5b138c",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "b41ea61881ca3eb2708ea5aefb59bfbdc233a694c69ebe91b4451bac77ea162c",
+        "commit": "1c07b133ddd860c1614ba9dc923998253b345128",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6863175680,
+        "local_floor": 6863175680,
+        "resident_samples": 116
+      },
+      "owned": 6628447664,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.087374299997464,
+          "ev": [
+            -1.020058399523051,
+            0.38467650725885855
+          ],
+          "br": [
+            0.1961511803829028,
+            1.2883577059991247
+          ],
+          "half": 19.271734351329272
+        }
+      ],
+      "train_jobs": 1998,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765,
+      "elapsed": 7.087374299997464
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6052723832,
+      "plan_bytes": 6776236992,
+      "budget_bytes": 9650790400,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "c5e9aa35fcbf6d0a6532f78f8ee2ca9204ddefe07a161c267873f4a915a92cb8",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "b41ea61881ca3eb2708ea5aefb59bfbdc233a694c69ebe91b4451bac77ea162c",
+        "commit": "1c07b133ddd860c1614ba9dc923998253b345128",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6986911744,
+        "local_floor": 6986911744,
+        "resident_samples": 120
+      },
+      "owned": 6713239364,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.254781299998285,
+          "ev": [
+            -1.1447834563587798,
+            0.4275977882510568
+          ],
+          "br": [
+            0.2951092290333986,
+            1.4679054574427548
+          ],
+          "half": 22.54727595076251
+        }
+      ],
+      "train_jobs": 3103,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535,
+      "elapsed": 7.254781299998285
+    }
+  },
+  "cache": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_mem"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987561156,
+      "budget_bytes": 9788284928,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "66880124fe4fb2ebd4f6eee60f0fc3395ebbc90107ad7752118131c29508fc71",
+        "commit": "1c07b133ddd860c1614ba9dc923998253b345128",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 43
+      },
+      "owned": 1955051988,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.5069081999972695,
+          "ev": [
+            -0.5258499332337873,
+            -1.3504324489059316
+          ],
+          "br": [
+            2.4789035189548265,
+            1.4370835347360589
+          ],
+          "half": 16.089637321751677
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "4634028c821fd5a7581129b0ca96120dcfea80218c9e56ee4536a2615acddc1e",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "discount_sha256": "0eadf1338802d00f6cfd52455ecb90a4279cd001a9a8d73a054ba992e8d04be2",
+      "discount_extra_bytes": 12804,
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 2.5069081999972695
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_mem"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 5859722320,
+      "plan_bytes": 6710461176,
+      "budget_bytes": 9750667264,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "5b6f2bacb7a99239e5d4b84e30a5fb3866fdf9296c2ae591ea6240878a5b138c",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "66880124fe4fb2ebd4f6eee60f0fc3395ebbc90107ad7752118131c29508fc71",
+        "commit": "1c07b133ddd860c1614ba9dc923998253b345128",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6863175680,
+        "local_floor": 6863175680,
+        "resident_samples": 130
+      },
+      "owned": 6628460468,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.876520799996797,
+          "ev": [
+            -1.020058399523051,
+            0.38467650725885855
+          ],
+          "br": [
+            0.1961511803829028,
+            1.2883577059991247
+          ],
+          "half": 19.271734351329272
+        }
+      ],
+      "train_jobs": 1998,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "4634028c821fd5a7581129b0ca96120dcfea80218c9e56ee4536a2615acddc1e",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "discount_sha256": "0eadf1338802d00f6cfd52455ecb90a4279cd001a9a8d73a054ba992e8d04be2",
+      "discount_extra_bytes": 12804,
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765,
+      "elapsed": 7.876520799996797
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_mem"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6052723832,
+      "plan_bytes": 6776249796,
+      "budget_bytes": 9694736384,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "c5e9aa35fcbf6d0a6532f78f8ee2ca9204ddefe07a161c267873f4a915a92cb8",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "66880124fe4fb2ebd4f6eee60f0fc3395ebbc90107ad7752118131c29508fc71",
+        "commit": "1c07b133ddd860c1614ba9dc923998253b345128",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6986911744,
+        "local_floor": 6986911744,
+        "resident_samples": 131
+      },
+      "owned": 6713252168,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.950321999989683,
+          "ev": [
+            -1.1447834563587798,
+            0.4275977882510568
+          ],
+          "br": [
+            0.2951092290333986,
+            1.4679054574427548
+          ],
+          "half": 22.54727595076251
+        }
+      ],
+      "train_jobs": 3103,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "4634028c821fd5a7581129b0ca96120dcfea80218c9e56ee4536a2615acddc1e",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "discount_sha256": "0eadf1338802d00f6cfd52455ecb90a4279cd001a9a8d73a054ba992e8d04be2",
+      "discount_extra_bytes": 12804,
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535,
+      "elapsed": 7.950321999989683
+    }
+  },
+  "aligned": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_align"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1969083168,
+      "plan_bytes": 2201517520,
+      "budget_bytes": 9761189888,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "audit": {
+        "ev": [
+          -0.525850231096226,
+          -1.3504323692784213
+        ],
+        "br": [
+          2.4789032423984034,
+          1.4370835717336583
+        ],
+        "half": 16.089637262518636,
+        "max_error_bb": 2.9786243871399165e-07
+      },
+      "build": {
+        "source_sha256": "06ba844e5d88c8530b7d60d25a91a8f929d6e21298fd0cbc67a7010c3fd0d961",
+        "commit": "1c07b133ddd860c1614ba9dc923998253b345128",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2509455360,
+        "local_floor": 2509455360,
+        "resident_samples": 153
+      },
+      "owned": 2169008352,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.561232799998834,
+          "ev": [
+            -0.5258499332337873,
+            -1.3504324489059316
+          ],
+          "br": [
+            2.4789035189548265,
+            1.4370835347360589
+          ],
+          "half": 16.089637321751677
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "aligned_extra_bytes": 213969168,
+      "aligned_cells": 492240384,
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 2.561232799998834
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_align"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 6457717152,
+      "plan_bytes": 7308443204,
+      "budget_bytes": 9745199104,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "5b6f2bacb7a99239e5d4b84e30a5fb3866fdf9296c2ae591ea6240878a5b138c",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "audit": {
+        "ev": [
+          -1.0200584042733445,
+          0.38467657093353
+        ],
+        "br": [
+          0.19615118230565173,
+          1.2883577307089173
+        ],
+        "half": 19.271734057767123,
+        "max_error_bb": 6.367467147994077e-08
+      },
+      "build": {
+        "source_sha256": "06ba844e5d88c8530b7d60d25a91a8f929d6e21298fd0cbc67a7010c3fd0d961",
+        "commit": "1c07b133ddd860c1614ba9dc923998253b345128",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 7425216512,
+        "local_floor": 7425216512,
+        "resident_samples": 667
+      },
+      "owned": 7226442496,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.864046499991673,
+          "ev": [
+            -1.020058399523051,
+            0.38467650725885855
+          ],
+          "br": [
+            0.1961511803829028,
+            1.2883577059991247
+          ],
+          "half": 19.271734351329272
+        }
+      ],
+      "train_jobs": 1998,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "aligned_extra_bytes": 597994832,
+      "aligned_cells": 1614357488,
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765,
+      "elapsed": 7.864046499991673
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_align"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6667458720,
+      "plan_bytes": 7390971880,
+      "budget_bytes": 9790615552,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "c5e9aa35fcbf6d0a6532f78f8ee2ca9204ddefe07a161c267873f4a915a92cb8",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "audit": {
+        "ev": [
+          -1.1447834575877784,
+          0.42759772616840114
+        ],
+        "br": [
+          0.2951091573666854,
+          1.4679054336230202
+        ],
+        "half": 22.54727565826439,
+        "max_error_bb": 7.16667131750448e-08
+      },
+      "build": {
+        "source_sha256": "06ba844e5d88c8530b7d60d25a91a8f929d6e21298fd0cbc67a7010c3fd0d961",
+        "commit": "1c07b133ddd860c1614ba9dc923998253b345128",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 7658004480,
+        "local_floor": 7658004480,
+        "resident_samples": 344
+      },
+      "owned": 7327974252,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.263279199993121,
+          "ev": [
+            -1.1447834563587798,
+            0.4275977882510568
+          ],
+          "br": [
+            0.2951092290333986,
+            1.4679054574427548
+          ],
+          "half": 22.54727595076251
+        }
+      ],
+      "train_jobs": 3103,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "aligned_extra_bytes": 614734888,
+      "aligned_cells": 1666817280,
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535,
+      "elapsed": 7.263279199993121
+    }
+  },
+  "fp32": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_fp32"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "fp32",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 3510106368,
+      "plan_bytes": 3742540720,
+      "budget_bytes": 9763680256,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "91e4622b594392459293730782e1b1a10162c23210c36127569db7bf2688719a",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "audit": {
+        "ev": [
+          -0.5262461241373683,
+          -1.349264253436087
+        ],
+        "br": [
+          2.4930532031733423,
+          1.437454516359744
+        ],
+        "half": 16.12782804751817,
+        "max_error_bb": 2.3501662660407874e-07
+      },
+      "build": {
+        "source_sha256": "28279959cc86f352897cb643b52ffb3f3196ea344f6f6d5fce506277d0434106",
+        "commit": "1c07b133ddd860c1614ba9dc923998253b345128",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 3973279744,
+        "local_floor": 3973279744,
+        "resident_samples": 156
+      },
+      "owned": 3710031552,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.769614899996668,
+          "ev": [
+            -0.5262461055459359,
+            -1.3492644884527136
+          ],
+          "br": [
+            2.4930533364428693,
+            1.4374546903457328
+          ],
+          "half": 16.12782950218681
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "b300591c897e035962298beaba3b9b04c35e2797e1012360ef6925e96a812951",
+      "update_sha256": "fb7a294a2fceb5d01d3af03f72afb3d632dfcf7e0866389f65d8f9025b6f31a6",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 2.769614899996668
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_fp32"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "fp32",
+      "status": "VRAM",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 11719157320,
+      "plan_bytes": 12569883372,
+      "budget_bytes": 9761976320,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "build": {
+        "source_sha256": "28279959cc86f352897cb643b52ffb3f3196ea344f6f6d5fce506277d0434106",
+        "commit": "1c07b133ddd860c1614ba9dc923998253b345128",
+        "python": "3.12.13"
+      },
+      "curve": [],
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_fp32"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "fp32",
+      "status": "VRAM",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 12105257880,
+      "plan_bytes": 12828771040,
+      "budget_bytes": 9761976320,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "build": {
+        "source_sha256": "28279959cc86f352897cb643b52ffb3f3196ea344f6f6d5fce506277d0434106",
+        "commit": "1c07b133ddd860c1614ba9dc923998253b345128",
+        "python": "3.12.13"
+      },
+      "curve": [],
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535
+    }
+  },
+  "paired/a1": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9733832704,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 42
+      },
+      "owned": 1955039184,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.478275500005111,
+          "ev": [
+            -0.5258499332337873,
+            -1.3504324489059316
+          ],
+          "br": [
+            2.4789035189548265,
+            1.4370835347360589
+          ],
+          "half": 16.089637321751677
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 2.478275500005111
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 5859722320,
+      "plan_bytes": 6710448372,
+      "budget_bytes": 9733701632,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "5b6f2bacb7a99239e5d4b84e30a5fb3866fdf9296c2ae591ea6240878a5b138c",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6863175680,
+        "local_floor": 6863175680,
+        "resident_samples": 123
+      },
+      "owned": 6628447664,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.4104109999898355,
+          "ev": [
+            -1.020058399523051,
+            0.38467650725885855
+          ],
+          "br": [
+            0.1961511803829028,
+            1.2883577059991247
+          ],
+          "half": 19.271734351329272
+        }
+      ],
+      "train_jobs": 1998,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765,
+      "elapsed": 7.4104109999898355
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6052723832,
+      "plan_bytes": 6776236992,
+      "budget_bytes": 9734815744,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "c5e9aa35fcbf6d0a6532f78f8ee2ca9204ddefe07a161c267873f4a915a92cb8",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6986911744,
+        "local_floor": 6986911744,
+        "resident_samples": 127
+      },
+      "owned": 6713239364,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.69396429999324,
+          "ev": [
+            -1.1447834563587798,
+            0.4275977882510568
+          ],
+          "br": [
+            0.2951092290333986,
+            1.4679054574427548
+          ],
+          "half": 22.54727595076251
+        }
+      ],
+      "train_jobs": 3103,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535,
+      "elapsed": 7.69396429999324
+    }
+  },
+  "paired/b1": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9724084224,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "c0ad76d906902b06fb08073d820b75d1844bb56d54c01608869e6df77042e7dc",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "9a597ef8732f809e396067b1e65fcc019ccc9ea972a373ee68fcca2bc157635f",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 28
+      },
+      "owned": 1955039184,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 1.599122699990403,
+          "ev": [
+            -0.5246857101169864,
+            -1.349188668382526
+          ],
+          "br": [
+            2.4734155000227496,
+            1.4595675770155758
+          ],
+          "half": 16.130159598716215
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 1.599122699990403
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 5859722320,
+      "plan_bytes": 6710448372,
+      "budget_bytes": 9725067264,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "acf4505646917d4baee8168c0d323246a24b165f8659e818452d0526162e24ab",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "9a597ef8732f809e396067b1e65fcc019ccc9ea972a373ee68fcca2bc157635f",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6863175680,
+        "local_floor": 6863175680,
+        "resident_samples": 132
+      },
+      "owned": 6628447664,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 8.05844039999647,
+          "ev": [
+            -1.0164710372166184,
+            0.38129852762979816
+          ],
+          "br": [
+            0.21543858514558933,
+            1.3364384314904822
+          ],
+          "half": 19.882268420208106
+        }
+      ],
+      "train_jobs": 1998,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765,
+      "elapsed": 8.05844039999647
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6052723832,
+      "plan_bytes": 6776236992,
+      "budget_bytes": 9725591552,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "6aa199a89cbc593cb5d30e372cceb5dbdb8bee0bd778f938445f16615440b98d",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "9a597ef8732f809e396067b1e65fcc019ccc9ea972a373ee68fcca2bc157635f",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6986911744,
+        "local_floor": 6986911744,
+        "resident_samples": 93
+      },
+      "owned": 6713239364,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 5.613856500000111,
+          "ev": [
+            -1.1431887907368194,
+            0.42603720107280885
+          ],
+          "br": [
+            0.30447876860009965,
+            1.4985521901506034
+          ],
+          "half": 22.910750440133764
+        }
+      ],
+      "train_jobs": 3103,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535,
+      "elapsed": 5.613856500000111
+    }
+  },
+  "paired/b2": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9709404160,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "c0ad76d906902b06fb08073d820b75d1844bb56d54c01608869e6df77042e7dc",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "9a597ef8732f809e396067b1e65fcc019ccc9ea972a373ee68fcca2bc157635f",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 28
+      },
+      "owned": 1955039184,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 1.5722967999899993,
+          "ev": [
+            -0.5246857101169864,
+            -1.349188668382526
+          ],
+          "br": [
+            2.4734155000227496,
+            1.4595675770155758
+          ],
+          "half": 16.130159598716215
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 1.5722967999899993
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 5859722320,
+      "plan_bytes": 6710448372,
+      "budget_bytes": 9724411904,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "acf4505646917d4baee8168c0d323246a24b165f8659e818452d0526162e24ab",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "9a597ef8732f809e396067b1e65fcc019ccc9ea972a373ee68fcca2bc157635f",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6863175680,
+        "local_floor": 6863175680,
+        "resident_samples": 131
+      },
+      "owned": 6628447664,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.989349499999662,
+          "ev": [
+            -1.0164710372166184,
+            0.38129852762979816
+          ],
+          "br": [
+            0.21543858514558933,
+            1.3364384314904822
+          ],
+          "half": 19.882268420208106
+        }
+      ],
+      "train_jobs": 1998,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765,
+      "elapsed": 7.989349499999662
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6052723832,
+      "plan_bytes": 6776236992,
+      "budget_bytes": 9723625472,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "6aa199a89cbc593cb5d30e372cceb5dbdb8bee0bd778f938445f16615440b98d",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "9a597ef8732f809e396067b1e65fcc019ccc9ea972a373ee68fcca2bc157635f",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6986911744,
+        "local_floor": 6986911744,
+        "resident_samples": 89
+      },
+      "owned": 6713239364,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 5.3519487000012305,
+          "ev": [
+            -1.1431887907368194,
+            0.42603720107280885
+          ],
+          "br": [
+            0.30447876860009965,
+            1.4985521901506034
+          ],
+          "half": 22.910750440133764
+        }
+      ],
+      "train_jobs": 3103,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535,
+      "elapsed": 5.3519487000012305
+    }
+  },
+  "paired/a2": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9726312448,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 43
+      },
+      "owned": 1955039184,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.514804999998887,
+          "ev": [
+            -0.5258499332337873,
+            -1.3504324489059316
+          ],
+          "br": [
+            2.4789035189548265,
+            1.4370835347360589
+          ],
+          "half": 16.089637321751677
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 2.514804999998887
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 5859722320,
+      "plan_bytes": 6710448372,
+      "budget_bytes": 9725231104,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "5b6f2bacb7a99239e5d4b84e30a5fb3866fdf9296c2ae591ea6240878a5b138c",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6863175680,
+        "local_floor": 6863175680,
+        "resident_samples": 122
+      },
+      "owned": 6628447664,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.353687199996784,
+          "ev": [
+            -1.020058399523051,
+            0.38467650725885855
+          ],
+          "br": [
+            0.1961511803829028,
+            1.2883577059991247
+          ],
+          "half": 19.271734351329272
+        }
+      ],
+      "train_jobs": 1998,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765,
+      "elapsed": 7.353687199996784
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6052723832,
+      "plan_bytes": 6776236992,
+      "budget_bytes": 9726476288,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "c5e9aa35fcbf6d0a6532f78f8ee2ca9204ddefe07a161c267873f4a915a92cb8",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6986911744,
+        "local_floor": 6986911744,
+        "resident_samples": 124
+      },
+      "owned": 6713239364,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.520999999993364,
+          "ev": [
+            -1.1447834563587798,
+            0.4275977882510568
+          ],
+          "br": [
+            0.2951092290333986,
+            1.4679054574427548
+          ],
+          "half": 22.54727595076251
+        }
+      ],
+      "train_jobs": 3103,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535,
+      "elapsed": 7.520999999993364
+    }
+  },
+  "precision/a1": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9726148608,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 41
+      },
+      "owned": 1955039184,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.3911803999944823,
+          "ev": [
+            -0.5258499332337873,
+            -1.3504324489059316
+          ],
+          "br": [
+            2.4789035189548265,
+            1.4370835347360589
+          ],
+          "half": 16.089637321751677
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 2.3911803999944823
+    }
+  },
+  "precision/b1": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_fp32"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "fp32",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 3510106368,
+      "plan_bytes": 3742540720,
+      "budget_bytes": 9726214144,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "91e4622b594392459293730782e1b1a10162c23210c36127569db7bf2688719a",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "28279959cc86f352897cb643b52ffb3f3196ea344f6f6d5fce506277d0434106",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 3973279744,
+        "local_floor": 3973279744,
+        "resident_samples": 46
+      },
+      "owned": 3710031552,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.6799390999949537,
+          "ev": [
+            -0.5262461055459359,
+            -1.3492644884527136
+          ],
+          "br": [
+            2.4930533364428693,
+            1.4374546903457328
+          ],
+          "half": 16.12782950218681
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "b300591c897e035962298beaba3b9b04c35e2797e1012360ef6925e96a812951",
+      "update_sha256": "fb7a294a2fceb5d01d3af03f72afb3d632dfcf7e0866389f65d8f9025b6f31a6",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 2.6799390999949537
+    }
+  },
+  "precision/b2": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_fp32"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "fp32",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 3510106368,
+      "plan_bytes": 3742540720,
+      "budget_bytes": 9726279680,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "91e4622b594392459293730782e1b1a10162c23210c36127569db7bf2688719a",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "28279959cc86f352897cb643b52ffb3f3196ea344f6f6d5fce506277d0434106",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 3973279744,
+        "local_floor": 3973279744,
+        "resident_samples": 47
+      },
+      "owned": 3710031552,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.741184799990151,
+          "ev": [
+            -0.5262461055459359,
+            -1.3492644884527136
+          ],
+          "br": [
+            2.4930533364428693,
+            1.4374546903457328
+          ],
+          "half": 16.12782950218681
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "b300591c897e035962298beaba3b9b04c35e2797e1012360ef6925e96a812951",
+      "update_sha256": "fb7a294a2fceb5d01d3af03f72afb3d632dfcf7e0866389f65d8f9025b6f31a6",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 2.741184799990151
+    }
+  },
+  "precision/a2": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9724837888,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "899c17f93a21f01d2d9c7e9027e9f01fac345170",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 42
+      },
+      "owned": 1955039184,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.4501197000063257,
+          "ev": [
+            -0.5258499332337873,
+            -1.3504324489059316
+          ],
+          "br": [
+            2.4789035189548265,
+            1.4370835347360589
+          ],
+          "half": 16.089637321751677
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 2.4501197000063257
+    }
+  },
+  "final_pair/a1": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9560670208,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 39
+      },
+      "owned": 1955039184,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.2562574000039604,
+          "ev": [
+            -0.5258499332337873,
+            -1.3504324489059316
+          ],
+          "br": [
+            2.4789035189548265,
+            1.4370835347360589
+          ],
+          "half": 16.089637321751677
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 2.2562574000039604
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 5859722320,
+      "plan_bytes": 6710448372,
+      "budget_bytes": 9807413248,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "5b6f2bacb7a99239e5d4b84e30a5fb3866fdf9296c2ae591ea6240878a5b138c",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6863175680,
+        "local_floor": 6863175680,
+        "resident_samples": 117
+      },
+      "owned": 6628447664,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.072002899993095,
+          "ev": [
+            -1.020058399523051,
+            0.38467650725885855
+          ],
+          "br": [
+            0.1961511803829028,
+            1.2883577059991247
+          ],
+          "half": 19.271734351329272
+        }
+      ],
+      "train_jobs": 1998,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765,
+      "elapsed": 7.072002899993095
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6052723832,
+      "plan_bytes": 6776236992,
+      "budget_bytes": 9698754560,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "c5e9aa35fcbf6d0a6532f78f8ee2ca9204ddefe07a161c267873f4a915a92cb8",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6986911744,
+        "local_floor": 6986911744,
+        "resident_samples": 118
+      },
+      "owned": 6713239364,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.204742499990971,
+          "ev": [
+            -1.1447834563587798,
+            0.4275977882510568
+          ],
+          "br": [
+            0.2951092290333986,
+            1.4679054574427548
+          ],
+          "half": 22.54727595076251
+        }
+      ],
+      "train_jobs": 3103,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535,
+      "elapsed": 7.204742499990971
+    }
+  },
+  "final_pair/b1": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9799090176,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "ce1275892e7fab8639abd1f0f034cac6e1b230ea33e1316f222426f3229ff16d",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "ad71739b34a2fa08ed414b06626bdf653b02871634f4459c0cd0c10fd7d3f150",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 27
+      },
+      "owned": 1955039184,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 1.4686925999994855,
+          "ev": [
+            -0.5251782487635799,
+            -1.3492066944070111
+          ],
+          "br": [
+            2.4712438044097667,
+            1.4561244955036694
+          ],
+          "half": 16.115981230788964
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 1.4686925999994855
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 5859722320,
+      "plan_bytes": 6710448372,
+      "budget_bytes": 9566240768,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "9cd6d21fbbd342e61c1cfe50ed0dad242a83fdc0e60edde143a3f885304a2610",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "ad71739b34a2fa08ed414b06626bdf653b02871634f4459c0cd0c10fd7d3f150",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6863175680,
+        "local_floor": 6863175680,
+        "resident_samples": 85
+      },
+      "owned": 6628447664,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 5.095830399994156,
+          "ev": [
+            -1.0164532764397893,
+            0.3811993895610046
+          ],
+          "br": [
+            0.21507731610684902,
+            1.341252587552759
+          ],
+          "half": 19.92348900489448
+        }
+      ],
+      "train_jobs": 1998,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765,
+      "elapsed": 5.095830399994156
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6052723832,
+      "plan_bytes": 6776236992,
+      "budget_bytes": 9663823872,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "878a34b50c3ea895e8420c104e36ed35231eeb9d7e4b3a38add6d4915b088bcf",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "ad71739b34a2fa08ed414b06626bdf653b02871634f4459c0cd0c10fd7d3f150",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6986911744,
+        "local_floor": 6986911744,
+        "resident_samples": 82
+      },
+      "owned": 6713239364,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 4.946451800002251,
+          "ev": [
+            -1.143173053265691,
+            0.4260039116910578
+          ],
+          "br": [
+            0.30318018074266495,
+            1.4989848712321079
+          ],
+          "half": 22.90303812317642
+        }
+      ],
+      "train_jobs": 3103,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535,
+      "elapsed": 4.946451800002251
+    }
+  },
+  "final_pair/b2": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9787228160,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "ce1275892e7fab8639abd1f0f034cac6e1b230ea33e1316f222426f3229ff16d",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "ad71739b34a2fa08ed414b06626bdf653b02871634f4459c0cd0c10fd7d3f150",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 26
+      },
+      "owned": 1955039184,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 1.4601745999971172,
+          "ev": [
+            -0.5251782487635799,
+            -1.3492066944070111
+          ],
+          "br": [
+            2.4712438044097667,
+            1.4561244955036694
+          ],
+          "half": 16.115981230788964
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 1.4601745999971172
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 5859722320,
+      "plan_bytes": 6710448372,
+      "budget_bytes": 9787490304,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "9cd6d21fbbd342e61c1cfe50ed0dad242a83fdc0e60edde143a3f885304a2610",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "ad71739b34a2fa08ed414b06626bdf653b02871634f4459c0cd0c10fd7d3f150",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6863175680,
+        "local_floor": 6863175680,
+        "resident_samples": 87
+      },
+      "owned": 6628447664,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 5.219858399999794,
+          "ev": [
+            -1.0164532764397893,
+            0.3811993895610046
+          ],
+          "br": [
+            0.21507731610684902,
+            1.341252587552759
+          ],
+          "half": 19.92348900489448
+        }
+      ],
+      "train_jobs": 1998,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765,
+      "elapsed": 5.219858399999794
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6052723832,
+      "plan_bytes": 6776236992,
+      "budget_bytes": 9720643584,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "878a34b50c3ea895e8420c104e36ed35231eeb9d7e4b3a38add6d4915b088bcf",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "ad71739b34a2fa08ed414b06626bdf653b02871634f4459c0cd0c10fd7d3f150",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6986911744,
+        "local_floor": 6986911744,
+        "resident_samples": 83
+      },
+      "owned": 6713239364,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 5.000782699993579,
+          "ev": [
+            -1.143173053265691,
+            0.4260039116910578
+          ],
+          "br": [
+            0.30318018074266495,
+            1.4989848712321079
+          ],
+          "half": 22.90303812317642
+        }
+      ],
+      "train_jobs": 3103,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535,
+      "elapsed": 5.000782699993579
+    }
+  },
+  "final_pair/a2": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9796927488,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 39
+      },
+      "owned": 1955039184,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.2611097000044538,
+          "ev": [
+            -0.5258499332337873,
+            -1.3504324489059316
+          ],
+          "br": [
+            2.4789035189548265,
+            1.4370835347360589
+          ],
+          "half": 16.089637321751677
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 2.2611097000044538
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 5859722320,
+      "plan_bytes": 6710448372,
+      "budget_bytes": 9679159296,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "5b6f2bacb7a99239e5d4b84e30a5fb3866fdf9296c2ae591ea6240878a5b138c",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6863175680,
+        "local_floor": 6863175680,
+        "resident_samples": 120
+      },
+      "owned": 6628447664,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.309163799989619,
+          "ev": [
+            -1.020058399523051,
+            0.38467650725885855
+          ],
+          "br": [
+            0.1961511803829028,
+            1.2883577059991247
+          ],
+          "half": 19.271734351329272
+        }
+      ],
+      "train_jobs": 1998,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765,
+      "elapsed": 7.309163799989619
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "probe",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6052723832,
+      "plan_bytes": 6776236992,
+      "budget_bytes": 9591406592,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "c5e9aa35fcbf6d0a6532f78f8ee2ca9204ddefe07a161c267873f4a915a92cb8",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "build": {
+        "source_sha256": "7f1a0c915a1605d825869e22463af762ff288e5eee7119ae7c5abea35530b222",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6986911744,
+        "local_floor": 6986911744,
+        "resident_samples": 130
+      },
+      "owned": 6713239364,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.908686599999783,
+          "ev": [
+            -1.1447834563587798,
+            0.4275977882510568
+          ],
+          "br": [
+            0.2951092290333986,
+            1.4679054574427548
+          ],
+          "half": 22.54727595076251
+        }
+      ],
+      "train_jobs": 3103,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535,
+      "elapsed": 7.908686599999783
+    }
+  },
+  "score": {
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "passed",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9749463040,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "ce1275892e7fab8639abd1f0f034cac6e1b230ea33e1316f222426f3229ff16d",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "seconds": 49.629044799978146,
+      "ratio": 5.942174904211942,
+      "audit": {
+        "ev": [
+          -0.7433581897403246,
+          -1.075363509317866
+        ],
+        "br": [
+          -0.7313966326708592,
+          -1.069435827431544
+        ],
+        "half": 0.049692330432742224,
+        "max_error_bb": 5.596643558591907e-07
+      },
+      "build": {
+        "source_sha256": "ad71739b34a2fa08ed414b06626bdf653b02871634f4459c0cd0c10fd7d3f150",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2224242688,
+        "local_floor": 2224242688,
+        "resident_samples": 908
+      },
+      "owned": 1955039184,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 1.5424622999998974,
+          "ev": [
+            -0.5251782487635799,
+            -1.3492066944070111
+          ],
+          "br": [
+            2.4712438044097667,
+            1.4561244955036694
+          ],
+          "half": 16.115981230788964
+        },
+        {
+          "it": 50,
+          "solve": 3.1406079000007594,
+          "ev": [
+            -0.7751457109486151,
+            -1.0948249289737901
+          ],
+          "br": [
+            0.3274158829226505,
+            -0.5424728074071153
+          ],
+          "half": 4.596982542883168
+        },
+        {
+          "it": 75,
+          "solve": 4.696020499992301,
+          "ev": [
+            -0.7756001444644305,
+            -1.070431682164247
+          ],
+          "br": [
+            -0.24964409368255341,
+            -0.854345574306864
+          ],
+          "half": 2.061228218442389
+        },
+        {
+          "it": 100,
+          "solve": 6.251023899982101,
+          "ev": [
+            -0.7715691982447288,
+            -1.072201461564237
+          ],
+          "br": [
+            -0.48491264002446316,
+            -0.943850285105407
+          ],
+          "half": 1.152799262997488
+        },
+        {
+          "it": 125,
+          "solve": 7.858919099977356,
+          "ev": [
+            -0.7674707177260351,
+            -1.0736357417635614
+          ],
+          "br": [
+            -0.5478340936007817,
+            -0.98980554987606
+          ],
+          "half": 0.8429633778132078
+        },
+        {
+          "it": 150,
+          "solve": 9.481702499979292,
+          "ev": [
+            -0.7638114928811203,
+            -1.0757568907162927
+          ],
+          "br": [
+            -0.6023550226292202,
+            -1.0116260762007743
+          ],
+          "half": 0.6266313465761623
+        },
+        {
+          "it": 175,
+          "solve": 11.230559899981017,
+          "ev": [
+            -0.7603068553000237,
+            -1.076699046689698
+          ],
+          "br": [
+            -0.635880497355764,
+            -1.0254190232012135
+          ],
+          "half": 0.48807328175762277
+        },
+        {
+          "it": 200,
+          "solve": 12.92582069998025,
+          "ev": [
+            -0.7569977258237057,
+            -1.0766358915065068
+          ],
+          "br": [
+            -0.6574536321935355,
+            -1.035853018713662
+          ],
+          "half": 0.3897971289528195
+        },
+        {
+          "it": 225,
+          "solve": 14.5644212999905,
+          "ev": [
+            -0.7517278639995004,
+            -1.0755012391689185
+          ],
+          "br": [
+            -0.6597941185321069,
+            -1.0211490666572902
+          ],
+          "half": 0.4063497721639494
+        },
+        {
+          "it": 250,
+          "solve": 16.181687899981625,
+          "ev": [
+            -0.7511809303191235,
+            -1.073971671622636
+          ],
+          "br": [
+            -0.6644532066101609,
+            -1.023354390221369
+          ],
+          "half": 0.3815139030839706
+        },
+        {
+          "it": 275,
+          "solve": 17.84112989998539,
+          "ev": [
+            -0.7526131435580204,
+            -1.0751571860385334
+          ],
+          "br": [
+            -0.6831528050628323,
+            -1.038956919206853
+          ],
+          "half": 0.2935016814635236
+        },
+        {
+          "it": 300,
+          "solve": 19.454381999981706,
+          "ev": [
+            -0.7521616320960303,
+            -1.076322595477905
+          ],
+          "br": [
+            -0.6978895197327516,
+            -1.046754282972317
+          ],
+          "half": 0.2328900690801849
+        },
+        {
+          "it": 325,
+          "solve": 21.030066099992837,
+          "ev": [
+            -0.750841462689915,
+            -1.0766305647911343
+          ],
+          "br": [
+            -0.7070583949704832,
+            -1.052237367166497
+          ],
+          "half": 0.18937851484463597
+        },
+        {
+          "it": 350,
+          "solve": 22.646629299983033,
+          "ev": [
+            -0.7494863474234412,
+            -1.0768004105093925
+          ],
+          "br": [
+            -0.7125251771923773,
+            -1.0554733704251376
+          ],
+          "half": 0.16191169532033012
+        },
+        {
+          "it": 375,
+          "solve": 24.22976919998473,
+          "ev": [
+            -0.7483658718941384,
+            -1.0768168609891005
+          ],
+          "br": [
+            -0.7157914718093765,
+            -1.0579012937007346
+          ],
+          "half": 0.143027687147577
+        },
+        {
+          "it": 400,
+          "solve": 25.806561099991086,
+          "ev": [
+            -0.74754281110393,
+            -1.0768310950269109
+          ],
+          "br": [
+            -0.7175172731839773,
+            -1.058977594956255
+          ],
+          "half": 0.13299732775169074
+        },
+        {
+          "it": 425,
+          "solve": 27.414257899989025,
+          "ev": [
+            -0.7468792785678205,
+            -1.076621698727421
+          ],
+          "br": [
+            -0.7203741185518062,
+            -1.0601558574321421
+          ],
+          "half": 0.11936389253137053
+        },
+        {
+          "it": 450,
+          "solve": 29.040737999981502,
+          "ev": [
+            -0.7461028818297071,
+            -1.0763261845085177
+          ],
+          "br": [
+            -0.7228129182655545,
+            -1.0618682897359428
+          ],
+          "half": 0.10485516204646514
+        },
+        {
+          "it": 475,
+          "solve": 30.732406999988598,
+          "ev": [
+            -0.7455281009872473,
+            -1.0761198174517403
+          ],
+          "br": [
+            -0.7243205241055202,
+            -1.0634864564045414
+          ],
+          "half": 0.09400260535812825
+        },
+        {
+          "it": 500,
+          "solve": 32.448875299989595,
+          "ev": [
+            -0.7441999586499345,
+            -1.076581201530059
+          ],
+          "br": [
+            -0.6740968200268879,
+            -1.0468144169416709
+          ],
+          "half": 0.2774164533650968
+        },
+        {
+          "it": 525,
+          "solve": 34.0254067999922,
+          "ev": [
+            -0.7442739508062595,
+            -1.076629196058293
+          ],
+          "br": [
+            -0.6815794050214139,
+            -1.0490404878787052
+          ],
+          "half": 0.2507868165678705
+        },
+        {
+          "it": 550,
+          "solve": 35.568884599982994,
+          "ev": [
+            -0.7450315560172878,
+            -1.0768531672485653
+          ],
+          "br": [
+            -0.694500539957406,
+            -1.0549376388814011
+          ],
+          "half": 0.20124040118623862
+        },
+        {
+          "it": 575,
+          "solve": 37.13738899998134,
+          "ev": [
+            -0.7452289371383942,
+            -1.0767508418856198
+          ],
+          "br": [
+            -0.7047078117777182,
+            -1.0592819119652894
+          ],
+          "half": 0.1610834868916845
+        },
+        {
+          "it": 600,
+          "solve": 38.6964068999805,
+          "ev": [
+            -0.7450580928000758,
+            -1.0765559337354844
+          ],
+          "br": [
+            -0.712225710595102,
+            -1.062239974414159
+          ],
+          "half": 0.13096761535083112
+        },
+        {
+          "it": 625,
+          "solve": 40.23377039998013,
+          "ev": [
+            -0.7448150373252334,
+            -1.0763870571396665
+          ],
+          "br": [
+            -0.7176875970741375,
+            -1.0643209626023384
+          ],
+          "half": 0.1088709299678445
+        },
+        {
+          "it": 650,
+          "solve": 41.763759899986326,
+          "ev": [
+            -0.7445461017674638,
+            -1.0762031831868801
+          ],
+          "br": [
+            -0.7217401648705115,
+            -1.06589106529793
+          ],
+          "half": 0.09199459662750623
+        },
+        {
+          "it": 675,
+          "solve": 43.34755329998734,
+          "ev": [
+            -0.7442841233144685,
+            -1.0760302813820821
+          ],
+          "br": [
+            -0.724820476755485,
+            -1.0669862589298125
+          ],
+          "half": 0.07918796947570313
+        },
+        {
+          "it": 700,
+          "solve": 44.87942829998792,
+          "ev": [
+            -0.7440201397026697,
+            -1.0758457385621762
+          ],
+          "br": [
+            -0.7271323931168925,
+            -1.0678772902055345
+          ],
+          "half": 0.06904498595116412
+        },
+        {
+          "it": 725,
+          "solve": 46.410170899980585,
+          "ev": [
+            -0.7437683877306869,
+            -1.0756652587165711
+          ],
+          "br": [
+            -0.7288637167630816,
+            -1.0684954197254133
+          ],
+          "half": 0.06131808321878651
+        },
+        {
+          "it": 750,
+          "solve": 48.01977469997655,
+          "ev": [
+            -0.7435631984580351,
+            -1.075520251622652
+          ],
+          "br": [
+            -0.7303082660487129,
+            -1.0690680135812483
+          ],
+          "half": 0.05474214014090527
+        },
+        {
+          "it": 775,
+          "solve": 49.629044799978146,
+          "ev": [
+            -0.7433576300759688,
+            -1.0753634826811982
+          ],
+          "br": [
+            -0.7313966432269886,
+            -1.0694358100155867
+          ],
+          "half": 0.04969072087386592
+        }
+      ],
+      "train_jobs": 2887,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 15204,
+      "packed_cells": 438748092,
+      "elapsed": 49.629044799978146
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "passed",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 5859722320,
+      "plan_bytes": 6710448372,
+      "budget_bytes": 9685917696,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "9cd6d21fbbd342e61c1cfe50ed0dad242a83fdc0e60edde143a3f885304a2610",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "seconds": 159.19686319999164,
+      "ratio": 7.751332320576085,
+      "audit": {
+        "ev": [
+          -0.8323633269700522,
+          0.2452467942688803
+        ],
+        "br": [
+          -0.8293729744575954,
+          0.24758810246727703
+        ],
+        "half": 0.04846964282594144,
+        "max_error_bb": 1.0879337355995666e-07
+      },
+      "build": {
+        "source_sha256": "ad71739b34a2fa08ed414b06626bdf653b02871634f4459c0cd0c10fd7d3f150",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6863175680,
+        "local_floor": 6863175680,
+        "resident_samples": 3003
+      },
+      "owned": 6628447664,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 5.633581899994169,
+          "ev": [
+            -1.0164532764397893,
+            0.3811993895610046
+          ],
+          "br": [
+            0.21507731610684902,
+            1.341252587552759
+          ],
+          "half": 19.92348900489448
+        },
+        {
+          "it": 50,
+          "solve": 11.42008589998295,
+          "ev": [
+            -0.918319285467196,
+            0.28882677766829945
+          ],
+          "br": [
+            -0.5827641140117992,
+            0.5119356510847165
+          ],
+          "half": 5.078764044289217
+        },
+        {
+          "it": 75,
+          "solve": 17.156800399985514,
+          "ev": [
+            -0.876007397559624,
+            0.2571877463441623
+          ],
+          "br": [
+            -0.7486884664975751,
+            0.35846876381567916
+          ],
+          "half": 2.078181350305143
+        },
+        {
+          "it": 100,
+          "solve": 22.958884999985457,
+          "ev": [
+            -0.8568012623468673,
+            0.24967383691202558
+          ],
+          "br": [
+            -0.7883495385491915,
+            0.3077356813363363
+          ],
+          "half": 1.1501233474726038
+        },
+        {
+          "it": 125,
+          "solve": 28.945479999980307,
+          "ev": [
+            -0.8467410513117433,
+            0.24662541727723028
+          ],
+          "br": [
+            -0.8034702952161986,
+            0.28552969550052476
+          ],
+          "half": 0.7470457665349012
+        },
+        {
+          "it": 150,
+          "solve": 34.81321689998731,
+          "ev": [
+            -0.8412618810768051,
+            0.2455696742192022
+          ],
+          "br": [
+            -0.8081172330944194,
+            0.27847169269911753
+          ],
+          "half": 0.6004242405663731
+        },
+        {
+          "it": 175,
+          "solve": 40.674569099996006,
+          "ev": [
+            -0.8381390009747055,
+            0.24502226528835333
+          ],
+          "br": [
+            -0.8141192264820565,
+            0.27042416999397223
+          ],
+          "half": 0.4492879927115266
+        },
+        {
+          "it": 200,
+          "solve": 46.85395689999859,
+          "ev": [
+            -0.8361929720929487,
+            0.24519760035363025
+          ],
+          "br": [
+            -0.817820903378339,
+            0.2644825854684603
+          ],
+          "half": 0.3423368529949072
+        },
+        {
+          "it": 225,
+          "solve": 52.787452200005646,
+          "ev": [
+            -0.8348764493656641,
+            0.24551181066145175
+          ],
+          "br": [
+            -0.8195862356528723,
+            0.2608017220839113
+          ],
+          "half": 0.2780011375931941
+        },
+        {
+          "it": 250,
+          "solve": 58.73375549999764,
+          "ev": [
+            -0.8341051450542455,
+            0.24559137048554075
+          ],
+          "br": [
+            -0.8212453906094099,
+            0.25790131882521916
+          ],
+          "half": 0.2288154798592179
+        },
+        {
+          "it": 275,
+          "solve": 64.84797990000516,
+          "ev": [
+            -0.83378269937458,
+            0.2455591061093088
+          ],
+          "br": [
+            -0.822691508917915,
+            0.2559352253815539
+          ],
+          "half": 0.1951573611719104
+        },
+        {
+          "it": 300,
+          "solve": 70.76321259999531,
+          "ev": [
+            -0.8336123483683399,
+            0.24551304954412778
+          ],
+          "br": [
+            -0.8239770412527732,
+            0.25428251366207694
+          ],
+          "half": 0.16731610212287146
+        },
+        {
+          "it": 325,
+          "solve": 76.5814348999993,
+          "ev": [
+            -0.8330442914313525,
+            0.2455855774690127
+          ],
+          "br": [
+            -0.8242615205216537,
+            0.2549639396626995
+          ],
+          "half": 0.16510121003077818
+        },
+        {
+          "it": 350,
+          "solve": 82.61093690000416,
+          "ev": [
+            -0.8327571292375727,
+            0.24565484535436055
+          ],
+          "br": [
+            -0.8249713413927345,
+            0.25407287772243403
+          ],
+          "half": 0.14730745648101518
+        },
+        {
+          "it": 375,
+          "solve": 88.63205080000625,
+          "ev": [
+            -0.8326055860582647,
+            0.24572100828740495
+          ],
+          "br": [
+            -0.8257279302634497,
+            0.25284199281131686
+          ],
+          "half": 0.1272603665338813
+        },
+        {
+          "it": 400,
+          "solve": 94.56743270001607,
+          "ev": [
+            -0.8325303103520796,
+            0.2457216910344609
+          ],
+          "br": [
+            -0.8261364709413305,
+            0.251737819457957
+          ],
+          "half": 0.11281788940222905
+        },
+        {
+          "it": 425,
+          "solve": 100.52378550001595,
+          "ev": [
+            -0.8325437223211408,
+            0.24564416489741236
+          ],
+          "br": [
+            -0.8266039492920011,
+            0.2509976204342828
+          ],
+          "half": 0.1026657142364561
+        },
+        {
+          "it": 450,
+          "solve": 106.48678240001027,
+          "ev": [
+            -0.8324363495342945,
+            0.24563377527577
+          ],
+          "br": [
+            -0.8270782959953129,
+            0.250981889244012
+          ],
+          "half": 0.09732879552021416
+        },
+        {
+          "it": 475,
+          "solve": 112.35495330000413,
+          "ev": [
+            -0.8324036106067085,
+            0.24557789918482992
+          ],
+          "br": [
+            -0.8275087124332845,
+            0.2503498774208338
+          ],
+          "half": 0.08788069463116296
+        },
+        {
+          "it": 500,
+          "solve": 118.26109310000902,
+          "ev": [
+            -0.832389457061886,
+            0.2455365892175539
+          ],
+          "br": [
+            -0.8277939537561171,
+            0.24981393166471721
+          ],
+          "half": 0.08066223411756628
+        },
+        {
+          "it": 525,
+          "solve": 124.28022070000588,
+          "ev": [
+            -0.8324053426676737,
+            0.24547426369024514
+          ],
+          "br": [
+            -0.8280721656273797,
+            0.24921302268189316
+          ],
+          "half": 0.0733812366540185
+        },
+        {
+          "it": 550,
+          "solve": 130.18788929999573,
+          "ev": [
+            -0.8323989347734299,
+            0.24542823632531124
+          ],
+          "br": [
+            -0.8282833049950408,
+            0.24877982861556405
+          ],
+          "half": 0.06788383698765332
+        },
+        {
+          "it": 575,
+          "solve": 135.8906403000001,
+          "ev": [
+            -0.8324412834799462,
+            0.2453851029268829
+          ],
+          "br": [
+            -0.8286315157843454,
+            0.2488431437165673
+          ],
+          "half": 0.0660709862298656
+        },
+        {
+          "it": 600,
+          "solve": 141.28396179999982,
+          "ev": [
+            -0.8324026408793602,
+            0.24536254705880617
+          ],
+          "br": [
+            -0.828853091525086,
+            0.24847729713152752
+          ],
+          "half": 0.06058454024541446
+        },
+        {
+          "it": 625,
+          "solve": 147.20926429999236,
+          "ev": [
+            -0.8323843071092162,
+            0.24532470019004887
+          ],
+          "br": [
+            -0.8290361029137066,
+            0.24814325049941588
+          ],
+          "half": 0.05606140458978761
+        },
+        {
+          "it": 650,
+          "solve": 153.12567029999627,
+          "ev": [
+            -0.8323819851293109,
+            0.2452798495503567
+          ],
+          "br": [
+            -0.8292469427152486,
+            0.2478175886295812
+          ],
+          "half": 0.051570740848062464
+        },
+        {
+          "it": 675,
+          "solve": 159.19686319999164,
+          "ev": [
+            -0.8323633549608296,
+            0.2452468432257441
+          ],
+          "br": [
+            -0.8293730242204367,
+            0.2475882112606506
+          ],
+          "half": 0.04846998886635771
+        }
+      ],
+      "train_jobs": 1998,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 35900,
+      "packed_cells": 1464858765,
+      "elapsed": 159.19686319999164
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule",
+        "g5_reach",
+        "g6_river"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "passed",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6052723832,
+      "plan_bytes": 6776236992,
+      "budget_bytes": 9727160320,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "878a34b50c3ea895e8420c104e36ed35231eeb9d7e4b3a38add6d4915b088bcf",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "seconds": 195.44285660001333,
+      "ratio": 6.046369774780762,
+      "audit": {
+        "ev": [
+          -0.8587697644422875,
+          0.17652740783144127
+        ],
+        "br": [
+          -0.8556029055569079,
+          0.17877306124765158
+        ],
+        "half": 0.04920465728718091,
+        "max_error_bb": 9.414988474953923e-08
+      },
+      "build": {
+        "source_sha256": "ad71739b34a2fa08ed414b06626bdf653b02871634f4459c0cd0c10fd7d3f150",
+        "commit": "bc48aede6c02b74d4f07d1d59715fb9dfba66e38",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6986911744,
+        "local_floor": 6986911744,
+        "resident_samples": 3467
+      },
+      "owned": 6713239364,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 5.349072800003341,
+          "ev": [
+            -1.143173053265691,
+            0.4260039116910578
+          ],
+          "br": [
+            0.30318018074266495,
+            1.4989848712321079
+          ],
+          "half": 22.90303812317642
+        },
+        {
+          "it": 50,
+          "solve": 10.85027710000577,
+          "ev": [
+            -0.9530223889022424,
+            0.22741065208285874
+          ],
+          "br": [
+            -0.6348485353665319,
+            0.49042547823881333
+          ],
+          "half": 5.283533451742411
+        },
+        {
+          "it": 75,
+          "solve": 16.36185880000994,
+          "ev": [
+            -0.9081984176667478,
+            0.18622157557190605
+          ],
+          "br": [
+            -0.7780093846681834,
+            0.3194416766880741
+          ],
+          "half": 2.3946284919521132
+        },
+        {
+          "it": 100,
+          "solve": 21.91593760001706,
+          "ev": [
+            -0.8880496425633936,
+            0.17847023319808147
+          ],
+          "br": [
+            -0.8130658411693463,
+            0.2565946927001785
+          ],
+          "half": 1.3918932808740387
+        },
+        {
+          "it": 125,
+          "solve": 27.486724300018977,
+          "ev": [
+            -0.8772549699671973,
+            0.17588865747918483
+          ],
+          "br": [
+            -0.8283533081082283,
+            0.2342416623242139
+          ],
+          "half": 0.9750424245818009
+        },
+        {
+          "it": 150,
+          "solve": 32.78939870002796,
+          "ev": [
+            -0.8716848668914672,
+            0.17473351588227384
+          ],
+          "br": [
+            -0.835684582412669,
+            0.21970048027941202
+          ],
+          "half": 0.7360658988721491
+        },
+        {
+          "it": 175,
+          "solve": 38.14899940001487,
+          "ev": [
+            -0.8679841058345613,
+            0.174821335443595
+          ],
+          "br": [
+            -0.8406413169719538,
+            0.20484318949698754
+          ],
+          "half": 0.5214967537818191
+        },
+        {
+          "it": 200,
+          "solve": 43.774568000022555,
+          "ev": [
+            -0.865480343097632,
+            0.17503119429976252
+          ],
+          "br": [
+            -0.8440272868430356,
+            0.19705225778496785
+          ],
+          "half": 0.39521927036183363
+        },
+        {
+          "it": 225,
+          "solve": 49.231981800010544,
+          "ev": [
+            -0.8637930948527273,
+            0.17510208855044973
+          ],
+          "br": [
+            -0.8457451175609043,
+            0.1932514110856363
+          ],
+          "half": 0.32906636206372275
+        },
+        {
+          "it": 250,
+          "solve": 55.02143440001237,
+          "ev": [
+            -0.8626261677266207,
+            0.1751986725241515
+          ],
+          "br": [
+            -0.847939752383513,
+            0.1894976229020173
+          ],
+          "half": 0.26350332473612237
+        },
+        {
+          "it": 275,
+          "solve": 61.06138680000731,
+          "ev": [
+            -0.8617056966308931,
+            0.17547831028061406
+          ],
+          "br": [
+            -0.8487327167116864,
+            0.18743762103850364
+          ],
+          "half": 0.22665718797360315
+        },
+        {
+          "it": 300,
+          "solve": 66.73970720000216,
+          "ev": [
+            -0.8619100372786981,
+            0.17574438303256393
+          ],
+          "br": [
+            -0.8380475616678633,
+            0.2073807469921176
+          ],
+          "half": 0.5045349051853494
+        },
+        {
+          "it": 325,
+          "solve": 72.30924370001594,
+          "ev": [
+            -0.8654320343938153,
+            0.1757375558419562
+          ],
+          "br": [
+            -0.8416722016355142,
+            0.21453701523227228
+          ],
+          "half": 0.5687208377147025
+        },
+        {
+          "it": 350,
+          "solve": 77.87524660001509,
+          "ev": [
+            -0.8650385582957766,
+            0.1750708863447551
+          ],
+          "br": [
+            -0.8487279005977088,
+            0.19894120751674088
+          ],
+          "half": 0.3652816260913965
+        },
+        {
+          "it": 375,
+          "solve": 83.50948150001932,
+          "ev": [
+            -0.8630666375670951,
+            0.17518536438088742
+          ],
+          "br": [
+            -0.8511082300673352,
+            0.19098243168471626
+          ],
+          "half": 0.25232249821444375
+        },
+        {
+          "it": 400,
+          "solve": 88.85348010002053,
+          "ev": [
+            -0.8614825770100094,
+            0.17554472625962753
+          ],
+          "br": [
+            -0.8515550494596447,
+            0.1867939639505146
+          ],
+          "half": 0.19251604764774374
+        },
+        {
+          "it": 425,
+          "solve": 94.1677593000204,
+          "ev": [
+            -0.860467650813381,
+            0.17589736841513054
+          ],
+          "br": [
+            -0.8516917520571943,
+            0.18448062045695177
+          ],
+          "half": 0.15781046180007183
+        },
+        {
+          "it": 450,
+          "solve": 99.5709425000241,
+          "ev": [
+            -0.8598099193954554,
+            0.17618287157165366
+          ],
+          "br": [
+            -0.8517065601166266,
+            0.18319778135079112
+          ],
+          "half": 0.13743880961787486
+        },
+        {
+          "it": 475,
+          "solve": 104.95740830003342,
+          "ev": [
+            -0.8594475171142122,
+            0.17636494424782678
+          ],
+          "br": [
+            -0.8519597985736661,
+            0.1825099763114295
+          ],
+          "half": 0.12393409640135285
+        },
+        {
+          "it": 500,
+          "solve": 110.3926022000378,
+          "ev": [
+            -0.8592585833419012,
+            0.17646176978426478
+          ],
+          "br": [
+            -0.8523418673988848,
+            0.1818765808410708
+          ],
+          "half": 0.11210479090747612
+        },
+        {
+          "it": 525,
+          "solve": 115.97958050003217,
+          "ev": [
+            -0.8593853610164142,
+            0.17638107405085
+          ],
+          "br": [
+            -0.8536461333868225,
+            0.1834520730979591
+          ],
+          "half": 0.11645660615182535
+        },
+        {
+          "it": 550,
+          "solve": 121.74230700003682,
+          "ev": [
+            -0.8593651983900515,
+            0.17646167734600227
+          ],
+          "br": [
+            -0.8539731521684398,
+            0.1852673998304283
+          ],
+          "half": 0.12907062460034321
+        },
+        {
+          "it": 575,
+          "solve": 127.51340170003823,
+          "ev": [
+            -0.8593303829695507,
+            0.1764307930629628
+          ],
+          "br": [
+            -0.8545550839577717,
+            0.18317031943921427
+          ],
+          "half": 0.1046802308002768
+        },
+        {
+          "it": 600,
+          "solve": 133.2513309000351,
+          "ev": [
+            -0.859209123028273,
+            0.17643989329769158
+          ],
+          "br": [
+            -0.8546438758560978,
+            0.18184506935590497
+          ],
+          "half": 0.09064021118535094
+        },
+        {
+          "it": 625,
+          "solve": 139.07087300003332,
+          "ev": [
+            -0.8590502727245617,
+            0.17647399750180534
+          ],
+          "br": [
+            -0.8544690966559085,
+            0.18100432881528786
+          ],
+          "half": 0.0828318852921425
+        },
+        {
+          "it": 650,
+          "solve": 144.65170880002552,
+          "ev": [
+            -0.8589522362514398,
+            0.17650880897020163
+          ],
+          "br": [
+            -0.8543631072492837,
+            0.18061370524739878
+          ],
+          "half": 0.07903659344866623
+        },
+        {
+          "it": 675,
+          "solve": 150.20501820002391,
+          "ev": [
+            -0.8588858644243296,
+            0.1765322881644281
+          ],
+          "br": [
+            -0.854309094888271,
+            0.18043565538540418
+          ],
+          "half": 0.0770921523366787
+        },
+        {
+          "it": 700,
+          "solve": 156.0827629000123,
+          "ev": [
+            -0.8588646585215335,
+            0.17653855934603407
+          ],
+          "br": [
+            -0.8543907495528674,
+            0.18019849559433584
+          ],
+          "half": 0.0739440474269803
+        },
+        {
+          "it": 725,
+          "solve": 161.8690145000146,
+          "ev": [
+            -0.8588341025377133,
+            0.1765485661916976
+          ],
+          "br": [
+            -0.8544856740454582,
+            0.18000535540437237
+          ],
+          "half": 0.07095652459027203
+        },
+        {
+          "it": 750,
+          "solve": 167.58581620000768,
+          "ev": [
+            -0.8588285226014476,
+            0.176538760591507
+          ],
+          "br": [
+            -0.8546948895415392,
+            0.17972091691084352
+          ],
+          "half": 0.06650717617495416
+        },
+        {
+          "it": 775,
+          "solve": 173.11942570000247,
+          "ev": [
+            -0.8588082650153477,
+            0.17654240992703063
+          ],
+          "br": [
+            -0.8548457068545684,
+            0.17952960931860762
+          ],
+          "half": 0.06317961411232975
+        },
+        {
+          "it": 800,
+          "solve": 178.79670800000895,
+          "ev": [
+            -0.8588104719177748,
+            0.1765308434005544
+          ],
+          "br": [
+            -0.85506991229098,
+            0.1792911941682597
+          ],
+          "half": 0.0590991854045471
+        },
+        {
+          "it": 825,
+          "solve": 184.32932570000412,
+          "ev": [
+            -0.8587787080763344,
+            0.17653995350809012
+          ],
+          "br": [
+            -0.8552289972928415,
+            0.17912220288264394
+          ],
+          "half": 0.0557450923458789
+        },
+        {
+          "it": 850,
+          "solve": 189.80734520000988,
+          "ev": [
+            -0.8588020278079134,
+            0.176518192378332
+          ],
+          "br": [
+            -0.8554565983406595,
+            0.1789079829229115
+          ],
+          "half": 0.052138363743940076
+        },
+        {
+          "it": 875,
+          "solve": 195.44285660001333,
+          "ev": [
+            -0.858769821848782,
+            0.17652743179209676
+          ],
+          "br": [
+            -0.855602924276024,
+            0.17877315539753633
+          ],
+          "half": 0.0492056470745234
+        }
+      ],
+      "train_jobs": 3103,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "update_sha256": "537eb7beb6112d0da1bbc3dbcba875cdb61c1b056f6701d9b7b3bd2311c1c28b",
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "trunk_cells": 23700,
+      "packed_cells": 1513133535,
+      "elapsed": 195.44285660001333
+    }
+  }
+}

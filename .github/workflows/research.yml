@@ -33,6 +33,7 @@ jobs:
           python3 -B benchmarks/art8/compare_g3.py
           python3 -B benchmarks/art8/compare_g4.py
           python3 -B benchmarks/art8/compare_g5.py
+          python3 -B benchmarks/art8/compare_g6.py
           python3 -B research/verify.py
           python3 -B research/test_verify.py
           python3 -B benchmarks/generate_audit_pairs_figure.py --check
