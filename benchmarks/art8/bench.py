@@ -18,7 +18,8 @@ BASE = ("river", "compact", "iso")
 G2 = ("graph", "fusion", "prune", "g2_dcfr")
 G3 = ("g3_scan", "g3_terminal", "g3_convergence")
 G4 = ("g4_river", "g4_update", "g4_schedule")
-CANDIDATES = G2 + G3 + G4
+G5 = ("g5_river", "g5_reach", "g5_conv")
+CANDIDATES = G2 + G3 + G4 + G5
 
 
 def build_info(features):
@@ -117,7 +118,10 @@ def run(args):
     pack = read_pack(args.pack)
     features = [k for k in BASE + CANDIDATES if getattr(args, k)]
     algorithm = "alternating-dcfr-1.5-0-3"
-    if args.g4_schedule:
+    if args.g5_conv:
+        from g5_conv import SCHEDULE
+        algorithm = SCHEDULE
+    elif args.g4_schedule:
         from g4_schedule import SCHEDULE
         algorithm = SCHEDULE
     elif args.g3_convergence:
@@ -182,6 +186,8 @@ def parse(argv=None):
     if any(getattr(args, k) for k in G4):
         if not (args.g3_scan and args.g3_terminal) or args.g3_convergence:
             p.error("G4 requires --g3-scan --g3-terminal and the G2 regret discount")
+    if any(getattr(args, k) for k in G5) and not all(getattr(args, k) for k in G4):
+        p.error("G5 requires --g4-river --g4-update --g4-schedule")
     if len(set(args.spots)) != len(args.spots):
         p.error("duplicate case")
     if args.probe is not None and (not 25 <= args.probe <= 1600 or args.probe % 25):
