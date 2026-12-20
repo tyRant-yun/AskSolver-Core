@@ -28,7 +28,7 @@ CFR updates counterfactual regrets and returns an averaged strategy. CFR+ clips 
 
 ## Offline strategy studies
 
-The [Study guide](study/README.md) imports a complete bounded subtree from a verified policy archive or a synthetic game. Re-solve on CPU with per-hand locks, EV-guided shifts or fixed-reference aggregate constraints. Export strategies, equity, action EVs and reports for both seats. The [offline viewer](tools/study/README.md) uses only the Python standard library. The original GPU training protocol remains separate and does not accept locks.
+The [Study guide](study/README.md) covers per-hand locks, EV-guided shifts and fixed-reference aggregate constraints. Re-solve a bounded subtree on CPU or train a full postflop tree with the [dedicated GPU worker](cuda/worker/NODELOCK.md). [Streaming evaluation](study/STREAM.md) processes one turn card at a time and stores strategies, equity, EV and action EV in indexed blocks. The [offline viewer](tools/study/README.md) uses only the Python standard library.
 
 ## Published benchmark
 

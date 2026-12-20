@@ -10,6 +10,9 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCES = (
     "study/__init__.py",
     "study/store.py",
+    "study/blocks.py",
+    "study/stream_reader.py",
+    "cuda/worker/game.py",
     "study/reports.py",
     "study/view.py",
 )
@@ -30,6 +33,8 @@ def pack(output):
     payload = BytesIO()
     with ZipFile(payload, "w", compression=ZIP_DEFLATED) as archive:
         archive.writestr("__main__.py", ENTRY)
+        archive.writestr("cuda/__init__.py", "")
+        archive.writestr("cuda/worker/__init__.py", "")
         for name in SOURCES:
             archive.writestr(name, (ROOT / name).read_bytes())
 

@@ -1,0 +1,279 @@
+"""Random-access Study reports from two worker templates and S2 float planes."""
+from __future__ import annotations
+
+from array import array
+from copy import deepcopy
+from dataclasses import dataclass
+from functools import lru_cache
+from math import fsum, isfinite
+
+from cuda.worker import game
+
+from .blocks import Blocks
+
+
+# Same relative cutoff as the producer's blocker subtraction in measure().
+_TINY = 1e-5
+
+
+@dataclass(slots=True)
+class _Position:
+    group: int
+    index: int  # global worker template index, including trunk
+    board: tuple
+    dead: int
+    paid: tuple  # contributions in cbb since the flop
+    reach: list
+    mix: list | None
+
+
+@dataclass(slots=True)
+class _Report:
+    summary: dict
+    position: _Position
+    opponents: list
+    joint: list
+    values: array
+
+
+def _opponents(left, right, weights, dead):
+    """Exclude board blockers, even for hands with zero strategy reach."""
+    masses = game.compatible(left, right, weights)
+    # Subtracting both card totals can leave a positive rounding residual
+    # when every opponent clashes. Re-sum only cancellation-prone rows.
+    threshold = fsum(weights) * _TINY
+    live = None
+    for i, hand in enumerate(left):
+        if hand & dead:
+            masses[i] = 0.
+        elif threshold and masses[i] <= threshold:
+            if live is None:
+                live = [(m, w) for m, w in zip(right, weights) if w]
+            masses[i] = fsum(w for m, w in live if not m & hand)
+    return masses
+
+
+def _actions(node):
+    verb = "raise-to" if node.edges[0][0] == -2 else "bet-to"
+    names = {0: "check", -1: "call", -2: "fold"}
+    return [names[move] if move <= 0 else f"{verb}:{move}" for move, _ in node.edges]
+
+
+class StreamStudy:
+    """Keep only the templates, selected path prefixes and recent reports."""
+
+    def __init__(self, path, digest):
+        self._blocks = Blocks(path, digest)
+        try:
+            self.meta = self._blocks.meta
+            if self.meta.get("currency") != "bb" or any(
+                    not isinstance(self.meta.get(k), str) or not self.meta[k].strip()
+                    for k in ("gameId", "contextId")):
+                raise ValueError("invalid study identity or currency")
+            try:
+                self._game = game.Game(deepcopy(self.meta["spec"]))
+            except (KeyError, TypeError) as exc:
+                raise ValueError("invalid study game") from exc
+            self._tree = game.Tree(self._game)
+            masks, weights = self._game.masks, self._game.weights
+            self._initial = game.joint(masks, weights)
+            if self._initial <= _TINY * fsum(weights[0]) * fsum(weights[1]):
+                compatible = _opponents(*masks, weights[1], 0)
+                self._initial = fsum(w * m for w, m in zip(weights[0], compatible))
+                if not self._initial:
+                    raise ValueError("no compatible matchup")
+            self._width = sum(self._game.widths)
+            self._offsets = []
+            for nodes, groups in ((self._tree.trunk, (0,)), (self._tree.group, range(1, 50))):
+                # S2 action planes use template order. Worker node.offset
+                # addresses a different (postorder, packed) policy bank.
+                offset = 0
+                for n in nodes:
+                    self._offsets.append(offset)
+                    if n.kind == "d":
+                        offset += len(n.edges) * self._game.widths[n.seat]
+                for group in groups:
+                    if (self._blocks.size(group, "values") != len(nodes) * 2 * self._width
+                            or self._blocks.size(group, "strategies") != offset
+                            or self._blocks.size(group, "action_ev") != offset):
+                        raise ValueError("study plane size mismatch")
+            self._position = lru_cache(32)(self._locate)
+            self._report = lru_cache(16)(self._describe)
+            self._action_ev = lru_cache(8)(self._read_actions)
+        except BaseException:
+            self._blocks.close()
+            raise
+
+    def _node(self, i):
+        t = self._tree
+        return t.trunk[i] if i < t.ntrunk else t.group[i - t.ntrunk]
+
+    def _read(self, group, name, offset, count):
+        data = self._blocks.read(group, name, offset, count)
+        if len(data) != count or not all(map(isfinite, data)):
+            raise ValueError(f"invalid {name} plane")
+        return data
+
+    def _strategy(self, group, i, dead):
+        n = self._node(i)
+        if n.kind != "d":
+            return None
+        width = self._game.widths[n.seat]
+        k = len(n.edges)
+        data = self._read(group, "strategies", self._offsets[i], k * width)
+        if min(data) < 0:
+            raise ValueError("negative strategy")
+        rows = []
+        for j, mask in enumerate(self._game.masks[n.seat]):
+            if mask & dead:
+                rows.append(None)
+            else:
+                row = data[j::width]
+                total = fsum(row)
+                rows.append([v / total for v in row] if total else [1 / k] * k)
+        return rows
+
+    def _locate(self, path):
+        raw = self._game
+        if not path:
+            return _Position(0, 0, tuple(raw.spec["board"]), 0, (0, 0),
+                             raw.weights, self._strategy(0, 0, 0))
+        p = self._position(path[:-1])
+        n = self._node(p.index)
+        step = path[-1]
+        group, board, dead, paid = p.group, p.board, p.dead, p.paid
+        if n.kind == "c":
+            if step not in game.DECK or step in board:
+                raise ValueError("expected a legal board card")
+            card = game.DECK.index(step)
+            ordinal = [c for c in raw.cards if not dead & (1 << c)].index(card)
+            if not group:
+                group, ordinal = ordinal + 1, 0
+            i = n.edges[ordinal][1]
+            board += (step,)
+            dead |= 1 << card
+            reach = [[0. if m & dead else w for m, w in zip(side, ws)]
+                     for side, ws in zip(raw.masks, p.reach)]
+        else:
+            if n.kind != "d" or type(step) is not int or not 0 <= step < len(n.edges):
+                raise ValueError("expected a legal action index")
+            move, i = n.edges[step]
+            reach = p.reach.copy()
+            reach[n.seat] = [w * row[step] if row else 0.
+                             for w, row in zip(reach[n.seat], p.mix)]
+            if move > 0:
+                target = (n.amount - raw.pot) // 2 + move
+                paid = (target, paid[1]) if n.seat == 0 else (paid[0], target)
+            elif move == -1:
+                paid = (max(paid),) * 2
+            elif move == -2:
+                paid = (min(paid),) * 2
+        return _Position(group, i, board, dead, paid, reach, self._strategy(group, i, dead))
+
+    def _describe(self, path):
+        p = self._position(path)
+        n = self._node(p.index)
+        local = p.index - (self._tree.ntrunk if p.group else 0)
+        size = 2 * self._width
+        values = self._read(p.group, "values", local * size, size)
+        masks = self._game.masks
+        opponents = [_opponents(masks[s], masks[1-s], p.reach[1-s], p.dead) for s in (0, 1)]
+        joint = [[w * o for w, o in zip(ws, opp)] for ws, opp in zip(p.reach, opponents)]
+        mass = fsum(joint[0])
+        chance = (1, 45, 1980)[len(p.board) - 3]
+
+        def means(offset):
+            result = []
+            for weights in joint:
+                total = fsum(weights)
+                result.append(fsum(w * values[offset + j] for j, w in enumerate(weights))
+                              / total if total else None)
+                offset += len(weights)
+            return result
+
+        actor = n.seat if n.kind == "d" else None
+        actions = _actions(n) if actor is not None else []
+        frequencies = None
+        if actor is not None and mass:
+            weights = joint[actor]
+            total = fsum(weights)
+            frequencies = [fsum(w * row[a] for w, row in zip(weights, p.mix) if w) / total
+                           for a in range(len(actions))]
+        summary = dict(gameId=self.meta["gameId"], path=list(path), board=list(p.board),
+                       kind={"d": "decision", "c": "chance"}.get(n.kind, "terminal"),
+                       actor=actor, actions=actions, potBb=(self._game.pot + sum(p.paid)) / 100,
+                       absoluteReach=mass / self._initial / chance if path else 1.,
+                       frequencies=frequencies,
+                       ev=means(0), eq=[None, None] if n.kind == "f" else means(self._width))
+        return _Report(summary, p, opponents, joint, values)
+
+    def _read_actions(self, group, i):
+        n = self._node(i)
+        return self._read(group, "action_ev", self._offsets[i],
+                          len(n.edges) * self._game.widths[n.seat])
+
+    def _key(self, path):
+        # Validate types before cache lookup: False and 0 have equal hashes.
+        if self._blocks is None:
+            raise ValueError("closed study")
+        if (type(path) not in (list, tuple) or len(path) > 24
+                or any(type(step) not in (int, str) for step in path)):
+            raise ValueError("invalid path")
+        return tuple(path)
+
+    def summary(self, path):
+        return deepcopy(self._report(self._key(path)).summary)
+
+    def children(self, path):
+        key = self._key(path)
+        p = self._position(key)
+        n = self._node(p.index)
+        if n.kind == "c":
+            steps = [card for card in game.DECK if card not in p.board]
+        else:
+            steps = range(len(n.edges))
+        return [self.summary(key + (step,)) for step in steps]
+
+    def page(self, path, seat, start=0):
+        if type(seat) is not int or seat not in (0, 1) or type(start) is not int or start < 0:
+            raise ValueError("invalid seat or offset")
+        report = self._report(self._key(path))
+        p = report.position
+        actor = report.summary["actor"] == seat
+        total = self._game.widths[seat]
+        offset = self._game.widths[0] if seat else 0
+        rows = []
+        for j in range(start, min(total, start + 100)):
+            mass = report.joint[seat][j]
+            row = p.mix[j] if actor else None
+            action_ev = None
+            if mass and actor:
+                action_ev = self._action_ev(p.group, p.index)[j::total].tolist()
+            rows.append(dict(
+                combo=self._game.hands[seat][j], reach=p.reach[seat][j],
+                opponentMass=report.opponents[seat][j], jointMass=mass,
+                ev=report.values[offset + j] if mass else None,
+                eq=report.values[self._width + offset + j]
+                if mass and report.summary["eq"][seat] is not None else None,
+                strategy=row.copy() if row else None, actionEv=action_ev))
+        return dict(deepcopy(report.summary), seat=seat, start=start, total=total, rows=rows)
+
+    def verify(self):
+        if self._blocks is None:
+            raise ValueError("closed study")
+        return self._blocks.verify()
+
+    def close(self):
+        if self._blocks is not None:
+            self._position.cache_clear()
+            self._report.cache_clear()
+            self._action_ev.cache_clear()
+            self._position = self._report = self._action_ev = None
+            self._blocks.close()
+            self._blocks = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()

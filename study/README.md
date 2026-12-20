@@ -44,6 +44,7 @@ Open `compare.html` directly in a browser for a self-contained, interactive matr
 ### Scope / 使用边界
 
 * To import a trusted worker archive, replace `--spec ... --train 300` with `--rlp FILE.rlp --manifest SHA256`. W4 γ=3 additionally needs `--algorithm alternating-dcfr-1.5-0-3-f32/1`. Without training, a spec starts uniform and an archive keeps its frozen policy. Prefix reach on a spec assumes uniform play. / 指定前缀之前的策略由来源决定。子树求解固定入口范围，不提供全局安全重求解保证。
-* The CPU importer expands a complete subtree up to 20,000 nodes and 20 million node × hand-pair cells. It rejects larger requests. Choose an explicit prefix for a wide game. The GPU training protocol is unchanged. / 目前只支持有界完整子树。更大的树要明确选择分析起点，不能将窗口结果视为全树结果。
+* The CPU re-solver expands at most 20,000 nodes and 20 million node × hand-pair cells. / CPU 重求解仍须选择有界的完整子树。窗口结果仅代表选中的范围。
+* [Full-tree studies / 全树研究](STREAM.md) support both ordinary and [GPU-constrained policies](../cuda/worker/NODELOCK.md). Use the [lock bridge](GPU-BRIDGE.md) to target decisions at any street. / 普通和锁定策略都能按组评估并离线查询。GPU 约束求解使用独立入口。
 * [Study v1](STORAGE.md) stores frozen reports and paged strategies, without resumable regrets. Verify all blocks before distribution. The reader validates the manifest on open and pages on demand. / 研究档和读取器可复制到其他设备，不依赖原始 RLP、GPU、网络或训练环境。没有旧产品档案迁移或续训能力。
 * [Delivery check](test_delivery.py) runs the real producer and a separately packaged reader. Use `python -B -m unittest study.test_delivery` after changing the handoff. / 交接契约变化时用一个完整小局复验生产与离线查询。

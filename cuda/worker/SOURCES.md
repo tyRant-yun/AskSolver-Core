@@ -20,3 +20,5 @@ The starting point is [PR 15](https://github.com/tyRant-yun/riverline-solver/pul
 The fused showdown implementations are in `showdown.cu`, `showdown_w2.cu` and `showdown_w3.cu`. [The NVRTC build](../../benchmarks/profiling/emit.py) records the compiler and source procedure. The W4 propagation PTX was compiled from `propagate_w4.cu` with NVRTC 12.9.86. Its SHA-256 (616c823c28732d14c04ab2a82c32917fee183bfc0b22996147d34b4ba138cbda) matches the public differential record. The shipped PTX also supports the host-only graph test.
 
 NumPy and the NVIDIA driver, NVRTC and CUPTI packages are external dependencies distributed under their respective licenses. Their binaries and headers are obtained separately. Source files adapted from this repository retain the provenance above.
+
+The separate [GPU NodeLock entry point](NODELOCK.md) loads [nodelock.ptx](nodelock.ptx), generated from [nodelock.cu](nodelock.cu) with the same pinned NVRTC 12.9.86 settings. This kernel implements sparse policy updates and constrained best responses. Keeping it outside `kernels/` preserves the original worker's build hash.
