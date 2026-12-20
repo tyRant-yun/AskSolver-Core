@@ -12,6 +12,10 @@
 | W1–W3 | [Stage record](../../benchmarks/tts/STAGE.md) | Fixed-work kernel diagnostics, then quality-triggered checkpoints. W3 deep run capped above its 0.03% target. / 固定工作量内核诊断及精度检查点，W3 深度档在 0.03% 目标之上封顶。 |
 | W5–W6 | [Follow-up research](../../research/README.md) | New studies with their own evidence and scope. / 后续研究各自记录证据与边界。 |
 
+## ART8 · Raked GPU solves / 含抽水 GPU 求解
+
+[G1](../../benchmarks/art8/README.md) · [G1 中文](../../benchmarks/art8/README.zh-CN.md) · [G2](../../benchmarks/art8/G2.md). G1 covers all eight external inputs. G2 evaluates 3BP1 and BIG2 only. The solve clock stops at the first qualifying checkpoint, before offline replay and export. / G1 覆盖八组外部配置，G2 只测 3BP1、BIG2。计时截至首次检查达标，独立复算与导出另计。
+
 ## Earlier and proposed work / 历史与拟议工作
 
 | ID | Evidence / 证据边界 |

@@ -1,0 +1,263 @@
+{
+  "probe_rounds": 25,
+  "cases": {
+    "4BP1": {
+      "original": {
+        "features": [],
+        "groups": 49,
+        "train_jobs": 4837,
+        "plan_bytes": 431025932,
+        "state_bytes": 382096928,
+        "showdown_sha256": "ac44114e1d10f0e6cf9f9429b9ce64eba9f0aa54e80e16b23c8e2c155ee449ce",
+        "packed_sha256": "e0dabcc067197fd9e545bef451cbc15e467e2f3200ec5d2426747c257c63f913",
+        "solve": 0.9986130000033882,
+        "half": 3.985080080798026,
+        "ev": [
+          -4.66971709751868,
+          1.894977875319625
+        ],
+        "br": [
+          -3.299680571331243,
+          4.589723031546175
+        ]
+      },
+      "river": {
+        "features": [
+          "river"
+        ],
+        "groups": 49,
+        "train_jobs": 4837,
+        "plan_bytes": 431025932,
+        "state_bytes": 382096928,
+        "showdown_sha256": "73fa71cf018d4c599708b52da358c3d7d3c1fee49116f9f7b8727df0e9668480",
+        "packed_sha256": "e0dabcc067197fd9e545bef451cbc15e467e2f3200ec5d2426747c257c63f913",
+        "solve": 0.7995733999996446,
+        "half": 3.985080080798026,
+        "ev": [
+          -4.66971709751868,
+          1.894977875319625
+        ],
+        "br": [
+          -3.299680571331243,
+          4.589723031546175
+        ]
+      },
+      "iso": {
+        "features": [
+          "river",
+          "iso"
+        ],
+        "groups": 49,
+        "train_jobs": 4837,
+        "plan_bytes": 431025932,
+        "state_bytes": 382096928,
+        "showdown_sha256": "73fa71cf018d4c599708b52da358c3d7d3c1fee49116f9f7b8727df0e9668480",
+        "packed_sha256": "e0dabcc067197fd9e545bef451cbc15e467e2f3200ec5d2426747c257c63f913",
+        "solve": 0.7625610999966739,
+        "half": 3.985080080798026,
+        "ev": [
+          -4.66971709751868,
+          1.894977875319625
+        ],
+        "br": [
+          -3.299680571331243,
+          4.589723031546175
+        ]
+      },
+      "all": {
+        "features": [
+          "river",
+          "compact",
+          "iso"
+        ],
+        "groups": 49,
+        "train_jobs": 4837,
+        "plan_bytes": 239996220,
+        "state_bytes": 191067216,
+        "showdown_sha256": "73fa71cf018d4c599708b52da358c3d7d3c1fee49116f9f7b8727df0e9668480",
+        "packed_sha256": "358b9cb307b6308b09f2a0d12e3a39b1894b58713b8da4bd860b9637a22e9829",
+        "solve": 0.7443850999989081,
+        "half": 4.014867901831906,
+        "ev": [
+          -4.68000726459383,
+          1.9041202102096122
+        ],
+        "br": [
+          -3.2886453749700553,
+          4.607923580454382
+        ]
+      }
+    },
+    "3BP1": {
+      "original": {
+        "features": [],
+        "groups": 49,
+        "train_jobs": 6901,
+        "plan_bytes": 5031447506,
+        "state_bytes": 4778907168,
+        "showdown_sha256": "ac44114e1d10f0e6cf9f9429b9ce64eba9f0aa54e80e16b23c8e2c155ee449ce",
+        "packed_sha256": "e0dabcc067197fd9e545bef451cbc15e467e2f3200ec5d2426747c257c63f913",
+        "solve": 7.68193049999536,
+        "half": 13.280513192088799,
+        "ev": [
+          -0.41050919194962754,
+          -1.449035342531101
+        ],
+        "br": [
+          1.9366095400695373,
+          0.9848306746017024
+        ]
+      },
+      "river": {
+        "features": [
+          "river"
+        ],
+        "groups": 49,
+        "train_jobs": 6901,
+        "plan_bytes": 5031447506,
+        "state_bytes": 4778907168,
+        "showdown_sha256": "0802e229a39acba8d4a594535b28aadb3b024809340829bef5576060ae437f04",
+        "packed_sha256": "e0dabcc067197fd9e545bef451cbc15e467e2f3200ec5d2426747c257c63f913",
+        "solve": 5.9633180999953765,
+        "half": 13.280513192088799,
+        "ev": [
+          -0.41050919194962754,
+          -1.449035342531101
+        ],
+        "br": [
+          1.9366095400695373,
+          0.9848306746017024
+        ]
+      },
+      "iso": {
+        "features": [
+          "river",
+          "iso"
+        ],
+        "groups": 36,
+        "train_jobs": 5083,
+        "plan_bytes": 3742540720,
+        "state_bytes": 3510106368,
+        "showdown_sha256": "0802e229a39acba8d4a594535b28aadb3b024809340829bef5576060ae437f04",
+        "packed_sha256": "e0dabcc067197fd9e545bef451cbc15e467e2f3200ec5d2426747c257c63f913",
+        "solve": 4.538533700004336,
+        "half": 13.296170627681139,
+        "ev": [
+          -0.4093910014099815,
+          -1.4496746569083183
+        ],
+        "br": [
+          1.9394468999063021,
+          0.9881088677406076
+        ]
+      },
+      "all": {
+        "features": [
+          "river",
+          "compact",
+          "iso"
+        ],
+        "groups": 36,
+        "train_jobs": 5083,
+        "plan_bytes": 1987548352,
+        "state_bytes": 1755114000,
+        "showdown_sha256": "0802e229a39acba8d4a594535b28aadb3b024809340829bef5576060ae437f04",
+        "packed_sha256": "358b9cb307b6308b09f2a0d12e3a39b1894b58713b8da4bd860b9637a22e9829",
+        "solve": 4.223992300001555,
+        "half": 13.285043545954858,
+        "ev": [
+          -0.40904206154544814,
+          -1.450488856390183
+        ],
+        "br": [
+          1.9365558962433078,
+          0.9865288623648102
+        ]
+      }
+    }
+  },
+  "profile_3BP1": {
+    "before": {
+      "events": 172525,
+      "events_per_round": 6901.0,
+      "calls": {
+        "tick_round": 25,
+        "propagate": 44700,
+        "fold_block": 2500,
+        "forward_cards": 34300,
+        "showdown": 49000,
+        "reduce_level": 22350,
+        "reduce_flop_cards": 17150,
+        "update_cfr_plus": 2450,
+        "update_cfr_plus_counter": 50
+      },
+      "ms_per_round": {
+        "tick_round": 0.00079744,
+        "propagate": 56.42288388,
+        "fold_block": 7.42671768,
+        "forward_cards": 4.86700452,
+        "showdown": 128.88313668,
+        "reduce_level": 22.59831488,
+        "reduce_flop_cards": 4.06534872,
+        "update_cfr_plus": 35.03842368,
+        "update_cfr_plus_counter": 0.00766208
+      },
+      "pct": {
+        "other": 0.0,
+        "reach": 23.636,
+        "fold": 2.864,
+        "showdown": 49.702,
+        "reduce": 10.283,
+        "CFR": 13.515
+      }
+    },
+    "after": {
+      "calls": {
+        "tick_round": 25,
+        "propagate": 33000,
+        "fold_block": 1850,
+        "forward_cards": 25200,
+        "showdown": 36000,
+        "reduce_level": 16500,
+        "reduce_flop_cards": 10800,
+        "iso_collect": 1800,
+        "update_cfr_plus": 1800,
+        "update_cfr_plus_counter": 50,
+        "iso_flop": 50
+      },
+      "events_per_round": 5083,
+      "category_ns": {
+        "other": 2934440,
+        "reach": 1268239122,
+        "fold": 152950089,
+        "showdown": 1540567973,
+        "reduce": 524327756,
+        "CFR": 593879117
+      },
+      "pct": {
+        "other": 0.072,
+        "reach": 31.062,
+        "fold": 3.746,
+        "showdown": 37.732,
+        "reduce": 12.842,
+        "CFR": 14.546
+      }
+    }
+  },
+  "4BP1_recheck": {
+    "seconds": 5.984931399987545,
+    "rounds": 200,
+    "audit": {
+      "ev": [
+        -5.27702548592115,
+        2.4870754645473
+      ],
+      "br": [
+        -5.2536254799088455,
+        2.5131255873014973
+      ],
+      "half": 0.04848051839853062,
+      "max_error_bb": 9.587046161385615e-07
+    }
+  }
+}
