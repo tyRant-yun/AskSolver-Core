@@ -33,6 +33,18 @@
       "reproduction": "3BP1_BIG2_only"
     },
     {
+      "id": "ART8-G4",
+      "status": "measured_exploratory",
+      "stage": "gpu-art8",
+      "report": "benchmarks/art8/G4.md",
+      "runner": "benchmarks/art8/bench.py",
+      "data": ["benchmarks/art8/g4.json", "benchmarks/art8/g4_profile.json"],
+      "figures": ["benchmarks/art8/g4.svg"],
+      "plotter": "benchmarks/art8/plot_g4.py",
+      "related": ["ART8-G1", "ART8-G3"],
+      "reproduction": "pinned_external_pack_and_offline_replay_checks"
+    },
+    {
       "id": "WT-01",
       "status": "measured_exploratory",
       "report": "docs/research/WIDE-TURN.md",

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 516" role="img">
+<title>ART8 solve times relative to ART/GTO. Lower is faster.</title>
+<rect width="1000" height="516" fill="#f8fafb"/>
+<g font-family="Segoe UI,Helvetica,Arial,sans-serif" fill="#162c3b">
+<text x="34" y="44" font-size="26" font-weight="700">Time to quality</text>
+<text x="34" y="72" font-size="16">Multiple of published ART/GTO time · lower is faster</text>
+<text x="965" y="46" text-anchor="end" font-size="22" font-weight="700">Median   11.06× → 7.44×</text>
+<g font-size="16" text-anchor="middle">
+<path d="M146.39 120v338" stroke="#886026" opacity="0.3"/>
+<text x="146.39" y="109" fill="#886026">ART 1×</text>
+<path d="M219.17 120v338" stroke="#5f7081" opacity="0.3"/>
+<text x="219.17" y="109" fill="#5f7081">3×</text>
+<path d="M328.33 120v338" stroke="#5f7081" opacity="0.3"/>
+<text x="328.33" y="109" fill="#5f7081">6×</text>
+<path d="M437.5 120v338" stroke="#5f7081" opacity="0.3"/>
+<text x="437.5" y="109" fill="#5f7081">9×</text>
+<path d="M546.67 120v338" stroke="#5f7081" opacity="0.3"/>
+<text x="546.67" y="109" fill="#5f7081">12×</text>
+<path d="M655.83 120v338" stroke="#5f7081" opacity="0.3"/>
+<text x="655.83" y="109" fill="#5f7081">15×</text>
+<path d="M765.0 120v338" stroke="#5f7081" opacity="0.3"/>
+<text x="765.0" y="109" fill="#5f7081">18×</text>
+<text x="850" y="109" fill="#52657d">G1</text>
+<text x="935" y="109" fill="#007064" font-weight="700">G4</text>
+<text x="34" y="147" font-weight="600" text-anchor="start">4BP1</text>
+<path d="M430.97 141H389.19" stroke="#8bbdb5" stroke-width="4"/>
+<circle cx="430.97" cy="141" r="6" fill="#fff" stroke="#52657d" stroke-width="3"/>
+<circle cx="389.19" cy="141" r="8" fill="#00796c"/>
+<text x="850" y="147" fill="#52657d">8.82×</text>
+<text x="935" y="147" fill="#007064" font-weight="700">7.67×</text>
+<text x="34" y="189" font-weight="600" text-anchor="start">4BP2</text>
+<path d="M409.49 183H328.67" stroke="#8bbdb5" stroke-width="4"/>
+<circle cx="409.49" cy="183" r="6" fill="#fff" stroke="#52657d" stroke-width="3"/>
+<circle cx="328.67" cy="183" r="8" fill="#00796c"/>
+<text x="850" y="189" fill="#52657d">8.23×</text>
+<text x="935" y="189" fill="#007064" font-weight="700">6.01×</text>
+<text x="34" y="231" font-weight="600" text-anchor="start">3BP1</text>
+<path d="M680.54 225H468.16" stroke="#8bbdb5" stroke-width="4"/>
+<circle cx="680.54" cy="225" r="6" fill="#fff" stroke="#52657d" stroke-width="3"/>
+<circle cx="468.16" cy="225" r="8" fill="#00796c"/>
+<text x="850" y="231" fill="#52657d">15.68×</text>
+<text x="935" y="231" fill="#007064" font-weight="700">9.84×</text>
+<text x="34" y="273" font-weight="600" text-anchor="start">3BP2</text>
+<path d="M520.12 267H372.07" stroke="#8bbdb5" stroke-width="4"/>
+<circle cx="520.12" cy="267" r="6" fill="#fff" stroke="#52657d" stroke-width="3"/>
+<circle cx="372.07" cy="267" r="8" fill="#00796c"/>
+<text x="850" y="273" fill="#52657d">11.27×</text>
+<text x="935" y="273" fill="#007064" font-weight="700">7.20×</text>
+<text x="34" y="315" font-weight="600" text-anchor="start">BIG2</text>
+<path d="M699.83 309H449.05" stroke="#8bbdb5" stroke-width="4"/>
+<circle cx="699.83" cy="309" r="6" fill="#fff" stroke="#52657d" stroke-width="3"/>
+<circle cx="449.05" cy="309" r="8" fill="#00796c"/>
+<text x="850" y="315" fill="#52657d">16.21×</text>
+<text x="935" y="315" fill="#007064" font-weight="700">9.32×</text>
+<text x="34" y="357" font-weight="600" text-anchor="start">SRP1</text>
+<path d="M600.82 351H435.41" stroke="#8bbdb5" stroke-width="4"/>
+<circle cx="600.82" cy="351" r="6" fill="#fff" stroke="#52657d" stroke-width="3"/>
+<circle cx="435.41" cy="351" r="8" fill="#00796c"/>
+<text x="850" y="357" fill="#52657d">13.49×</text>
+<text x="935" y="357" fill="#007064" font-weight="700">8.94×</text>
+<text x="34" y="399" font-weight="600" text-anchor="start">BIG1</text>
+<path d="M505.02 393H344.87" stroke="#8bbdb5" stroke-width="4"/>
+<circle cx="505.02" cy="393" r="6" fill="#fff" stroke="#52657d" stroke-width="3"/>
+<circle cx="344.87" cy="393" r="8" fill="#00796c"/>
+<text x="850" y="399" fill="#52657d">10.86×</text>
+<text x="935" y="399" fill="#007064" font-weight="700">6.45×</text>
+<text x="34" y="441" font-weight="600" text-anchor="start">BIG3</text>
+<path d="M422.1 435H300.78" stroke="#8bbdb5" stroke-width="4"/>
+<circle cx="422.1" cy="435" r="6" fill="#fff" stroke="#52657d" stroke-width="3"/>
+<circle cx="300.78" cy="435" r="8" fill="#00796c"/>
+<text x="850" y="441" fill="#52657d">8.58×</text>
+<text x="935" y="441" fill="#007064" font-weight="700">5.24×</text>
+</g><text x="34" y="490" font-size="15" fill="#52657d">One run per version · RTX 4070 SUPER · reconstructed trees · independent Riverline replay</text></g></svg>

@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Protocol](PROTOCOL.md) · [Previous run](baseline.csv) · [All checkpoints](results.json) · [Diagnostics](diagnostics.json)
 
+[G4 · Eight-game rerun](G4.md) compares the latest fixed configuration with G1 and the published ART/GTO times.
+
 [G2 follow-up on 3BP1 and BIG2](G2.md) compares graph batching, fused reach, dead stores and quartic averaging. The eight-case table below remains the G1 reference.
 
 [G3](G3.md) tests register-local river scans, shared reach inputs and negative regret discounting on the same two cases.

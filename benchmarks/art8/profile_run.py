@@ -11,6 +11,8 @@ from fixture import require
 
 
 def category(name):
+    if name == "reduce_update":
+        return "reduce+CFR"
     if "showdown" in name:
         return "showdown"
     if "propagate" in name or "forward_" in name or name.startswith("reach_") or name == "pruned_own":

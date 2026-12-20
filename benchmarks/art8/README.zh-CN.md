@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文** · [协议](PROTOCOL.md) · [历史基线](baseline.csv) · [全部检查点](results.json) · [逐项对照](diagnostics.json)
 
+[G4 · 完整八组复测](G4.md)使用统一配置，逐组对照 G1 与 ART/GTO 公布的时间。
+
 [G2 后续实测](G2.md)只覆盖 3BP1 与 BIG2，比较摊牌合批、到达传播融合、裁剪无效写入与四次方平均权重。下表仍为完整 G1 八组基线。
 
 [G3](G3.md) 沿用这两组，测试河牌分段扫描、终局直读与负遗憾折扣。
