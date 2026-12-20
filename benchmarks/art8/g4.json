@@ -1,0 +1,3966 @@
+{
+  "probes": {
+    "control": {
+      "3BP1": {
+        "spot": "3BP1",
+        "format": "riverline-art8/1",
+        "features": [
+          "river",
+          "compact",
+          "iso",
+          "graph",
+          "fusion",
+          "prune",
+          "g2_dcfr",
+          "g3_scan",
+          "g3_terminal"
+        ],
+        "algorithm": "alternating-dcfr-1.5-0-4",
+        "storage": "alternating-dcfr-1.5-0-4-f32-packed-e6m9-weyl/1",
+        "status": "probe",
+        "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+        "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+        "reference_s": 8.352,
+        "groups": 36,
+        "state_bytes": 1755114000,
+        "plan_bytes": 1987548352,
+        "budget_bytes": 9873244160,
+        "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+        "driver_api": 13030,
+        "showdown_sha256": "341fe37b5a3a475cacc49054c03cb00ad73a47273be9503d738f9f4c21bd14eb",
+        "packed_sha256": "9805261af3a5a0673c198e3223c80ee4b563ba2f12cede5720f5b67cd8480ad2",
+        "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+        "build": {
+          "source_sha256": "18cb4ff59cc64aae583f8c13181b8dc70be3ee8fb57c8272791425cefe9237aa",
+          "commit": "03a5ec5adbd132318c95d80445949ae50b7fa484",
+          "python": "3.12.13"
+        },
+        "memory": {
+          "local_peak": 2243117056,
+          "local_floor": 2243117056,
+          "resident_samples": 46
+        },
+        "owned": 1967522400,
+        "curve": [
+          {
+            "it": 25,
+            "solve": 2.678689399996074,
+            "ev": [
+              -0.44658633847881163,
+              -1.419237271076667
+            ],
+            "br": [
+              2.0357481110614577,
+              1.0378073655317441
+            ],
+            "half": 13.720497461524111
+          }
+        ],
+        "train_jobs": 3643,
+        "trunk_sha256": "f8a7f8402308ea8ea6a0d4e182aee09fd1144271306009021b962ae73f68c3bb",
+        "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+        "showdown_batch_rows": 40960,
+        "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6"
+      },
+      "BIG2": {
+        "spot": "BIG2",
+        "format": "riverline-art8/1",
+        "features": [
+          "river",
+          "compact",
+          "iso",
+          "graph",
+          "fusion",
+          "prune",
+          "g2_dcfr",
+          "g3_scan",
+          "g3_terminal"
+        ],
+        "algorithm": "alternating-dcfr-1.5-0-4",
+        "storage": "alternating-dcfr-1.5-0-4-f32-packed-e6m9-weyl/1",
+        "status": "probe",
+        "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+        "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+        "reference_s": 20.538,
+        "groups": 23,
+        "state_bytes": 5859722320,
+        "plan_bytes": 6710448372,
+        "budget_bytes": 9871343616,
+        "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+        "driver_api": 13030,
+        "showdown_sha256": "0f326e716913f3f417ef30b616a7e28805b72e56b0c3a5326d9c9e1bd519d882",
+        "packed_sha256": "9805261af3a5a0673c198e3223c80ee4b563ba2f12cede5720f5b67cd8480ad2",
+        "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+        "build": {
+          "source_sha256": "18cb4ff59cc64aae583f8c13181b8dc70be3ee8fb57c8272791425cefe9237aa",
+          "commit": "03a5ec5adbd132318c95d80445949ae50b7fa484",
+          "python": "3.12.13"
+        },
+        "memory": {
+          "local_peak": 6894632960,
+          "local_floor": 6894632960,
+          "resident_samples": 139
+        },
+        "owned": 6657044796,
+        "curve": [
+          {
+            "it": 25,
+            "solve": 8.457645599992247,
+            "ev": [
+              -1.0207021716975655,
+              0.3754185673935831
+            ],
+            "br": [
+              0.042662701612330635,
+              1.2632469759355331
+            ],
+            "half": 17.738120744107693
+          }
+        ],
+        "train_jobs": 2481,
+        "trunk_sha256": "f8a7f8402308ea8ea6a0d4e182aee09fd1144271306009021b962ae73f68c3bb",
+        "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+        "showdown_batch_rows": 40960,
+        "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6"
+      }
+    },
+    "tables": {
+      "3BP1": {
+        "spot": "3BP1",
+        "format": "riverline-art8/1",
+        "features": [
+          "river",
+          "compact",
+          "iso",
+          "graph",
+          "fusion",
+          "prune",
+          "g2_dcfr",
+          "g3_scan",
+          "g3_terminal",
+          "g4_river"
+        ],
+        "algorithm": "alternating-dcfr-1.5-0-4",
+        "storage": "alternating-dcfr-1.5-0-4-f32-packed-e6m9-weyl/1",
+        "status": "probe",
+        "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+        "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+        "reference_s": 8.352,
+        "groups": 36,
+        "state_bytes": 1755114000,
+        "plan_bytes": 1987548352,
+        "budget_bytes": 9927114752,
+        "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+        "driver_api": 13030,
+        "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+        "packed_sha256": "9805261af3a5a0673c198e3223c80ee4b563ba2f12cede5720f5b67cd8480ad2",
+        "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+        "build": {
+          "source_sha256": "ddaf5c17726b9e808abd14c38133eaa9e376caa9662151c1138a4691211a137b",
+          "commit": "03a5ec5adbd132318c95d80445949ae50b7fa484",
+          "python": "3.12.13"
+        },
+        "memory": {
+          "local_peak": 2232631296,
+          "local_floor": 2232631296,
+          "resident_samples": 47
+        },
+        "owned": 1957902720,
+        "curve": [
+          {
+            "it": 25,
+            "solve": 2.7460891000082484,
+            "ev": [
+              -0.44658633847881163,
+              -1.419237271076667
+            ],
+            "br": [
+              2.0357481110614577,
+              1.0378073655317441
+            ],
+            "half": 13.720497461524111
+          }
+        ],
+        "train_jobs": 3643,
+        "trunk_sha256": "f8a7f8402308ea8ea6a0d4e182aee09fd1144271306009021b962ae73f68c3bb",
+        "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+        "showdown_batch_rows": 40960,
+        "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+        "river_lookup_bytes_saved": 9619680
+      },
+      "BIG2": {
+        "spot": "BIG2",
+        "format": "riverline-art8/1",
+        "features": [
+          "river",
+          "compact",
+          "iso",
+          "graph",
+          "fusion",
+          "prune",
+          "g2_dcfr",
+          "g3_scan",
+          "g3_terminal",
+          "g4_river"
+        ],
+        "algorithm": "alternating-dcfr-1.5-0-4",
+        "storage": "alternating-dcfr-1.5-0-4-f32-packed-e6m9-weyl/1",
+        "status": "probe",
+        "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+        "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+        "reference_s": 20.538,
+        "groups": 23,
+        "state_bytes": 5859722320,
+        "plan_bytes": 6710448372,
+        "budget_bytes": 9921216512,
+        "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+        "driver_api": 13030,
+        "showdown_sha256": "5b6f2bacb7a99239e5d4b84e30a5fb3866fdf9296c2ae591ea6240878a5b138c",
+        "packed_sha256": "9805261af3a5a0673c198e3223c80ee4b563ba2f12cede5720f5b67cd8480ad2",
+        "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+        "build": {
+          "source_sha256": "ddaf5c17726b9e808abd14c38133eaa9e376caa9662151c1138a4691211a137b",
+          "commit": "03a5ec5adbd132318c95d80445949ae50b7fa484",
+          "python": "3.12.13"
+        },
+        "memory": {
+          "local_peak": 6869467136,
+          "local_floor": 6869467136,
+          "resident_samples": 138
+        },
+        "owned": 6632028924,
+        "curve": [
+          {
+            "it": 25,
+            "solve": 8.435297999996692,
+            "ev": [
+              -1.0207021716975655,
+              0.3754185673935831
+            ],
+            "br": [
+              0.042662701612330635,
+              1.2632469759355331
+            ],
+            "half": 17.738120744107693
+          }
+        ],
+        "train_jobs": 2481,
+        "trunk_sha256": "f8a7f8402308ea8ea6a0d4e182aee09fd1144271306009021b962ae73f68c3bb",
+        "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+        "showdown_batch_rows": 40960,
+        "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+        "river_lookup_bytes_saved": 25015872
+      }
+    },
+    "fusion": {
+      "3BP1": {
+        "spot": "3BP1",
+        "format": "riverline-art8/1",
+        "features": [
+          "river",
+          "compact",
+          "iso",
+          "graph",
+          "fusion",
+          "prune",
+          "g2_dcfr",
+          "g3_scan",
+          "g3_terminal",
+          "g4_river",
+          "g4_update"
+        ],
+        "algorithm": "alternating-dcfr-1.5-0-4",
+        "storage": "alternating-dcfr-1.5-0-4-f32-packed-e6m9-weyl/1",
+        "status": "probe",
+        "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+        "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+        "reference_s": 8.352,
+        "groups": 36,
+        "state_bytes": 1755114000,
+        "plan_bytes": 1987548352,
+        "budget_bytes": 9871409152,
+        "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+        "driver_api": 13030,
+        "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+        "packed_sha256": "9805261af3a5a0673c198e3223c80ee4b563ba2f12cede5720f5b67cd8480ad2",
+        "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+        "build": {
+          "source_sha256": "0d37c8859b5a68fd7a9470cc62330c4d288c7bb532a07699a288e22bacb5c2f0",
+          "commit": "03a5ec5adbd132318c95d80445949ae50b7fa484",
+          "python": "3.12.13"
+        },
+        "memory": {
+          "local_peak": 2230534144,
+          "local_floor": 2230534144,
+          "resident_samples": 42
+        },
+        "owned": 1957394496,
+        "curve": [
+          {
+            "it": 25,
+            "solve": 2.4253097000037087,
+            "ev": [
+              -0.44658633847881163,
+              -1.419237271076667
+            ],
+            "br": [
+              2.0357481110614577,
+              1.0378073655317441
+            ],
+            "half": 13.720497461524111
+          }
+        ],
+        "train_jobs": 3571,
+        "trunk_sha256": "f8a7f8402308ea8ea6a0d4e182aee09fd1144271306009021b962ae73f68c3bb",
+        "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+        "showdown_batch_rows": 40960,
+        "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+        "river_lookup_bytes_saved": 9619680,
+        "update_sha256": "1d90481c6df1a498f874cc7f886e26417d3ce749606f4b93a26caad3c9521233"
+      },
+      "BIG2": {
+        "spot": "BIG2",
+        "format": "riverline-art8/1",
+        "features": [
+          "river",
+          "compact",
+          "iso",
+          "graph",
+          "fusion",
+          "prune",
+          "g2_dcfr",
+          "g3_scan",
+          "g3_terminal",
+          "g4_river",
+          "g4_update"
+        ],
+        "algorithm": "alternating-dcfr-1.5-0-4",
+        "storage": "alternating-dcfr-1.5-0-4-f32-packed-e6m9-weyl/1",
+        "status": "probe",
+        "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+        "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+        "reference_s": 20.538,
+        "groups": 23,
+        "state_bytes": 5859722320,
+        "plan_bytes": 6710448372,
+        "budget_bytes": 9846571008,
+        "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+        "driver_api": 13030,
+        "showdown_sha256": "5b6f2bacb7a99239e5d4b84e30a5fb3866fdf9296c2ae591ea6240878a5b138c",
+        "packed_sha256": "9805261af3a5a0673c198e3223c80ee4b563ba2f12cede5720f5b67cd8480ad2",
+        "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+        "build": {
+          "source_sha256": "0d37c8859b5a68fd7a9470cc62330c4d288c7bb532a07699a288e22bacb5c2f0",
+          "commit": "03a5ec5adbd132318c95d80445949ae50b7fa484",
+          "python": "3.12.13"
+        },
+        "memory": {
+          "local_peak": 6869467136,
+          "local_floor": 6869467136,
+          "resident_samples": 123
+        },
+        "owned": 6631048064,
+        "curve": [
+          {
+            "it": 25,
+            "solve": 7.504725099992356,
+            "ev": [
+              -1.0207021716975655,
+              0.3754185673935831
+            ],
+            "br": [
+              0.042662701612330635,
+              1.2632469759355331
+            ],
+            "half": 17.738120744107693
+          }
+        ],
+        "train_jobs": 2435,
+        "trunk_sha256": "f8a7f8402308ea8ea6a0d4e182aee09fd1144271306009021b962ae73f68c3bb",
+        "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+        "showdown_batch_rows": 40960,
+        "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+        "river_lookup_bytes_saved": 25015872,
+        "update_sha256": "1d90481c6df1a498f874cc7f886e26417d3ce749606f4b93a26caad3c9521233"
+      }
+    },
+    "schedule": {
+      "3BP1": {
+        "spot": "3BP1",
+        "format": "riverline-art8/1",
+        "features": [
+          "river",
+          "compact",
+          "iso",
+          "graph",
+          "fusion",
+          "prune",
+          "g2_dcfr",
+          "g3_scan",
+          "g3_terminal",
+          "g4_schedule"
+        ],
+        "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+        "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+        "status": "probe",
+        "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+        "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+        "reference_s": 8.352,
+        "groups": 36,
+        "state_bytes": 1755114000,
+        "plan_bytes": 1987548352,
+        "budget_bytes": 9873768448,
+        "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+        "driver_api": 13030,
+        "showdown_sha256": "341fe37b5a3a475cacc49054c03cb00ad73a47273be9503d738f9f4c21bd14eb",
+        "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+        "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+        "build": {
+          "source_sha256": "00b6b97dd5f526b14a9ad75c053a17e8969f43945d05d59e2515f2a3f0621416",
+          "commit": "03a5ec5adbd132318c95d80445949ae50b7fa484",
+          "python": "3.12.13"
+        },
+        "memory": {
+          "local_peak": 2243117056,
+          "local_floor": 2243117056,
+          "resident_samples": 178
+        },
+        "owned": 1967522400,
+        "curve": [
+          {
+            "it": 25,
+            "solve": 2.6869885999913095,
+            "ev": [
+              -0.5258499332337873,
+              -1.3504324489059316
+            ],
+            "br": [
+              2.4789035189548265,
+              1.4370835347360589
+            ],
+            "half": 16.089637321751677
+          },
+          {
+            "it": 50,
+            "solve": 5.421853299994837,
+            "ev": [
+              -0.7780037649737893,
+              -1.095138777396337
+            ],
+            "br": [
+              0.35742121790775044,
+              -0.5435574480844374
+            ],
+            "half": 4.686128644981776
+          },
+          {
+            "it": 75,
+            "solve": 8.154516099995817,
+            "ev": [
+              -0.7746657900236091,
+              -1.0695340154610338
+            ],
+            "br": [
+              -0.28049021165209626,
+              -0.8576595077704476
+            ],
+            "half": 1.9612502390613862
+          },
+          {
+            "it": 100,
+            "solve": 10.852744699994219,
+            "ev": [
+              -0.7704890419351487,
+              -1.071990640933073
+            ],
+            "br": [
+              -0.4888924038206558,
+              -0.9411030793275544
+            ],
+            "half": 1.1457894436666984
+          }
+        ],
+        "train_jobs": 3643,
+        "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+        "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+        "showdown_batch_rows": 40960,
+        "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6"
+      },
+      "BIG2": {
+        "spot": "BIG2",
+        "format": "riverline-art8/1",
+        "features": [
+          "river",
+          "compact",
+          "iso",
+          "graph",
+          "fusion",
+          "prune",
+          "g2_dcfr",
+          "g3_scan",
+          "g3_terminal",
+          "g4_schedule"
+        ],
+        "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+        "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+        "status": "probe",
+        "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+        "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+        "reference_s": 20.538,
+        "groups": 23,
+        "state_bytes": 5859722320,
+        "plan_bytes": 6710448372,
+        "budget_bytes": 9926787072,
+        "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+        "driver_api": 13030,
+        "showdown_sha256": "0f326e716913f3f417ef30b616a7e28805b72e56b0c3a5326d9c9e1bd519d882",
+        "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+        "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+        "build": {
+          "source_sha256": "00b6b97dd5f526b14a9ad75c053a17e8969f43945d05d59e2515f2a3f0621416",
+          "commit": "03a5ec5adbd132318c95d80445949ae50b7fa484",
+          "python": "3.12.13"
+        },
+        "memory": {
+          "local_peak": 6894632960,
+          "local_floor": 6894632960,
+          "resident_samples": 566
+        },
+        "owned": 6657044796,
+        "curve": [
+          {
+            "it": 25,
+            "solve": 8.60431239999889,
+            "ev": [
+              -1.020058399523051,
+              0.38467650725885855
+            ],
+            "br": [
+              0.1961511803829028,
+              1.2883577059991247
+            ],
+            "half": 19.271734351329272
+          },
+          {
+            "it": 50,
+            "solve": 17.403862899998785,
+            "ev": [
+              -0.9180618378078923,
+              0.28983843997097636
+            ],
+            "br": [
+              -0.5809698041618282,
+              0.508165544734183
+            ],
+            "half": 5.049264894629734
+          },
+          {
+            "it": 75,
+            "solve": 26.206453599996166,
+            "ev": [
+              -0.875436056140786,
+              0.25720068401155105
+            ],
+            "br": [
+              -0.7443297709381855,
+              0.3601187642612232
+            ],
+            "half": 2.1274942313842966
+          },
+          {
+            "it": 100,
+            "solve": 34.93221949999861,
+            "ev": [
+              -0.8568382317277756,
+              0.2500181099221423
+            ],
+            "br": [
+              -0.7859039923375795,
+              0.3106098834109276
+            ],
+            "half": 1.1956910261725588
+          }
+        ],
+        "train_jobs": 2481,
+        "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+        "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+        "showdown_batch_rows": 40960,
+        "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6"
+      }
+    },
+    "combined": {
+      "3BP1": {
+        "spot": "3BP1",
+        "format": "riverline-art8/1",
+        "features": [
+          "river",
+          "compact",
+          "iso",
+          "graph",
+          "fusion",
+          "prune",
+          "g2_dcfr",
+          "g3_scan",
+          "g3_terminal",
+          "g4_river",
+          "g4_update",
+          "g4_schedule"
+        ],
+        "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+        "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+        "status": "probe",
+        "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+        "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+        "reference_s": 8.352,
+        "groups": 36,
+        "state_bytes": 1755114000,
+        "plan_bytes": 1987548352,
+        "budget_bytes": 9923903488,
+        "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+        "driver_api": 13030,
+        "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+        "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+        "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+        "build": {
+          "source_sha256": "35391874b064ae7d56000de3cefbbcefb252de1659df6aadea976a8a00bc2635",
+          "commit": "03a5ec5adbd132318c95d80445949ae50b7fa484",
+          "python": "3.12.13"
+        },
+        "memory": {
+          "local_peak": 2230534144,
+          "local_floor": 2230534144,
+          "resident_samples": 167
+        },
+        "owned": 1957394496,
+        "curve": [
+          {
+            "it": 25,
+            "solve": 2.473205999995116,
+            "ev": [
+              -0.5258499332337873,
+              -1.3504324489059316
+            ],
+            "br": [
+              2.4789035189548265,
+              1.4370835347360589
+            ],
+            "half": 16.089637321751677
+          },
+          {
+            "it": 50,
+            "solve": 5.140560600004392,
+            "ev": [
+              -0.7780037649737893,
+              -1.095138777396337
+            ],
+            "br": [
+              0.35742121790775044,
+              -0.5435574480844374
+            ],
+            "half": 4.686128644981776
+          },
+          {
+            "it": 75,
+            "solve": 7.672279200007324,
+            "ev": [
+              -0.7746657900236091,
+              -1.0695340154610338
+            ],
+            "br": [
+              -0.28049021165209626,
+              -0.8576595077704476
+            ],
+            "half": 1.9612502390613862
+          },
+          {
+            "it": 100,
+            "solve": 10.182584499998484,
+            "ev": [
+              -0.7704890419351487,
+              -1.071990640933073
+            ],
+            "br": [
+              -0.4888924038206558,
+              -0.9411030793275544
+            ],
+            "half": 1.1457894436666984
+          }
+        ],
+        "train_jobs": 3571,
+        "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+        "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+        "showdown_batch_rows": 40960,
+        "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+        "river_lookup_bytes_saved": 9619680,
+        "update_sha256": "821389e3e1b343d67a32f7c8f8e5826545213b01b003f9406b101537329a4235"
+      },
+      "BIG2": {
+        "spot": "BIG2",
+        "format": "riverline-art8/1",
+        "features": [
+          "river",
+          "compact",
+          "iso",
+          "graph",
+          "fusion",
+          "prune",
+          "g2_dcfr",
+          "g3_scan",
+          "g3_terminal",
+          "g4_river",
+          "g4_update",
+          "g4_schedule"
+        ],
+        "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+        "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+        "status": "probe",
+        "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+        "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+        "reference_s": 20.538,
+        "groups": 23,
+        "state_bytes": 5859722320,
+        "plan_bytes": 6710448372,
+        "budget_bytes": 9922199552,
+        "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+        "driver_api": 13030,
+        "showdown_sha256": "5b6f2bacb7a99239e5d4b84e30a5fb3866fdf9296c2ae591ea6240878a5b138c",
+        "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+        "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+        "build": {
+          "source_sha256": "35391874b064ae7d56000de3cefbbcefb252de1659df6aadea976a8a00bc2635",
+          "commit": "03a5ec5adbd132318c95d80445949ae50b7fa484",
+          "python": "3.12.13"
+        },
+        "memory": {
+          "local_peak": 6869467136,
+          "local_floor": 6869467136,
+          "resident_samples": 493
+        },
+        "owned": 6631048064,
+        "curve": [
+          {
+            "it": 25,
+            "solve": 7.501891899999464,
+            "ev": [
+              -1.020058399523051,
+              0.38467650725885855
+            ],
+            "br": [
+              0.1961511803829028,
+              1.2883577059991247
+            ],
+            "half": 19.271734351329272
+          },
+          {
+            "it": 50,
+            "solve": 15.224256899993634,
+            "ev": [
+              -0.9180618378078923,
+              0.28983843997097636
+            ],
+            "br": [
+              -0.5809698041618282,
+              0.508165544734183
+            ],
+            "half": 5.049264894629734
+          },
+          {
+            "it": 75,
+            "solve": 22.80273589999706,
+            "ev": [
+              -0.875436056140786,
+              0.25720068401155105
+            ],
+            "br": [
+              -0.7443297709381855,
+              0.3601187642612232
+            ],
+            "half": 2.1274942313842966
+          },
+          {
+            "it": 100,
+            "solve": 30.414500700004282,
+            "ev": [
+              -0.8568382317277756,
+              0.2500181099221423
+            ],
+            "br": [
+              -0.7859039923375795,
+              0.3106098834109276
+            ],
+            "half": 1.1956910261725588
+          }
+        ],
+        "train_jobs": 2435,
+        "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+        "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+        "showdown_batch_rows": 40960,
+        "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+        "river_lookup_bytes_saved": 25015872,
+        "update_sha256": "821389e3e1b343d67a32f7c8f8e5826545213b01b003f9406b101537329a4235"
+      }
+    },
+    "without_tables": {
+      "3BP1": {
+        "spot": "3BP1",
+        "format": "riverline-art8/1",
+        "features": [
+          "river",
+          "compact",
+          "iso",
+          "graph",
+          "fusion",
+          "prune",
+          "g2_dcfr",
+          "g3_scan",
+          "g3_terminal",
+          "g4_update",
+          "g4_schedule"
+        ],
+        "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+        "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+        "status": "probe",
+        "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+        "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+        "reference_s": 8.352,
+        "groups": 36,
+        "state_bytes": 1755114000,
+        "plan_bytes": 1987548352,
+        "budget_bytes": 9925869568,
+        "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+        "driver_api": 13030,
+        "showdown_sha256": "341fe37b5a3a475cacc49054c03cb00ad73a47273be9503d738f9f4c21bd14eb",
+        "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+        "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+        "build": {
+          "source_sha256": "d00212d221140c36fae3ed7d62283480276af268e7acf09335e76362d92d7b98",
+          "commit": "03a5ec5adbd132318c95d80445949ae50b7fa484",
+          "python": "3.12.13"
+        },
+        "memory": {
+          "local_peak": 2241019904,
+          "local_floor": 2241019904,
+          "resident_samples": 161
+        },
+        "owned": 1967014176,
+        "curve": [
+          {
+            "it": 25,
+            "solve": 2.4881970999995247,
+            "ev": [
+              -0.5258499332337873,
+              -1.3504324489059316
+            ],
+            "br": [
+              2.4789035189548265,
+              1.4370835347360589
+            ],
+            "half": 16.089637321751677
+          },
+          {
+            "it": 50,
+            "solve": 4.954235400000471,
+            "ev": [
+              -0.7780037649737893,
+              -1.095138777396337
+            ],
+            "br": [
+              0.35742121790775044,
+              -0.5435574480844374
+            ],
+            "half": 4.686128644981776
+          },
+          {
+            "it": 75,
+            "solve": 7.395751599993673,
+            "ev": [
+              -0.7746657900236091,
+              -1.0695340154610338
+            ],
+            "br": [
+              -0.28049021165209626,
+              -0.8576595077704476
+            ],
+            "half": 1.9612502390613862
+          },
+          {
+            "it": 100,
+            "solve": 9.826511599996593,
+            "ev": [
+              -0.7704890419351487,
+              -1.071990640933073
+            ],
+            "br": [
+              -0.4888924038206558,
+              -0.9411030793275544
+            ],
+            "half": 1.1457894436666984
+          }
+        ],
+        "train_jobs": 3571,
+        "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+        "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+        "showdown_batch_rows": 40960,
+        "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+        "update_sha256": "821389e3e1b343d67a32f7c8f8e5826545213b01b003f9406b101537329a4235"
+      },
+      "BIG2": {
+        "spot": "BIG2",
+        "format": "riverline-art8/1",
+        "features": [
+          "river",
+          "compact",
+          "iso",
+          "graph",
+          "fusion",
+          "prune",
+          "g2_dcfr",
+          "g3_scan",
+          "g3_terminal",
+          "g4_update",
+          "g4_schedule"
+        ],
+        "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+        "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+        "status": "probe",
+        "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+        "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+        "reference_s": 20.538,
+        "groups": 23,
+        "state_bytes": 5859722320,
+        "plan_bytes": 6710448372,
+        "budget_bytes": 9922985984,
+        "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+        "driver_api": 13030,
+        "showdown_sha256": "0f326e716913f3f417ef30b616a7e28805b72e56b0c3a5326d9c9e1bd519d882",
+        "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+        "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+        "build": {
+          "source_sha256": "d00212d221140c36fae3ed7d62283480276af268e7acf09335e76362d92d7b98",
+          "commit": "03a5ec5adbd132318c95d80445949ae50b7fa484",
+          "python": "3.12.13"
+        },
+        "memory": {
+          "local_peak": 6894632960,
+          "local_floor": 6894632960,
+          "resident_samples": 506
+        },
+        "owned": 6656063936,
+        "curve": [
+          {
+            "it": 25,
+            "solve": 7.656223099998897,
+            "ev": [
+              -1.020058399523051,
+              0.38467650725885855
+            ],
+            "br": [
+              0.1961511803829028,
+              1.2883577059991247
+            ],
+            "half": 19.271734351329272
+          },
+          {
+            "it": 50,
+            "solve": 15.550233200003277,
+            "ev": [
+              -0.9180618378078923,
+              0.28983843997097636
+            ],
+            "br": [
+              -0.5809698041618282,
+              0.508165544734183
+            ],
+            "half": 5.049264894629734
+          },
+          {
+            "it": 75,
+            "solve": 23.475676200003363,
+            "ev": [
+              -0.875436056140786,
+              0.25720068401155105
+            ],
+            "br": [
+              -0.7443297709381855,
+              0.3601187642612232
+            ],
+            "half": 2.1274942313842966
+          },
+          {
+            "it": 100,
+            "solve": 31.260510899999645,
+            "ev": [
+              -0.8568382317277756,
+              0.2500181099221423
+            ],
+            "br": [
+              -0.7859039923375795,
+              0.3106098834109276
+            ],
+            "half": 1.1956910261725588
+          }
+        ],
+        "train_jobs": 2435,
+        "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+        "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+        "showdown_batch_rows": 40960,
+        "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+        "update_sha256": "821389e3e1b343d67a32f7c8f8e5826545213b01b003f9406b101537329a4235"
+      }
+    }
+  },
+  "full": {
+    "4BP1": {
+      "spot": "4BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "passed",
+      "game_sha256": "3a68c6417094889e14f9c080fc0b70a2bee0b8e29b56b2c7b140b4b9b2f03b40",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 0.577,
+      "groups": 49,
+      "state_bytes": 191067216,
+      "plan_bytes": 239996220,
+      "budget_bytes": 9925214208,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "4243d342b4c29402a0e1241ad52ee46e0cc04a080f8dafc0710cdb2c78ebb54b",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "seconds": 4.42690330001642,
+      "ratio": 7.672276083217366,
+      "audit": {
+        "ev": [
+          -5.278064323975254,
+          2.4880359235995426
+        ],
+        "br": [
+          -5.256883763098701,
+          2.50990582240291
+        ],
+        "half": 0.04220633301953022,
+        "max_error_bb": 9.444261284130562e-07
+      },
+      "build": {
+        "source_sha256": "9e86267b5e08ed5961ebdf838e204da5c667c19eb162b6b1dff8d2d4c5f368cb",
+        "commit": "ae294bdfe072b89ce6c7aeb203acb709c24a97bf",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 433258496,
+        "local_floor": 433258496,
+        "resident_samples": 92
+      },
+      "owned": 229185996,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 0.5170217000122648,
+          "ev": [
+            -5.0146148015468635,
+            2.237928034091503
+          ],
+          "br": [
+            -3.4924924129287636,
+            5.058610817705968
+          ],
+          "half": 4.257652129639769
+        },
+        {
+          "it": 50,
+          "solve": 1.015362300007837,
+          "ev": [
+            -5.2802638118111815,
+            2.4982860915843763
+          ],
+          "br": [
+            -4.889469523989611,
+            2.939115784260098
+          ],
+          "half": 0.8153176279385217
+        },
+        {
+          "it": 75,
+          "solve": 1.5044795000139857,
+          "ev": [
+            -5.274485128871163,
+            2.48565650849163
+          ],
+          "br": [
+            -5.111838884289142,
+            2.655000671240611
+          ],
+          "half": 0.3254807915009824
+        },
+        {
+          "it": 100,
+          "solve": 1.9919502000120701,
+          "ev": [
+            -5.272108975086327,
+            2.4830273249047043
+          ],
+          "br": [
+            -5.1896154641037295,
+            2.5725575335171373
+          ],
+          "half": 0.16865070548532357
+        },
+        {
+          "it": 125,
+          "solve": 2.4795460000023013,
+          "ev": [
+            -5.274437779125278,
+            2.4846998122839175
+          ],
+          "br": [
+            -5.217555295850063,
+            2.5416028018847885
+          ],
+          "half": 0.11155438517263364
+        },
+        {
+          "it": 150,
+          "solve": 2.9792992000002414,
+          "ev": [
+            -5.27619085194682,
+            2.4862387991022405
+          ],
+          "br": [
+            -5.233970681064896,
+            2.5266038150050596
+          ],
+          "half": 0.08096586939680699
+        },
+        {
+          "it": 175,
+          "solve": 3.469022400007816,
+          "ev": [
+            -5.277306979762929,
+            2.487214758540294
+          ],
+          "br": [
+            -5.243869149881949,
+            2.518139231368892
+          ],
+          "half": 0.06310029677409638
+        },
+        {
+          "it": 200,
+          "solve": 3.9494206000090344,
+          "ev": [
+            -5.277645279260156,
+            2.4875838131400863
+          ],
+          "br": [
+            -5.250851939418213,
+            2.5137068595671135
+          ],
+          "half": 0.051878810067617534
+        },
+        {
+          "it": 225,
+          "solve": 4.42690330001642,
+          "ev": [
+            -5.278065268401383,
+            2.4880363561458045
+          ],
+          "br": [
+            -5.25688438759903,
+            2.5099058492585162
+          ],
+          "half": 0.04220624893633796
+        }
+      ],
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "river_lookup_bytes_saved": 3909024,
+      "update_sha256": "821389e3e1b343d67a32f7c8f8e5826545213b01b003f9406b101537329a4235",
+      "train_jobs": 4249,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "showdown_batch_rows": 40960
+    },
+    "4BP2": {
+      "spot": "4BP2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "passed",
+      "game_sha256": "d693b9f2510ba4ae48e4f8088a94d4c9944dfba63a6f1ba445efa6b1a44a166a",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 0.589,
+      "groups": 36,
+      "state_bytes": 236415320,
+      "plan_bytes": 298483944,
+      "budget_bytes": 9923575808,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "db3f5ef7297358c6a6741079909fb9108313a1b7b0a232f91d3f46918b2c00d1",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "seconds": 3.5394842000096105,
+      "ratio": 6.009311035669967,
+      "audit": {
+        "ev": [
+          -7.097750886511762,
+          4.2530380860088
+        ],
+        "br": [
+          -7.07599150648708,
+          4.280814544687728
+        ],
+        "half": 0.04856454774863748,
+        "max_error_bb": 2.357469554681302e-06
+      },
+      "build": {
+        "source_sha256": "9e86267b5e08ed5961ebdf838e204da5c667c19eb162b6b1dff8d2d4c5f368cb",
+        "commit": "ae294bdfe072b89ce6c7aeb203acb709c24a97bf",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 544411648,
+        "local_floor": 544411648,
+        "resident_samples": 71
+      },
+      "owned": 280867344,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 0.46923819999210536,
+          "ev": [
+            -7.191481545483363,
+            4.3704973016619295
+          ],
+          "br": [
+            -5.581236727117947,
+            5.846478730520686
+          ],
+          "half": 3.0257120070825225
+        },
+        {
+          "it": 50,
+          "solve": 0.9250364000035916,
+          "ev": [
+            -7.117230960250205,
+            4.281612279366887
+          ],
+          "br": [
+            -6.840120706840031,
+            4.53702034356779
+          ],
+          "half": 0.5220767819716446
+        },
+        {
+          "it": 75,
+          "solve": 1.3873010000097565,
+          "ev": [
+            -7.137839870432856,
+            4.305518657012057
+          ],
+          "br": [
+            -6.868738833071081,
+            4.523675926661439
+          ],
+          "half": 0.4777042225599575
+        },
+        {
+          "it": 100,
+          "solve": 1.8379635000164853,
+          "ev": [
+            -7.107470490734678,
+            4.267038592836827
+          ],
+          "br": [
+            -7.011781305089598,
+            4.361892837245273
+          ],
+          "half": 0.18680728436620198
+        },
+        {
+          "it": 125,
+          "solve": 2.273533800020232,
+          "ev": [
+            -7.101685325943313,
+            4.258740236144778
+          ],
+          "br": [
+            -7.045150020131559,
+            4.32394128065811
+          ],
+          "half": 0.11934936306380947
+        },
+        {
+          "it": 150,
+          "solve": 2.696681300018099,
+          "ev": [
+            -7.099393870027683,
+            4.255325850896686
+          ],
+          "br": [
+            -7.060408611591949,
+            4.30314339313664
+          ],
+          "half": 0.08510078497616472
+        },
+        {
+          "it": 175,
+          "solve": 3.120232000015676,
+          "ev": [
+            -7.098310087732743,
+            4.253831132972949
+          ],
+          "br": [
+            -7.069693358820175,
+            4.289151934400462
+          ],
+          "half": 0.06268385327458953
+        },
+        {
+          "it": 200,
+          "solve": 3.5394842000096105,
+          "ev": [
+            -7.097753243981317,
+            4.25303646235626
+          ],
+          "br": [
+            -7.075993284950091,
+            4.280813828984714
+          ],
+          "half": 0.048566005548706374
+        }
+      ],
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "river_lookup_bytes_saved": 6406848,
+      "update_sha256": "821389e3e1b343d67a32f7c8f8e5826545213b01b003f9406b101537329a4235",
+      "train_jobs": 3133,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "showdown_batch_rows": 40960
+    },
+    "3BP1": {
+      "spot": "3BP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "passed",
+      "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 8.352,
+      "groups": 36,
+      "state_bytes": 1755114000,
+      "plan_bytes": 1987548352,
+      "budget_bytes": 9923575808,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "e7029ec6c3c6286e3499fc131ca8eb41f73857126ee7577862f0bde03607c7c6",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "seconds": 82.20527090002724,
+      "ratio": 9.842585117340427,
+      "audit": {
+        "ev": [
+          -0.7433589990434462,
+          -1.0754351172849694
+        ],
+        "br": [
+          -0.7323584735207315,
+          -1.0698478371159406
+        ],
+        "half": 0.046077238032621315,
+        "max_error_bb": 3.2596425181274924e-07
+      },
+      "build": {
+        "source_sha256": "9e86267b5e08ed5961ebdf838e204da5c667c19eb162b6b1dff8d2d4c5f368cb",
+        "commit": "ae294bdfe072b89ce6c7aeb203acb709c24a97bf",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2230534144,
+        "local_floor": 2230534144,
+        "resident_samples": 1393
+      },
+      "owned": 1957394496,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.489133299997775,
+          "ev": [
+            -0.5258499332337873,
+            -1.3504324489059316
+          ],
+          "br": [
+            2.4789035189548265,
+            1.4370835347360589
+          ],
+          "half": 16.089637321751677
+        },
+        {
+          "it": 50,
+          "solve": 4.99756580000394,
+          "ev": [
+            -0.7780037649737893,
+            -1.095138777396337
+          ],
+          "br": [
+            0.35742121790775044,
+            -0.5435574480844374
+          ],
+          "half": 4.686128644981776
+        },
+        {
+          "it": 75,
+          "solve": 7.481048000001465,
+          "ev": [
+            -0.7746657900236091,
+            -1.0695340154610338
+          ],
+          "br": [
+            -0.28049021165209626,
+            -0.8576595077704476
+          ],
+          "half": 1.9612502390613862
+        },
+        {
+          "it": 100,
+          "solve": 9.936862000002293,
+          "ev": [
+            -0.7704890419351487,
+            -1.071990640933073
+          ],
+          "br": [
+            -0.4888924038206558,
+            -0.9411030793275544
+          ],
+          "half": 1.1457894436666984
+        },
+        {
+          "it": 125,
+          "solve": 12.378532700007781,
+          "ev": [
+            -0.7667596776712071,
+            -1.0744155843912095
+          ],
+          "br": [
+            -0.5522204290598044,
+            -0.9888948611525776
+          ],
+          "half": 0.8334999218056517
+        },
+        {
+          "it": 150,
+          "solve": 14.85896500000672,
+          "ev": [
+            -0.7650748505993242,
+            -1.0733999393969118
+          ],
+          "br": [
+            -0.5523230346210152,
+            -1.009392250661966
+          ],
+          "half": 0.7687764019812637
+        },
+        {
+          "it": 175,
+          "solve": 17.291790600007516,
+          "ev": [
+            -0.7632057556914469,
+            -1.0763282266328789
+          ],
+          "br": [
+            -0.6084771513291485,
+            -1.0246226241473766
+          ],
+          "half": 0.5734283523550019
+        },
+        {
+          "it": 200,
+          "solve": 19.75699120000354,
+          "ev": [
+            -0.7598370366246945,
+            -1.0776539341186946
+          ],
+          "br": [
+            -0.6467901762371661,
+            -1.0329137498327585
+          ],
+          "half": 0.43829734631517914
+        },
+        {
+          "it": 225,
+          "solve": 22.15765230001125,
+          "ev": [
+            -0.7560236110054345,
+            -1.0773585945655488
+          ],
+          "br": [
+            -0.6714253937977283,
+            -1.0402011751030062
+          ],
+          "half": 0.3382101018618022
+        },
+        {
+          "it": 250,
+          "solve": 24.621936000010464,
+          "ev": [
+            -0.7530619154569526,
+            -1.0771878572841853
+          ],
+          "br": [
+            -0.685726230031906,
+            -1.0410022551496336
+          ],
+          "half": 0.28755913210999506
+        },
+        {
+          "it": 275,
+          "solve": 27.044874800019898,
+          "ev": [
+            -0.7481946383844069,
+            -1.0747678835195082
+          ],
+          "br": [
+            -0.6887829507535919,
+            -1.022736616023431
+          ],
+          "half": 0.30956376424136745
+        },
+        {
+          "it": 300,
+          "solve": 29.522334600012982,
+          "ev": [
+            -0.7496786695110136,
+            -1.0746382677965132
+          ],
+          "br": [
+            -0.7025978555673058,
+            -1.039077781590949
+          ],
+          "half": 0.22955916708131066
+        },
+        {
+          "it": 325,
+          "solve": 31.913034800003516,
+          "ev": [
+            -0.7495956104637108,
+            -1.075376127847138
+          ],
+          "br": [
+            -0.710352077484025,
+            -1.0482155769669785
+          ],
+          "half": 0.18445578849957062
+        },
+        {
+          "it": 350,
+          "solve": 34.30027999999584,
+          "ev": [
+            -0.7489628701393126,
+            -1.0760443573123273
+          ],
+          "br": [
+            -0.715800075350216,
+            -1.0538704843574789
+          ],
+          "half": 0.15371296595540299
+        },
+        {
+          "it": 375,
+          "solve": 36.68205339999986,
+          "ev": [
+            -0.7480801227685966,
+            -1.0762435783966475
+          ],
+          "br": [
+            -0.7196573584732487,
+            -1.0577208967351424
+          ],
+          "half": 0.13040401654681394
+        },
+        {
+          "it": 400,
+          "solve": 39.1784983999969,
+          "ev": [
+            -0.7472153494383593,
+            -1.0762933850786773
+          ],
+          "br": [
+            -0.7223972452823222,
+            -1.0602397245798088
+          ],
+          "half": 0.11353267959696033
+        },
+        {
+          "it": 425,
+          "solve": 41.561505699995905,
+          "ev": [
+            -0.7464577604673667,
+            -1.0762235462943652
+          ],
+          "br": [
+            -0.7242940592112244,
+            -1.0621341396679167
+          ],
+          "half": 0.10070307745164153
+        },
+        {
+          "it": 450,
+          "solve": 43.952718599990476,
+          "ev": [
+            -0.7458188642781759,
+            -1.07610951361217
+          ],
+          "br": [
+            -0.7256525123873572,
+            -1.0634619974545738
+          ],
+          "half": 0.0911496334678198
+        },
+        {
+          "it": 475,
+          "solve": 46.35355400000117,
+          "ev": [
+            -0.7452763158129609,
+            -1.0759650947747588
+          ],
+          "br": [
+            -0.726849363373272,
+            -1.0645884224244409
+          ],
+          "half": 0.08278784663890795
+        },
+        {
+          "it": 500,
+          "solve": 48.75220970000373,
+          "ev": [
+            -0.7448192297905463,
+            -1.0758178305128232
+          ],
+          "br": [
+            -0.7278604776271105,
+            -1.0654457899372882
+          ],
+          "half": 0.07591886871936325
+        },
+        {
+          "it": 525,
+          "solve": 51.14418639999349,
+          "ev": [
+            -0.7444794248411704,
+            -1.075716649156882
+          ],
+          "br": [
+            -0.7285537857140344,
+            -1.0656226143015919
+          ],
+          "half": 0.07227687217340585
+        },
+        {
+          "it": 550,
+          "solve": 53.569249399981345,
+          "ev": [
+            -0.7428780879725541,
+            -1.0767225201032544
+          ],
+          "br": [
+            -0.6944298850974151,
+            -1.054102169502118
+          ],
+          "half": 0.1974126485452094
+        },
+        {
+          "it": 575,
+          "solve": 56.01615789998323,
+          "ev": [
+            -0.742952624088852,
+            -1.077349264166243
+          ],
+          "br": [
+            -0.6827286848978703,
+            -1.05012055233561
+          ],
+          "half": 0.2429240306155961
+        },
+        {
+          "it": 600,
+          "solve": 58.441643899990595,
+          "ev": [
+            -0.7444084630272898,
+            -1.077403223749833
+          ],
+          "br": [
+            -0.6934840268062864,
+            -1.054708351955236
+          ],
+          "half": 0.20449807782111176
+        },
+        {
+          "it": 625,
+          "solve": 60.83804059999238,
+          "ev": [
+            -0.7451102243126,
+            -1.0772117553413847
+          ],
+          "br": [
+            -0.7034560099714108,
+            -1.0588453009015724
+          ],
+          "half": 0.16672407994722618
+        },
+        {
+          "it": 650,
+          "solve": 63.239930800002185,
+          "ev": [
+            -0.7452075043176442,
+            -1.0769665893220388
+          ],
+          "br": [
+            -0.710873766697879,
+            -1.0620222726811912
+          ],
+          "half": 0.13688348405725723
+        },
+        {
+          "it": 675,
+          "solve": 65.62053440000454,
+          "ev": [
+            -0.7450485302178366,
+            -1.07673869441701
+          ],
+          "br": [
+            -0.7166885571782136,
+            -1.0642112348816206
+          ],
+          "half": 0.1135762015972572
+        },
+        {
+          "it": 700,
+          "solve": 67.97998150000058,
+          "ev": [
+            -0.7447936030884901,
+            -1.076517513507153
+          ],
+          "br": [
+            -0.72101001106684,
+            -1.0658291040117962
+          ],
+          "half": 0.09575555976946333
+        },
+        {
+          "it": 725,
+          "solve": 70.36224430000584,
+          "ev": [
+            -0.7445146701129198,
+            -1.0763007081196065
+          ],
+          "br": [
+            -0.724258740348779,
+            -1.0669527356273767
+          ],
+          "half": 0.08223306182325152
+        },
+        {
+          "it": 750,
+          "solve": 72.72782220001682,
+          "ev": [
+            -0.744264565772984,
+            -1.0761118412944166
+          ],
+          "br": [
+            -0.7268075262767588,
+            -1.067892665498907
+          ],
+          "half": 0.07132282025481922
+        },
+        {
+          "it": 775,
+          "solve": 75.10630760001368,
+          "ev": [
+            -0.7439979592644488,
+            -1.0759110550085762
+          ],
+          "br": [
+            -0.7287113791737057,
+            -1.0685334862774578
+          ],
+          "half": 0.06295596894961533
+        },
+        {
+          "it": 800,
+          "solve": 77.45824570002151,
+          "ev": [
+            -0.7437683061511565,
+            -1.0757438651033668
+          ],
+          "br": [
+            -0.7301835842083046,
+            -1.069056499411164
+          ],
+          "half": 0.056311354541818376
+        },
+        {
+          "it": 825,
+          "solve": 79.82211460002873,
+          "ev": [
+            -0.7435364596806177,
+            -1.0755681144283507
+          ],
+          "br": [
+            -0.7314997254179102,
+            -1.069528920550607
+          ],
+          "half": 0.050210911501252786
+        },
+        {
+          "it": 850,
+          "solve": 82.20527090002724,
+          "ev": [
+            -0.743359325007698,
+            -1.0754351033035694
+          ],
+          "br": [
+            -0.7323586379969993,
+            -1.0698476611036094
+          ],
+          "half": 0.046078136696274065
+        }
+      ],
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "river_lookup_bytes_saved": 9619680,
+      "update_sha256": "821389e3e1b343d67a32f7c8f8e5826545213b01b003f9406b101537329a4235",
+      "train_jobs": 3571,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "showdown_batch_rows": 40960
+    },
+    "3BP2": {
+      "spot": "3BP2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "passed",
+      "game_sha256": "9f9ca501c8ff4592bb37c8e342c51ec48e0f1db2de259fa8e496d7f50e8bb890",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 6.898,
+      "groups": 36,
+      "state_bytes": 1849879944,
+      "plan_bytes": 2091917380,
+      "budget_bytes": 9928491008,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "042d8c3324caaa0d5b405614627261c38939377ee6cd6fe9468f92c3ffb4f4bc",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "seconds": 49.67868909997924,
+      "ratio": 7.201897521017576,
+      "audit": {
+        "ev": [
+          1.5094580260096968,
+          -3.2563965703128233
+        ],
+        "br": [
+          1.519626781486861,
+          -3.2499444692659147
+        ],
+        "half": 0.046169045900201766,
+        "max_error_bb": 6.722071153042464e-07
+      },
+      "build": {
+        "source_sha256": "9e86267b5e08ed5961ebdf838e204da5c667c19eb162b6b1dff8d2d4c5f368cb",
+        "commit": "ae294bdfe072b89ce6c7aeb203acb709c24a97bf",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 2339586048,
+        "local_floor": 2339586048,
+        "resident_samples": 873
+      },
+      "owned": 2060429316,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 2.471626300000935,
+          "ev": [
+            1.5700318659844141,
+            -3.2740136352486995
+          ],
+          "br": [
+            4.062497393039184,
+            -1.6624461903048902
+          ],
+          "half": 11.400091588884944
+        },
+        {
+          "it": 50,
+          "solve": 5.11007840000093,
+          "ev": [
+            1.5122446435812464,
+            -3.2544763566643495
+          ],
+          "br": [
+            2.1739389512500753,
+            -2.8693916327449256
+          ],
+          "half": 2.9077195321895912
+        },
+        {
+          "it": 75,
+          "solve": 7.659219799999846,
+          "ev": [
+            1.5190409520210661,
+            -3.259195452056102
+          ],
+          "br": [
+            1.7961185918518743,
+            -3.081995506870848
+          ],
+          "half": 1.2618821806001723
+        },
+        {
+          "it": 100,
+          "solve": 10.16727499999979,
+          "ev": [
+            1.515030326569979,
+            -3.255821464135279
+          ],
+          "br": [
+            1.6793242352917799,
+            -3.1508304397542384
+          ],
+          "half": 0.7480137030634487
+        },
+        {
+          "it": 125,
+          "solve": 12.670974500011653,
+          "ev": [
+            1.5129923765394728,
+            -3.2551467809479386
+          ],
+          "br": [
+            1.6296810852505974,
+            -3.1824389964004633
+          ],
+          "half": 0.526101370162778
+        },
+        {
+          "it": 150,
+          "solve": 15.16711930000747,
+          "ev": [
+            1.5126935809688078,
+            -3.2543173362418285
+          ],
+          "br": [
+            1.59759875293822,
+            -3.201077807860341
+          ],
+          "half": 0.3837352787524987
+        },
+        {
+          "it": 175,
+          "solve": 17.79046040000685,
+          "ev": [
+            1.5121311318334905,
+            -3.2547105012210253
+          ],
+          "br": [
+            1.5748221638009878,
+            -3.214293378405943
+          ],
+          "half": 0.2864115410627218
+        },
+        {
+          "it": 200,
+          "solve": 20.259359200004837,
+          "ev": [
+            1.5120822034045234,
+            -3.2543488374851255
+          ],
+          "br": [
+            1.559274002371418,
+            -3.2166191583895705
+          ],
+          "half": 0.23589299461791569
+        },
+        {
+          "it": 225,
+          "solve": 22.72328700000071,
+          "ev": [
+            1.5121697621236672,
+            -3.2538710422700166
+          ],
+          "br": [
+            1.5561453683279225,
+            -3.222853721526465
+          ],
+          "half": 0.20831368596613029
+        },
+        {
+          "it": 250,
+          "solve": 25.183239600009983,
+          "ev": [
+            1.5113327721867944,
+            -3.254187232983284
+          ],
+          "br": [
+            1.546819853630115,
+            -3.230689051478706
+          ],
+          "half": 0.16384795263305238
+        },
+        {
+          "it": 275,
+          "solve": 27.620207400002982,
+          "ev": [
+            1.5108260000315616,
+            -3.254579690053264
+          ],
+          "br": [
+            1.5398823778429795,
+            -3.23593129809346
+          ],
+          "half": 0.13251324936450512
+        },
+        {
+          "it": 300,
+          "solve": 30.068341300007887,
+          "ev": [
+            1.5105271873714696,
+            -3.254953625271165
+          ],
+          "br": [
+            1.5352390004034222,
+            -3.23913509008735
+          ],
+          "half": 0.11258430059935481
+        },
+        {
+          "it": 325,
+          "solve": 32.50204079999821,
+          "ev": [
+            1.5104323951491867,
+            -3.2551318434512693
+          ],
+          "br": [
+            1.5318481387554987,
+            -3.2415093867470084
+          ],
+          "half": 0.09732833419603527
+        },
+        {
+          "it": 350,
+          "solve": 34.921254399989266,
+          "ev": [
+            1.5102951661695112,
+            -3.2553867389278848
+          ],
+          "br": [
+            1.5294327745749738,
+            -3.243606484332276
+          ],
+          "half": 0.08588295278075438
+        },
+        {
+          "it": 375,
+          "solve": 37.338438699996914,
+          "ev": [
+            1.5101188079062084,
+            -3.255623471212557
+          ],
+          "br": [
+            1.5269107178582184,
+            -3.2451621012963017
+          ],
+          "half": 0.07570355518962618
+        },
+        {
+          "it": 400,
+          "solve": 39.75922779999382,
+          "ev": [
+            1.509953887137915,
+            -3.255804127513669
+          ],
+          "br": [
+            1.5252035769263992,
+            -3.245963733708422
+          ],
+          "half": 0.06969467664925307
+        },
+        {
+          "it": 425,
+          "solve": 42.18404069999815,
+          "ev": [
+            1.5098876949119573,
+            -3.2558747181776875
+          ],
+          "br": [
+            1.5234864101111276,
+            -3.247092105931964
+          ],
+          "half": 0.062170354013593415
+        },
+        {
+          "it": 450,
+          "solve": 44.6775934999896,
+          "ev": [
+            1.5097569864313554,
+            -3.2560587421628147
+          ],
+          "br": [
+            1.522010684504647,
+            -3.2481832899265544
+          ],
+          "half": 0.05591430641542155
+        },
+        {
+          "it": 475,
+          "solve": 47.08428629998525,
+          "ev": [
+            1.5096177914903486,
+            -3.2562377764456056
+          ],
+          "br": [
+            1.5206821205615575,
+            -3.249152540035279
+          ],
+          "half": 0.0504154596709309
+        },
+        {
+          "it": 500,
+          "solve": 49.67868909997924,
+          "ev": [
+            1.5094580592609756,
+            -3.256395898105708
+          ],
+          "br": [
+            1.5196267357079858,
+            -3.24994385115371
+          ],
+          "half": 0.04616867610835524
+        }
+      ],
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "river_lookup_bytes_saved": 10118304,
+      "update_sha256": "821389e3e1b343d67a32f7c8f8e5826545213b01b003f9406b101537329a4235",
+      "train_jobs": 3571,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "showdown_batch_rows": 40960
+    },
+    "BIG2": {
+      "spot": "BIG2",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "passed",
+      "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 20.538,
+      "groups": 23,
+      "state_bytes": 5859722320,
+      "plan_bytes": 6710448372,
+      "budget_bytes": 9926066176,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "5b6f2bacb7a99239e5d4b84e30a5fb3866fdf9296c2ae591ea6240878a5b138c",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "seconds": 191.35831560000952,
+      "ratio": 9.317280923167276,
+      "audit": {
+        "ev": [
+          -0.8324654175627489,
+          0.24513442961190887
+        ],
+        "br": [
+          -0.8293127039862247,
+          0.24746317267166265
+        ],
+        "half": 0.049831423966163364,
+        "max_error_bb": 6.182850764702152e-08
+      },
+      "build": {
+        "source_sha256": "9e86267b5e08ed5961ebdf838e204da5c667c19eb162b6b1dff8d2d4c5f368cb",
+        "commit": "ae294bdfe072b89ce6c7aeb203acb709c24a97bf",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6869467136,
+        "local_floor": 6869467136,
+        "resident_samples": 3420
+      },
+      "owned": 6631048064,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.387188100008643,
+          "ev": [
+            -1.020058399523051,
+            0.38467650725885855
+          ],
+          "br": [
+            0.1961511803829028,
+            1.2883577059991247
+          ],
+          "half": 19.271734351329272
+        },
+        {
+          "it": 50,
+          "solve": 14.941101900010835,
+          "ev": [
+            -0.9180618378078923,
+            0.28983843997097636
+          ],
+          "br": [
+            -0.5809698041618282,
+            0.508165544734183
+          ],
+          "half": 5.049264894629734
+        },
+        {
+          "it": 75,
+          "solve": 22.454214000012144,
+          "ev": [
+            -0.875436056140786,
+            0.25720068401155105
+          ],
+          "br": [
+            -0.7443297709381855,
+            0.3601187642612232
+          ],
+          "half": 2.1274942313842966
+        },
+        {
+          "it": 100,
+          "solve": 30.152365600006306,
+          "ev": [
+            -0.8568382317277756,
+            0.2500181099221423
+          ],
+          "br": [
+            -0.7859039923375795,
+            0.3106098834109276
+          ],
+          "half": 1.1956910261725588
+        },
+        {
+          "it": 125,
+          "solve": 37.55209719999402,
+          "ev": [
+            -0.8464790952709952,
+            0.24707304443084332
+          ],
+          "br": [
+            -0.8012078108860305,
+            0.2897106494347842
+          ],
+          "half": 0.7991717217173228
+        },
+        {
+          "it": 150,
+          "solve": 44.91594669998449,
+          "ev": [
+            -0.8411672297862716,
+            0.2458377758028324
+          ],
+          "br": [
+            -0.8104526833867115,
+            0.27608546606661166
+          ],
+          "half": 0.554202151484903
+        },
+        {
+          "it": 175,
+          "solve": 52.29404469997098,
+          "ev": [
+            -0.8380895858730735,
+            0.24542563199871367
+          ],
+          "br": [
+            -0.815857273255143,
+            0.2681525640472924
+          ],
+          "half": 0.4087204060591742
+        },
+        {
+          "it": 200,
+          "solve": 59.64208999996481,
+          "ev": [
+            -0.8362308611826744,
+            0.24536576676386285
+          ],
+          "br": [
+            -0.8187025522810433,
+            0.26316631203131335
+          ],
+          "half": 0.321171401537106
+        },
+        {
+          "it": 225,
+          "solve": 67.00163709996559,
+          "ev": [
+            -0.8351414955870431,
+            0.24540792901689978
+          ],
+          "br": [
+            -0.8202164318227334,
+            0.25967163040486313
+          ],
+          "half": 0.2653524104752094
+        },
+        {
+          "it": 250,
+          "solve": 74.33775229996536,
+          "ev": [
+            -0.8346031641742563,
+            0.24535296504249665
+          ],
+          "br": [
+            -0.8212336798153383,
+            0.2592219062274726
+          ],
+          "half": 0.24762205039903532
+        },
+        {
+          "it": 275,
+          "solve": 81.69040179996227,
+          "ev": [
+            -0.8341103420178432,
+            0.24485421398910148
+          ],
+          "br": [
+            -0.8194147136653617,
+            0.262282455062932
+          ],
+          "half": 0.29203517660283673
+        },
+        {
+          "it": 300,
+          "solve": 89.03272129996913,
+          "ev": [
+            -0.8336520223024224,
+            0.2452065118707328
+          ],
+          "br": [
+            -0.8221092637168309,
+            0.2581629057174254
+          ],
+          "half": 0.22271956756621905
+        },
+        {
+          "it": 325,
+          "solve": 96.33310849996633,
+          "ev": [
+            -0.8332872497447771,
+            0.24536753159291524
+          ],
+          "br": [
+            -0.8237262640429792,
+            0.2558280005971093
+          ],
+          "half": 0.18201322459992658
+        },
+        {
+          "it": 350,
+          "solve": 103.62156199997116,
+          "ev": [
+            -0.8330134289387265,
+            0.24544987172461913
+          ],
+          "br": [
+            -0.8248571471678487,
+            0.25397948422954586
+          ],
+          "half": 0.15168994796185933
+        },
+        {
+          "it": 375,
+          "solve": 110.89956899997196,
+          "ev": [
+            -0.83289268211958,
+            0.24542096436400374
+          ],
+          "br": [
+            -0.8256208832836123,
+            0.25293031685191125
+          ],
+          "half": 0.13437410294432048
+        },
+        {
+          "it": 400,
+          "solve": 118.34245099997497,
+          "ev": [
+            -0.8328538683012987,
+            0.2454135921835552
+          ],
+          "br": [
+            -0.8263110714900439,
+            0.25164929742994196
+          ],
+          "half": 0.11616820052401414
+        },
+        {
+          "it": 425,
+          "solve": 125.77390899998136,
+          "ev": [
+            -0.8328204162201078,
+            0.24537694916246758
+          ],
+          "br": [
+            -0.82685934265348,
+            0.25072912410067455
+          ],
+          "half": 0.10284771368031595
+        },
+        {
+          "it": 450,
+          "solve": 133.09891879999486,
+          "ev": [
+            -0.832658590905667,
+            0.24546680803038767
+          ],
+          "br": [
+            -0.8273238542739976,
+            0.25082069365824483
+          ],
+          "half": 0.09716929326842316
+        },
+        {
+          "it": 475,
+          "solve": 140.44153789999837,
+          "ev": [
+            -0.8325607196909718,
+            0.2454567856698908
+          ],
+          "br": [
+            -0.8276864403245149,
+            0.25013749507764077
+          ],
+          "half": 0.08686353431097163
+        },
+        {
+          "it": 500,
+          "solve": 147.93079929999658,
+          "ev": [
+            -0.8325058282691934,
+            0.24542942566995563
+          ],
+          "br": [
+            -0.8279172646282079,
+            0.2495133940668109
+          ],
+          "half": 0.07884120034400674
+        },
+        {
+          "it": 525,
+          "solve": 155.22236909999629,
+          "ev": [
+            -0.8324982877513624,
+            0.2453676731324495
+          ],
+          "br": [
+            -0.8281817340672688,
+            0.24896246824745227
+          ],
+          "half": 0.07192135271905754
+        },
+        {
+          "it": 550,
+          "solve": 162.47499859999516,
+          "ev": [
+            -0.8324767586025645,
+            0.24532167235461944
+          ],
+          "br": [
+            -0.8283887557333119,
+            0.24856344189240923
+          ],
+          "half": 0.06663429460947597
+        },
+        {
+          "it": 575,
+          "solve": 169.69285049999598,
+          "ev": [
+            -0.8325012458044838,
+            0.2452478063730587
+          ],
+          "br": [
+            -0.8286735253645368,
+            0.2481865960966374
+          ],
+          "half": 0.061513728759325016
+        },
+        {
+          "it": 600,
+          "solve": 176.91263920000347,
+          "ev": [
+            -0.8324809439495141,
+            0.24521395093035203
+          ],
+          "br": [
+            -0.828883015425244,
+            0.24791985316325063
+          ],
+          "half": 0.057307552337897014
+        },
+        {
+          "it": 625,
+          "solve": 184.140161000003,
+          "ev": [
+            -0.8324701909901263,
+            0.24517531016084018
+          ],
+          "br": [
+            -0.829080310978898,
+            0.24769562304526432
+          ],
+          "half": 0.05372902632411318
+        },
+        {
+          "it": 650,
+          "solve": 191.35831560000952,
+          "ev": [
+            -0.8324654793912566,
+            0.24513441315138543
+          ],
+          "br": [
+            -0.8293127372832158,
+            0.24746314523351665
+          ],
+          "half": 0.049831583547018714
+        }
+      ],
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "river_lookup_bytes_saved": 25015872,
+      "update_sha256": "821389e3e1b343d67a32f7c8f8e5826545213b01b003f9406b101537329a4235",
+      "train_jobs": 2435,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "showdown_batch_rows": 40960
+    },
+    "SRP1": {
+      "spot": "SRP1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "passed",
+      "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 32.324,
+      "groups": 36,
+      "state_bytes": 6052723832,
+      "plan_bytes": 6776236992,
+      "budget_bytes": 9920823296,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "c5e9aa35fcbf6d0a6532f78f8ee2ca9204ddefe07a161c267873f4a915a92cb8",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "seconds": 289.06097609999415,
+      "ratio": 8.942611561068993,
+      "audit": {
+        "ev": [
+          -0.8587751472996529,
+          0.17646410858018588
+        ],
+        "br": [
+          -0.8555916926003577,
+          0.17856893882007036
+        ],
+        "half": 0.048075317628905954,
+        "max_error_bb": 3.332529885380353e-08
+      },
+      "build": {
+        "source_sha256": "9e86267b5e08ed5961ebdf838e204da5c667c19eb162b6b1dff8d2d4c5f368cb",
+        "commit": "ae294bdfe072b89ce6c7aeb203acb709c24a97bf",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 6993203200,
+        "local_floor": 6993203200,
+        "resident_samples": 4936
+      },
+      "owned": 6717022868,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 7.531681200009189,
+          "ev": [
+            -1.1447834563587798,
+            0.4275977882510568
+          ],
+          "br": [
+            0.2951092290333986,
+            1.4679054574427548
+          ],
+          "half": 22.54727595076251
+        },
+        {
+          "it": 50,
+          "solve": 15.34837590000825,
+          "ev": [
+            -0.953527207307158,
+            0.22837003503783382
+          ],
+          "br": [
+            -0.6319289636198352,
+            0.49112351883244953
+          ],
+          "half": 5.312288431653987
+        },
+        {
+          "it": 75,
+          "solve": 23.119052800015197,
+          "ev": [
+            -0.9084235124105092,
+            0.18640980738191198
+          ],
+          "br": [
+            -0.7772019331857105,
+            0.3193654835831412
+          ],
+          "half": 2.40161141296389
+        },
+        {
+          "it": 100,
+          "solve": 30.89162540002144,
+          "ev": [
+            -0.8882866437015315,
+            0.1786490944251552
+          ],
+          "br": [
+            -0.8125950036398234,
+            0.25810618539053637
+          ],
+          "half": 1.4104430093371756
+        },
+        {
+          "it": 125,
+          "solve": 38.53004030001466,
+          "ev": [
+            -0.8773462291179162,
+            0.175847245366893
+          ],
+          "br": [
+            -0.8277079585422699,
+            0.23469410911917232
+          ],
+          "half": 0.9862284938902328
+        },
+        {
+          "it": 150,
+          "solve": 46.14377480001713,
+          "ev": [
+            -0.8713620381558543,
+            0.17511228795799474
+          ],
+          "br": [
+            -0.8357576973887162,
+            0.2155119213875254
+          ],
+          "half": 0.6909452199697164
+        },
+        {
+          "it": 175,
+          "solve": 53.72914870001841,
+          "ev": [
+            -0.8679456562292642,
+            0.17514760370170024
+          ],
+          "br": [
+            -0.8389131804946404,
+            0.20698616389732183
+          ],
+          "half": 0.5533730539113223
+        },
+        {
+          "it": 200,
+          "solve": 61.317188400018495,
+          "ev": [
+            -0.8655462330419402,
+            0.17514979477014406
+          ],
+          "br": [
+            -0.8436099073530802,
+            0.19771632075277476
+          ],
+          "half": 0.40457137883173416
+        },
+        {
+          "it": 225,
+          "solve": 68.93819590001658,
+          "ev": [
+            -0.863797306510985,
+            0.17529738782647672
+          ],
+          "br": [
+            -0.8459456217942309,
+            0.19329951649555455
+          ],
+          "half": 0.32594375805301684
+        },
+        {
+          "it": 250,
+          "solve": 76.6186576000182,
+          "ev": [
+            -0.8625278312692164,
+            0.17547949981218622
+          ],
+          "br": [
+            -0.8476573330874732,
+            0.1893132120525017
+          ],
+          "half": 0.2609473674732612
+        },
+        {
+          "it": 275,
+          "solve": 84.28098980001232,
+          "ev": [
+            -0.8615178649661884,
+            0.17575044424474112
+          ],
+          "br": [
+            -0.8487559788333524,
+            0.1866212811828173
+          ],
+          "half": 0.2148429370082926
+        },
+        {
+          "it": 300,
+          "solve": 91.86928350001108,
+          "ev": [
+            -0.8608404502294923,
+            0.17596814413176765
+          ],
+          "br": [
+            -0.8497517409052395,
+            0.18481583032574606
+          ],
+          "half": 0.18123995925664707
+        },
+        {
+          "it": 325,
+          "solve": 99.40879560001486,
+          "ev": [
+            -0.8603613992057378,
+            0.17616449716890784
+          ],
+          "br": [
+            -0.8505391711188893,
+            0.18385404443948594
+          ],
+          "half": 0.1591979577947875
+        },
+        {
+          "it": 350,
+          "solve": 107.06244870001683,
+          "ev": [
+            -0.8616739219585047,
+            0.17595773757379787
+          ],
+          "br": [
+            -0.8393068574498304,
+            0.2102910581376811
+          ],
+          "half": 0.5154580461141595
+        },
+        {
+          "it": 375,
+          "solve": 114.96048440001323,
+          "ev": [
+            -0.8642872929431022,
+            0.17548798004087782
+          ],
+          "br": [
+            -0.8449797906296703,
+            0.20627827916277897
+          ],
+          "half": 0.45543455850302794
+        },
+        {
+          "it": 400,
+          "solve": 122.57561310000892,
+          "ev": [
+            -0.863630017392521,
+            0.17514030199005717
+          ],
+          "br": [
+            -0.8498705400719692,
+            0.19516766882885142
+          ],
+          "half": 0.30715312872132794
+        },
+        {
+          "it": 425,
+          "solve": 130.10192380001536,
+          "ev": [
+            -0.8621785573601968,
+            0.17527787349667445
+          ],
+          "br": [
+            -0.8517509972153553,
+            0.18923263220644462
+          ],
+          "half": 0.22165744413283314
+        },
+        {
+          "it": 450,
+          "solve": 137.63717140001245,
+          "ev": [
+            -0.8610243521543559,
+            0.17557146159211573
+          ],
+          "br": [
+            -0.8523457127119817,
+            0.18579824510409085
+          ],
+          "half": 0.17186748140317595
+        },
+        {
+          "it": 475,
+          "solve": 145.2347562000068,
+          "ev": [
+            -0.8602613872144497,
+            0.17585296817475432
+          ],
+          "br": [
+            -0.8526081475803057,
+            0.18377699762577898
+          ],
+          "half": 0.14161153713789687
+        },
+        {
+          "it": 500,
+          "solve": 152.8848057000141,
+          "ev": [
+            -0.8597318457370765,
+            0.17610542411058044
+          ],
+          "br": [
+            -0.8526932983870011,
+            0.18266582827467193
+          ],
+          "half": 0.12362683194697131
+        },
+        {
+          "it": 525,
+          "solve": 160.4166605000064,
+          "ev": [
+            -0.8594335948853764,
+            0.17626313424866175
+          ],
+          "br": [
+            -0.8528857113783735,
+            0.1820441059798945
+          ],
+          "half": 0.11208050216577842
+        },
+        {
+          "it": 550,
+          "solve": 168.0026426000113,
+          "ev": [
+            -0.8592160827430672,
+            0.17638812161380696
+          ],
+          "br": [
+            -0.8530317565661466,
+            0.18145604263685525
+          ],
+          "half": 0.1022931563633531
+        },
+        {
+          "it": 575,
+          "solve": 175.52550180000253,
+          "ev": [
+            -0.8593350517253526,
+            0.17636049335534515
+          ],
+          "br": [
+            -0.8541135382524874,
+            0.18281043055784202
+          ],
+          "half": 0.1061040970487466
+        },
+        {
+          "it": 600,
+          "solve": 183.19164399999136,
+          "ev": [
+            -0.8596420632476574,
+            0.1761117405161527
+          ],
+          "br": [
+            -0.853863946456538,
+            0.18342411010019244
+          ],
+          "half": 0.11900442159235582
+        },
+        {
+          "it": 625,
+          "solve": 190.80281259998446,
+          "ev": [
+            -0.8596972065507511,
+            0.1760336197820802
+          ],
+          "br": [
+            -0.8544786100500756,
+            0.18175552709278903
+          ],
+          "half": 0.09945912555803894
+        },
+        {
+          "it": 650,
+          "solve": 198.4284574999765,
+          "ev": [
+            -0.8595801756932927,
+            0.176038583193142
+          ],
+          "br": [
+            -0.8546744850053823,
+            0.18054914617248435
+          ],
+          "half": 0.08560230606593373
+        },
+        {
+          "it": 675,
+          "solve": 206.02950829998008,
+          "ev": [
+            -0.8593528249440832,
+            0.17611657805348385
+          ],
+          "br": [
+            -0.854494851808138,
+            0.1798406376998456
+          ],
+          "half": 0.07801847983915366
+        },
+        {
+          "it": 700,
+          "solve": 213.51851049998368,
+          "ev": [
+            -0.8591607158070868,
+            0.1762121581328276
+          ],
+          "br": [
+            -0.8543361337498756,
+            0.17944446745598788
+          ],
+          "half": 0.07324446709428581
+        },
+        {
+          "it": 725,
+          "solve": 220.93199459997413,
+          "ev": [
+            -0.8590249222004886,
+            0.1762981865936607
+          ],
+          "br": [
+            -0.854247560129593,
+            0.17936961671550744
+          ],
+          "half": 0.07135265629765793
+        },
+        {
+          "it": 750,
+          "solve": 228.39638269996794,
+          "ev": [
+            -0.8589640165223189,
+            0.17634083101659
+          ],
+          "br": [
+            -0.8543107031812851,
+            0.17929279879932994
+          ],
+          "half": 0.06913891930703393
+        },
+        {
+          "it": 775,
+          "solve": 235.80517299997155,
+          "ev": [
+            -0.858906141934584,
+            0.17638348639477805
+          ],
+          "br": [
+            -0.8543727114938163,
+            0.17927906890833065
+          ],
+          "half": 0.06753648140291184
+        },
+        {
+          "it": 800,
+          "solve": 243.20550019998336,
+          "ev": [
+            -0.8588835148034345,
+            0.17640157013252047
+          ],
+          "br": [
+            -0.8545305046893046,
+            0.17919303900084418
+          ],
+          "half": 0.06494980893139662
+        },
+        {
+          "it": 825,
+          "solve": 250.59320959998877,
+          "ev": [
+            -0.8588336621463697,
+            0.17643342335737336
+          ],
+          "br": [
+            -0.8546652950577475,
+            0.1791225486808025
+          ],
+          "half": 0.06234084010955781
+        },
+        {
+          "it": 850,
+          "solve": 258.14694649998273,
+          "ev": [
+            -0.8588432441582374,
+            0.1764293960527076
+          ],
+          "br": [
+            -0.8548859024322791,
+            0.17899143750644642
+          ],
+          "half": 0.05926711981542826
+        },
+        {
+          "it": 875,
+          "solve": 265.6431721999834,
+          "ev": [
+            -0.8588007235143528,
+            0.1764538949899322
+          ],
+          "br": [
+            -0.8550493398614288,
+            0.17890853373773863
+          ],
+          "half": 0.05641838546118519
+        },
+        {
+          "it": 900,
+          "solve": 273.14758739998797,
+          "ev": [
+            -0.8587846110653159,
+            0.17646069374138176
+          ],
+          "br": [
+            -0.8552263844209019,
+            0.17880662787853757
+          ],
+          "half": 0.05367418892336157
+        },
+        {
+          "it": 925,
+          "solve": 280.9834559999872,
+          "ev": [
+            -0.8587826319420331,
+            0.17646410596260903
+          ],
+          "br": [
+            -0.8554326134610691,
+            0.17867905222793973
+          ],
+          "half": 0.050590588602678566
+        },
+        {
+          "it": 950,
+          "solve": 289.06097609999415,
+          "ev": [
+            -0.858775179094899,
+            0.17646409102681254
+          ],
+          "br": [
+            -0.8555917259256566,
+            0.17856892517366135
+          ],
+          "half": 0.04807533923719283
+        }
+      ],
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "river_lookup_bytes_saved": 16605120,
+      "update_sha256": "821389e3e1b343d67a32f7c8f8e5826545213b01b003f9406b101537329a4235",
+      "train_jobs": 3787,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "showdown_batch_rows": 40960
+    },
+    "BIG1": {
+      "spot": "BIG1",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "passed",
+      "game_sha256": "25112a0b250362d21f05d7884b508ae01dec8d69a8b1c637109b2b294b04aba4",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 38.408,
+      "groups": 36,
+      "state_bytes": 7475838440,
+      "plan_bytes": 8262686252,
+      "budget_bytes": 9890197504,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "01e8939afe1f62e68b6ddce840e696cbc5440048da7f7f0453f6855214f10a95",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "iso_sha256": "bc626b53e3804cf077c7cb203106217c0d3b84372fb99e46da05f7806864bb75",
+      "seconds": 247.9035375999665,
+      "ratio": 6.454476609038911,
+      "audit": {
+        "ev": [
+          -1.1962332032545415,
+          0.5847978660148896
+        ],
+        "br": [
+          -1.1929038654412205,
+          0.5867719726258986
+        ],
+        "half": 0.048213131130273285,
+        "max_error_bb": 1.0020930263365813e-07
+      },
+      "build": {
+        "source_sha256": "9e86267b5e08ed5961ebdf838e204da5c667c19eb162b6b1dff8d2d4c5f368cb",
+        "commit": "ae294bdfe072b89ce6c7aeb203acb709c24a97bf",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 8486383616,
+        "local_floor": 8486383616,
+        "resident_samples": 4355
+      },
+      "owned": 8196630688,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 10.427251300003263,
+          "ev": [
+            -1.3642889657694643,
+            0.7493381042243047
+          ],
+          "br": [
+            -0.19372822926214733,
+            1.4986995596711352
+          ],
+          "half": 17.453838108674066
+        },
+        {
+          "it": 50,
+          "solve": 20.671436799995718,
+          "ev": [
+            -1.238960742564482,
+            0.623309319610872
+          ],
+          "br": [
+            -1.000970690533689,
+            0.8156010946292305
+          ],
+          "half": 3.911652973174104
+        },
+        {
+          "it": 75,
+          "solve": 30.892638399993302,
+          "ev": [
+            -1.2093865719386927,
+            0.5986120556178408
+          ],
+          "br": [
+            -1.111020924336725,
+            0.6922127333272831
+          ],
+          "half": 1.7451484119219083
+        },
+        {
+          "it": 100,
+          "solve": 40.96678759998758,
+          "ev": [
+            -1.1964456819181277,
+            0.5922857980660435
+          ],
+          "br": [
+            -1.1411976363225271,
+            0.6420894927076799
+          ],
+          "half": 0.9550158203385178
+        },
+        {
+          "it": 125,
+          "solve": 51.07648179998796,
+          "ev": [
+            -1.1915200926585385,
+            0.590556064764514
+          ],
+          "br": [
+            -1.153066874688535,
+            0.622009511413797
+          ],
+          "half": 0.6355151329026036
+        },
+        {
+          "it": 150,
+          "solve": 60.986176699982025,
+          "ev": [
+            -1.189100185372322,
+            0.5893933052545671
+          ],
+          "br": [
+            -1.16184329000441,
+            0.6133172702578438
+          ],
+          "half": 0.46528054882898756
+        },
+        {
+          "it": 175,
+          "solve": 70.98296899998968,
+          "ev": [
+            -1.1887599892621907,
+            0.5886941265210958
+          ],
+          "br": [
+            -1.1679008637626724,
+            0.6068258962079761
+          ],
+          "half": 0.3544626835127149
+        },
+        {
+          "it": 200,
+          "solve": 81.13564619998215,
+          "ev": [
+            -1.1879601050144049,
+            0.5879520324069376
+          ],
+          "br": [
+            -1.1551889770364931,
+            0.6203955060452717
+          ],
+          "half": 0.5928600146931438
+        },
+        {
+          "it": 225,
+          "solve": 91.37150279998605,
+          "ev": [
+            -1.1876331162809692,
+            0.5876308868422152
+          ],
+          "br": [
+            -1.1646682952794145,
+            0.6128309783137216
+          ],
+          "half": 0.43786284066419173
+        },
+        {
+          "it": 250,
+          "solve": 101.04271149999113,
+          "ev": [
+            -1.189101010387886,
+            0.5874339005527373
+          ],
+          "br": [
+            -1.1710241388553475,
+            0.6038317747117012
+          ],
+          "half": 0.31340677901365954
+        },
+        {
+          "it": 275,
+          "solve": 110.74818789998244,
+          "ev": [
+            -1.190831415776378,
+            0.5873706781700926
+          ],
+          "br": [
+            -1.1751370922513955,
+            0.5989147900306153
+          ],
+          "half": 0.24762213986822898
+        },
+        {
+          "it": 300,
+          "solve": 120.44477229997574,
+          "ev": [
+            -1.1923632790067547,
+            0.5870982349398246
+          ],
+          "br": [
+            -1.1788860229401796,
+            0.5957202530801716
+          ],
+          "half": 0.20090249279020034
+        },
+        {
+          "it": 325,
+          "solve": 130.241507299972,
+          "ev": [
+            -1.1935088889210121,
+            0.5866959319197118
+          ],
+          "br": [
+            -1.181962016991887,
+            0.5934728814216195
+          ],
+          "half": 0.16658019482757125
+        },
+        {
+          "it": 350,
+          "solve": 140.27074269996956,
+          "ev": [
+            -1.1942993160764865,
+            0.5862911950047116
+          ],
+          "br": [
+            -1.1844063050742089,
+            0.5918249794644955
+          ],
+          "half": 0.14024359510965095
+        },
+        {
+          "it": 375,
+          "solve": 150.08425259997603,
+          "ev": [
+            -1.1948326794756852,
+            0.585960586027561
+          ],
+          "br": [
+            -1.1864870524212383,
+            0.59065743345558
+          ],
+          "half": 0.11856794984059883
+        },
+        {
+          "it": 400,
+          "solve": 159.53064319997793,
+          "ev": [
+            -1.1951161506248953,
+            0.5857309817539725
+          ],
+          "br": [
+            -1.1883539497244844,
+            0.5900287356381884
+          ],
+          "half": 0.10054504349660669
+        },
+        {
+          "it": 425,
+          "solve": 169.27637529997446,
+          "ev": [
+            -1.1950087247380403,
+            0.585743809167936
+          ],
+          "br": [
+            -1.1879885123645293,
+            0.5917082521421233
+          ],
+          "half": 0.11804232134271207
+        },
+        {
+          "it": 450,
+          "solve": 178.82475499997963,
+          "ev": [
+            -1.194723702746337,
+            0.5858087579115632
+          ],
+          "br": [
+            -1.188159882026378,
+            0.5912192064968775
+          ],
+          "half": 0.10885699368430514
+        },
+        {
+          "it": 475,
+          "solve": 188.50596469997254,
+          "ev": [
+            -1.194856569582146,
+            0.5856872855174154
+          ],
+          "br": [
+            -1.1891668310869976,
+            0.5902276137665665
+          ],
+          "half": 0.09300060676635903
+        },
+        {
+          "it": 500,
+          "solve": 198.6301447999722,
+          "ev": [
+            -1.1951420962350212,
+            0.5855058609882294
+          ],
+          "br": [
+            -1.189948615327442,
+            0.589288302806648
+          ],
+          "half": 0.0815992975090718
+        },
+        {
+          "it": 525,
+          "solve": 208.40763239997614,
+          "ev": [
+            -1.1954368375596967,
+            0.5853155395307832
+          ],
+          "br": [
+            -1.1906745094385076,
+            0.5885094886540312
+          ],
+          "half": 0.0723297931312458
+        },
+        {
+          "it": 550,
+          "solve": 218.3711700999702,
+          "ev": [
+            -1.1956734548227492,
+            0.5851703771706015
+          ],
+          "br": [
+            -1.1913183188791197,
+            0.5879156354800432
+          ],
+          "half": 0.0645490386642845
+        },
+        {
+          "it": 575,
+          "solve": 228.363475799968,
+          "ev": [
+            -1.1959212707540914,
+            0.5850112554522792
+          ],
+          "br": [
+            -1.1919235031950228,
+            0.5874050355544026
+          ],
+          "half": 0.05810497873810897
+        },
+        {
+          "it": 600,
+          "solve": 238.33499629996368,
+          "ev": [
+            -1.196085561158548,
+            0.5848998168713723
+          ],
+          "br": [
+            -1.192454267667065,
+            0.5870379353422834
+          ],
+          "half": 0.05244919965812727
+        },
+        {
+          "it": 625,
+          "solve": 247.9035375999665,
+          "ev": [
+            -1.1962331075983166,
+            0.584797765805587
+          ],
+          "br": [
+            -1.192903820695722,
+            0.5867718886174988
+          ],
+          "half": 0.04821281558642163
+        }
+      ],
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "river_lookup_bytes_saved": 20448288,
+      "update_sha256": "821389e3e1b343d67a32f7c8f8e5826545213b01b003f9406b101537329a4235",
+      "train_jobs": 3787,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "showdown_batch_rows": 40960
+    },
+    "BIG3": {
+      "spot": "BIG3",
+      "format": "riverline-art8/1",
+      "features": [
+        "river",
+        "compact",
+        "iso",
+        "graph",
+        "fusion",
+        "prune",
+        "g2_dcfr",
+        "g3_scan",
+        "g3_terminal",
+        "g4_river",
+        "g4_update",
+        "g4_schedule"
+      ],
+      "algorithm": "alternating-dcfr-1.5-0-t8-over-tplus256pow4",
+      "storage": "alternating-dcfr-1.5-0-t8-over-tplus256pow4-f32-packed-e6m9-weyl/1",
+      "status": "passed",
+      "game_sha256": "869b89b76aa1f9771da2466f3159df4a26501be39474317e2d7e091d47a1775c",
+      "pack_sha256": "ac5ee0909521dbda079f9864682a198095f824fdd740804b62eebd35a958531b",
+      "reference_s": 50.274,
+      "groups": 49,
+      "state_bytes": 7839628208,
+      "plan_bytes": 8578903020,
+      "budget_bytes": 9888477184,
+      "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+      "driver_api": 13030,
+      "showdown_sha256": "f129b285f5876e3436a6d616c6972f18544f383ebe1012c84284376c88f12fa5",
+      "packed_sha256": "44521684368f95525edb60ec4d07e77db4d725d2cb7dd7586e9ea084f43f4c79",
+      "seconds": 263.5745181999664,
+      "ratio": 5.242760038985686,
+      "audit": {
+        "ev": [
+          -1.183956175697702,
+          0.6334722792930033
+        ],
+        "br": [
+          -1.1814583347827545,
+          0.6360834690991063
+        ],
+        "half": 0.046445733827730915,
+        "max_error_bb": 7.435851645531955e-08
+      },
+      "build": {
+        "source_sha256": "9e86267b5e08ed5961ebdf838e204da5c667c19eb162b6b1dff8d2d4c5f368cb",
+        "commit": "ae294bdfe072b89ce6c7aeb203acb709c24a97bf",
+        "python": "3.12.13"
+      },
+      "memory": {
+        "local_peak": 8842903552,
+        "local_floor": 8842903552,
+        "resident_samples": 4410
+      },
+      "owned": 8525328872,
+      "curve": [
+        {
+          "it": 25,
+          "solve": 10.620479899997008,
+          "ev": [
+            -1.385805727858978,
+            0.8034205411158136
+          ],
+          "br": [
+            -0.24901125550835815,
+            1.6144155758751506
+          ],
+          "half": 17.707177337363245
+        },
+        {
+          "it": 50,
+          "solve": 21.017986399994697,
+          "ev": [
+            -1.2445688923135925,
+            0.6666669472065976
+          ],
+          "br": [
+            -0.9686285516982793,
+            0.934483867132946
+          ],
+          "half": 4.943247823106015
+        },
+        {
+          "it": 75,
+          "solve": 31.182909399984055,
+          "ev": [
+            -1.2129880478807105,
+            0.6432604737928558
+          ],
+          "br": [
+            -1.1082945809954956,
+            0.7394071382199204
+          ],
+          "half": 1.8258193755661773
+        },
+        {
+          "it": 100,
+          "solve": 41.448713799982215,
+          "ev": [
+            -1.197282254229642,
+            0.6371317537412485
+          ],
+          "br": [
+            -1.1383407361940021,
+            0.6895230890140948
+          ],
+          "half": 1.0121168482589642
+        },
+        {
+          "it": 125,
+          "solve": 51.54987269997946,
+          "ev": [
+            -1.1925552731140905,
+            0.634546696020371
+          ],
+          "br": [
+            -1.1526892729563734,
+            0.6689502970200591
+          ],
+          "half": 0.6751781923400484
+        },
+        {
+          "it": 150,
+          "solve": 62.08697619997838,
+          "ev": [
+            -1.1900570869760179,
+            0.6338258975474099
+          ],
+          "br": [
+            -1.1618050980138321,
+            0.6602886183786887
+          ],
+          "half": 0.497406452667859
+        },
+        {
+          "it": 175,
+          "solve": 72.26219629996922,
+          "ev": [
+            -1.1885478888102652,
+            0.6336741041719968
+          ],
+          "br": [
+            -1.1676076338766554,
+            0.6531207706133094
+          ],
+          "half": 0.3671538306811126
+        },
+        {
+          "it": 200,
+          "solve": 82.19715039996663,
+          "ev": [
+            -1.1877168204730162,
+            0.6334630392286826
+          ],
+          "br": [
+            -1.1703422699263115,
+            0.6505564642484264
+          ],
+          "half": 0.3133452324222584
+        },
+        {
+          "it": 225,
+          "solve": 91.88424519996624,
+          "ev": [
+            -1.187017974194921,
+            0.6333895832808727
+          ],
+          "br": [
+            -1.1719774827469236,
+            0.6465914482292834
+          ],
+          "half": 0.25674869451280036
+        },
+        {
+          "it": 250,
+          "solve": 101.48805399997218,
+          "ev": [
+            -1.1864260055058695,
+            0.6333165291097521
+          ],
+          "br": [
+            -1.1726531673329423,
+            0.6438036699030698
+          ],
+          "half": 0.2205452633294989
+        },
+        {
+          "it": 275,
+          "solve": 111.7491237999784,
+          "ev": [
+            -1.1859893561220358,
+            0.6333077364774441
+          ],
+          "br": [
+            -1.1736719691143962,
+            0.6421601141457012
+          ],
+          "half": 0.1924524061445155
+        },
+        {
+          "it": 300,
+          "solve": 121.68409869997413,
+          "ev": [
+            -1.1856729846669045,
+            0.6333002794776197
+          ],
+          "br": [
+            -1.1748450132022943,
+            0.6410097401772902
+          ],
+          "half": 0.1685221105843702
+        },
+        {
+          "it": 325,
+          "solve": 131.96220249996986,
+          "ev": [
+            -1.1853633180139767,
+            0.633323653447111
+          ],
+          "br": [
+            -1.175939796797612,
+            0.6401214076854359
+          ],
+          "half": 0.14746614049717868
+        },
+        {
+          "it": 350,
+          "solve": 142.11831579996215,
+          "ev": [
+            -1.1851422094412583,
+            0.6333289814547609
+          ],
+          "br": [
+            -1.176838923240563,
+            0.6396324778042608
+          ],
+          "half": 0.1327889322745019
+        },
+        {
+          "it": 375,
+          "solve": 152.42020319995936,
+          "ev": [
+            -1.1849246118390895,
+            0.6333434542596339
+          ],
+          "br": [
+            -1.1777000452102953,
+            0.638850221871256
+          ],
+          "half": 0.11573940218560255
+        },
+        {
+          "it": 400,
+          "solve": 162.55748449996463,
+          "ev": [
+            -1.1847217841732185,
+            0.6333626302166124
+          ],
+          "br": [
+            -1.1783323108835002,
+            0.6382754595365618
+          ],
+          "half": 0.10274820554243357
+        },
+        {
+          "it": 425,
+          "solve": 172.92374339996604,
+          "ev": [
+            -1.1845623425657026,
+            0.6333732899907433
+          ],
+          "br": [
+            -1.1788431531518446,
+            0.6377452290318789
+          ],
+          "half": 0.09173753140903275
+        },
+        {
+          "it": 450,
+          "solve": 182.9245646999625,
+          "ev": [
+            -1.1844102926015052,
+            0.6333840470022264
+          ],
+          "br": [
+            -1.1793423229199302,
+            0.6375928972967277
+          ],
+          "half": 0.0843347270552393
+        },
+        {
+          "it": 475,
+          "solve": 193.23800079996,
+          "ev": [
+            -1.1843290851260244,
+            0.633392279165435
+          ],
+          "br": [
+            -1.1799413871400686,
+            0.6376153415787128
+          ],
+          "half": 0.0782796399930336
+        },
+        {
+          "it": 500,
+          "solve": 203.63498999996227,
+          "ev": [
+            -1.1842594187170763,
+            0.6334102308944116
+          ],
+          "br": [
+            -1.180344755242764,
+            0.6378635283978527
+          ],
+          "half": 0.07607237252503078
+        },
+        {
+          "it": 525,
+          "solve": 213.86591979995137,
+          "ev": [
+            -1.184237462120507,
+            0.6334099049678863
+          ],
+          "br": [
+            -1.1807281868275195,
+            0.6377829022858647
+          ],
+          "half": 0.07165702373605325
+        },
+        {
+          "it": 550,
+          "solve": 223.88144329994975,
+          "ev": [
+            -1.1841672604638438,
+            0.6334328023557397
+          ],
+          "br": [
+            -1.1808948983935579,
+            0.6376177649748056
+          ],
+          "half": 0.06779386081228896
+        },
+        {
+          "it": 575,
+          "solve": 233.74809049993928,
+          "ev": [
+            -1.1841556538001086,
+            0.633424505002284
+          ],
+          "br": [
+            -1.1811386278953535,
+            0.6371206285856731
+          ],
+          "half": 0.0610286317104015
+        },
+        {
+          "it": 600,
+          "solve": 243.72123059994192,
+          "ev": [
+            -1.1840815908885607,
+            0.6334499295318143
+          ],
+          "br": [
+            -1.1812655207893592,
+            0.636758735376415
+          ],
+          "half": 0.05568069039820161
+        },
+        {
+          "it": 625,
+          "solve": 253.57209349995537,
+          "ev": [
+            -1.1840162693588596,
+            0.6334637334711258
+          ],
+          "br": [
+            -1.181348552894807,
+            0.63636912144789
+          ],
+          "half": 0.05066458582560849
+        },
+        {
+          "it": 650,
+          "solve": 263.5745181999664,
+          "ev": [
+            -1.1839561416043118,
+            0.6334722893849741
+          ],
+          "br": [
+            -1.1814583004842596,
+            0.6360833947405898
+          ],
+          "half": 0.04644496796061775
+        }
+      ],
+      "terminal_fold_sha256": "1fa7f99082f741460bda9193d87aa1ba7a3ee0c11cc43eb9b3d1a8d702655dc6",
+      "river_lookup_bytes_saved": 15810144,
+      "update_sha256": "821389e3e1b343d67a32f7c8f8e5826545213b01b003f9406b101537329a4235",
+      "train_jobs": 5137,
+      "trunk_sha256": "eab11d8279be5d3f116180c21decffb1415a55e103d1c02bfb12733290f66589",
+      "fusion_sha256": "4cd890a95e661401e22ef6c6a72933719c94d160010775cdce21e1880a77501c",
+      "showdown_batch_rows": 40960
+    }
+  }
+}

@@ -14,7 +14,7 @@
 
 ## ART8 · Raked GPU solves / 含抽水 GPU 求解
 
-[G1](../../benchmarks/art8/README.md) · [G1 中文](../../benchmarks/art8/README.zh-CN.md) · [G2](../../benchmarks/art8/G2.md) · [G3](../../benchmarks/art8/G3.md). G1 covers all eight external inputs. G2 and G3 evaluate 3BP1 and BIG2 only. The solve clock stops at the first qualifying checkpoint, before offline replay and export. / G1 覆盖八组外部配置，G2 与 G3 只测 3BP1、BIG2。计时截至首次检查达标，独立复算与导出另计。
+[G4](../../benchmarks/art8/G4.md) · [G1](../../benchmarks/art8/README.md) · [G1 中文](../../benchmarks/art8/README.zh-CN.md) · [G2](../../benchmarks/art8/G2.md) · [G3](../../benchmarks/art8/G3.md). G1 and G4 cover all eight external inputs. G2 and G3 evaluate 3BP1 and BIG2 only. The solve clock stops at the first qualifying checkpoint, before offline replay and export. / G1 与 G4 覆盖八组外部配置，G2 与 G3 只测 3BP1、BIG2。计时截至首次检查达标，独立复算与导出另计。
 
 ## Earlier and proposed work / 历史与拟议工作
 
