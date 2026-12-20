@@ -37,7 +37,7 @@ UTF-8 无 BOM，最大 512 KiB。[JSON Schema](input.schema.json) 描述结构�
 | --- | --- |
 | `plan INPUT` | 输入摘要、组合数、节点数、双表、牌力、工作区、映射和描述符的字节预算。无 CUDA 调用。 |
 | `preflight INPUT` | 追加 CUDA 设备 UUID、驱动 API、CUDA 与 NVML 空闲字节。admission 为 estimated 时没有占用承诺。 |
-| `solve INPUT NEW.rlp [--rounds 256] [--cancel FILE]` | 在本进程重新预检和实际分配。返回 buildSha256、manifestSha256、gpu、memory、policyValidated、quality、totalSeconds 等。1 到 512 轮，固定跑满请求轮数。 |
+| `solve INPUT NEW.rlp [--rounds 256] [--cancel FILE]` | 在本进程重新预检和实际分配。返回 buildSha256、manifestSha256、gpu、memory、policyValidated、quality、totalSeconds 等。默认模式允许 1 到 512 轮并跑满请求轮数。可选停止规则见下文。 |
 | `open ARCHIVE.rlp [--manifest HASH]` | 校验尾部、输入、布局、长度、50 个策略段摘要和指定身份，返回存档摘要、大小和求解记录。 |
 | `query ARCHIVE.rlp PATH_JSON [--start 0] [--manifest HASH]` | 同样完整校验并返回一页，路径为产品 TurnPath 的动作序号与发牌数组，根为 []。 |
 
@@ -51,7 +51,7 @@ UTF-8 无 BOM，最大 512 KiB。[JSON Schema](input.schema.json) 描述结构�
 
 不传新参数时，原有 1–512 轮协议不变。显式指定 `--delay d`（1–512，严格小于总轮数）时，上限为 4096 轮，算法名为 `alternating-cfr-plus-delayed-linear-f32/1`。前 d 轮照常训练并保留遗憾表，在设备上清空平均表和线性计数器，后续权重为 t−d。两种算法的存档布局相同。旧版读取器会拒绝新算法。
 
-`--checkpoints 192,256` 指定严格递增、位于延迟之后、终点之前的检查轮次，终点自动加入。可选 `--target-half-pct 0.12` 在首个满足 0 ≤ GPU 半 NashConv ≤ 0.12% 根底池的检查点停止，`stopReason` 为 `gpu-checkpoint-target`，否则到达 `iteration-limit`。`schedule` 保留实际曲线和预设计划。该停止条件不替代独立验算，`quality` 仍为 `not-evaluated`。
+`--checkpoints 192,256` 指定严格递增、位于延迟之后、终点之前的检查轮次（例如与 `--rounds 384` 一起使用）。终点自动加入，合计最多 64 个检查点。可选 `--target-half-pct 0.12` 在首个满足 0 ≤ GPU 半 NashConv ≤ 0.12% 根底池的检查点停止，包括恰好在终点达标的情形。目标取值为 (0, 100]，单位为根底池的百分比。达标时 `stopReason` 为 `gpu-checkpoint-target`。无目标或无检查点达标时，跑满请求轮数并记录 `iteration-limit`。`schedule` 保留实际曲线和预设计划。该停止条件不替代独立验算，`quality` 仍为 `not-evaluated`。
 
 `--dcfr`（1–4096 轮，与非零延迟互斥）使用 [Brown 与 Sandholm 的折扣形式](https://arxiv.org/abs/1809.04040)。交替更新，保留带符号的遗憾值，匹配策略时只取正部。每轮 t 加入本轮即时遗憾后，正值乘 t^1.5/(t^1.5+1)，负值乘 1/2。平均表先乘 ((t−1)/t)² 再加本轮自身到达乘策略，归一化后等价于 t² 权重。两张常驻表均为 FP32。算法名 `alternating-dcfr-1.5-0-2-f32/1` 与两种 CFR+ 区分，不能用旧算法名读回。指令变换见 [discount.py](discount.py)，仍只加载随仓的 PTX。
 
@@ -63,4 +63,4 @@ UTF-8 无 BOM，最大 512 KiB。[JSON Schema](input.schema.json) 描述结构�
 
 `query` 返回决策、机会或终态。动作对象给出 kind 和适用的 toCbb、jam，序号从 0 开始。机会节点列出 deals。决策页按行动席返回最多 100 个连续原始组合，包括已被发牌阻挡的行。阻挡行 strategy 为 null，其余归一化，累计量全零时均匀。reach 是自身权重乘路径行动频率，compatibleMass 是未撞牌的对手到达质量。absoluteReach 另含公共发牌概率。可供产品读取三街策略，不包含 StudyBundle 要求的逐手 equity、actionEv 和对象索引，不能直接登记为 `riverline-hu-study/1`。
 
-每段落盘后复读并比对 SHA-256，检查所有策略累计量为有限、非负且不超过轮次线性权重和。policyValidated 表示这些检查已通过。gpu 中的根 EV 和 BR 来自最后的 CUDA 检查点，单位为 bb。quality 固定为 not-evaluated，stopReason 为 iteration-limit。产品不能据此标记收敛达标。gpu.train_s 只含训练提交与同步，totalSeconds 从命令开始处理至成功提交，含准备、训练、GPU 检查、读回、归档与完整性校验，不含解释器启动及之后的重开。
+每段落盘后复读并比对 SHA-256，检查所有策略累计量为有限、非负且不超过实际累计轮数的线性权重和。`policyValidated` 表示这些检查已通过。`gpu` 中的根 EV 和 BR 来自最后一次实际执行的 CUDA 检查点，单位为 bb。`stopReason` 记录上述停止原因，`quality` 固定为 `not-evaluated`。产品须依独立验算判定收敛。`gpu.train_s` 只含训练提交与同步，`totalSeconds` 从命令开始处理至成功提交，含准备、训练、GPU 检查、读回、归档与完整性校验，不含解释器启动及之后的重开。

@@ -102,5 +102,51 @@
       "reproduction": "public_data_replot_historical_binary_required"
     }
   ],
-  "presentation_revision": "287cbc3074efff77e893c0eeae0b76d18754cced"
+  "presentation_revision": "287cbc3074efff77e893c0eeae0b76d18754cced",
+  "research_stages": [
+    {
+      "id": "W1",
+      "status": "fixed_work_measurement",
+      "report": "benchmarks/tts/W2.md",
+      "data": ["benchmarks/tts/results/w2.json"],
+      "scope": "Fused showdown with V-01 differential checks and a fixed 32-round ABBA comparison. The reported elapsed time includes archive and reopen audit."
+    },
+    {
+      "id": "W2",
+      "status": "fixed_work_measurement",
+      "report": "benchmarks/tts/W2.md",
+      "data": ["benchmarks/tts/results/w2.json"],
+      "scope": "Second-flop fixed 32-round comparisons and separate CUPTI attribution. Candidate width is limited by the observed wide-case regressions."
+    },
+    {
+      "id": "W3",
+      "status": "first_query_with_capped_attempt",
+      "report": "benchmarks/tts/README.md",
+      "data": ["benchmarks/tts/results/measurements.json"],
+      "figures": ["benchmarks/tts/results/convergence.svg"],
+      "scope": "First query after reopen with independent FP64 verification on one development flop. The 0.03% deep run reached the round cap above its target."
+    },
+    {
+      "id": "W4",
+      "status": "paired_first_query",
+      "report": "benchmarks/tts/w4/README.md",
+      "data": ["benchmarks/tts/w4/results/measurements.json"],
+      "figures": ["benchmarks/tts/w4/results/elapsed.svg"],
+      "scope": "ABBA first-query timings after the 0.1% quality gate on two development flops. Neither reached 30 seconds. Propagation timings did not establish a speedup."
+    },
+    {
+      "id": "W5",
+      "status": "convergence_diagnostic",
+      "report": "research/README.md",
+      "data": ["research/results/w5.json"],
+      "scope": "Dense checkpoint replay on one development flop. Both configurations rebounded at round 203. Extra audits change the timing boundary."
+    },
+    {
+      "id": "W6",
+      "status": "candidate_screening",
+      "report": "research/README.md",
+      "data": ["research/results/w6.json"],
+      "scope": "Branch diagnostics, a two-flop dynamic discount screen, and a two-round graph replay screen. The graph candidate missed its performance criterion. Defaults stayed unchanged."
+    }
+  ]
 }

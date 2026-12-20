@@ -1,4 +1,19 @@
-# Riverline 自研内核：研究证据和迁移闸门
+# Historical evidence / 历史证据
+
+[Current W4 benchmark / 现行 W4 基准](tts/w4/README.md) · [Benchmark atlas](README.md) · [中文图集](README.zh-CN.md)
+
+## CUDA history / CUDA 沿革
+
+| Record / 记录 | Evidence boundary / 证据边界 |
+| --- | --- |
+| [River primitives](../docs/research/cuda-river-experiments.md) | Independent terminal and one-step checks. / 独立终局和单步检查。 |
+| [December 12 restricted three-street tree](GPU-WIDE-THREE-STREET-20261212.md) · [中文](GPU-WIDE-THREE-STREET-20261212.zh-CN.md) | Forced first check for OOP on every street. / 每街 OOP 首次强制过牌。 |
+| [Capacity and jam correction](GPU-CAPACITY-LEDGER-20261212.md) · [中文](GPU-CAPACITY-LEDGER-20261212.zh-CN.md) | Corrected legal menus, estimates and one measured board. / 校正合法菜单、估算及单牌面实测。 |
+| [December 13 expansion](GPU-EXPANSION-STAGE-20261213.md) · [中文](GPU-EXPANSION-STAGE-20261213.zh-CN.md) | Conditional subtree and expanded-tree runs with different timing boundaries. / 条件子树和扩展树试跑，计时口径不同。 |
+| [Device-resident two-size baseline](resident_two/README.en.md) · [中文](resident_two/README.md) | Historical 2.35M-node three-street result with 8.775 GiB measured peak. / 历史 235 万节点三街记录，峰值 8.775 GiB。 |
+| [Host spill proposal](GPU-HOST-SPILL-DESIGN.zh-CN.md) · [GPU execution proposal](https://github.com/tyRant-yun/riverline-solver/blob/6641b6186a31a0c5e12037615836cd4935eb2230/docs/research/GPU-FIRST-EXECUTION.md) | Designs and planned gates. / 设计与拟议验收。 |
+
+## Early CPU and product-path evidence / 早期自研内核与产品试验
 
 > 历史参考记录。旧 CPU/产品构建基于 `b-inary/postflop-solver@9d1509f`，不是上游原版跑分。旧线衍生 CUDA 单独归类。见[对照组身份](BASELINES.md)与[现行图集](README.zh-CN.md)。
 

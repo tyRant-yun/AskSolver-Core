@@ -1,13 +1,74 @@
 
 import io
+import json
 import os
 import tempfile
 import unittest
+from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import reader
+from game import ALGORITHM, DCFR, DELAYED, FORMAT, VERSION, STREETS, Game, Tree
+
+
+class ArchiveMetadata(unittest.TestCase):
+    def test_footer_bytes(self):
+        data = b'{"format":"riverline-resident-policy/1"}'
+        digest = sha256(data)
+        fp = io.BytesIO()
+        self.assertEqual(reader.write_manifest(fp, data), digest.hexdigest())
+        self.assertEqual(
+            fp.getvalue(),
+            data + digest.digest() + len(data).to_bytes(8, "little") + b"RLFP32V1",
+        )
+
+    def test_reopen_legacy_and_research_metadata(self):
+        spec = dict(
+            format=VERSION, board=["2c", "3c", "4c"], pot=200, stack=9000, minBet=100,
+            ranges=[{"AsAh": 1}, {"KsKh": 1}],
+            streetMenus={s: [{"bet": "", "raise": ""}] * 2 for s in STREETS},
+        )
+        raw = json.dumps(spec)
+        game = Game(spec)
+        tree = Tree(game)
+        tree.layouts(game.masks, game.cards)
+        banks = [bytes(4 * n) for n in reader.bank_sizes(tree)]
+        for algorithm, delay, rounds, accepted in (
+            (ALGORITHM, None, 512, True),
+            (ALGORITHM, None, 513, False),
+            (DELAYED, 512, 4096, True),
+            (DELAYED, 512, 512, False),
+            (DELAYED, False, 512, False),
+            (DCFR, 0, 4096, True),
+            (DCFR, 1, 4096, False),
+            (DCFR, 0, 4097, False),
+        ):
+            with self.subTest(algorithm=algorithm, delay=delay, rounds=rounds):
+                summary = dict(
+                    inputSha256=sha256(raw.encode()).hexdigest(), algorithm=algorithm,
+                    publicNodes=tree.nodes, handCounts=game.widths, fp32TableBytes=tree.state,
+                    gpu=dict(rounds=rounds, nodes=tree.nodes),
+                    memory=dict(resident_samples=1),
+                    policyValidated=True, quality="not-evaluated", contextVerified=True,
+                )
+                if delay is not None:
+                    summary["schedule"] = dict(delay=delay)
+                manifest = json.dumps(dict(
+                    format=FORMAT, outcome="complete", input=raw, summary=summary,
+                    banks=[sha256(bank).hexdigest() for bank in banks],
+                )).encode()
+                digest = sha256(manifest)
+                fp = io.BytesIO(b"".join(banks) + manifest + digest.digest()
+                                + len(manifest).to_bytes(8, "little") + b"RLFP32V1")
+                if accepted:
+                    g, t, opened = reader.metadata(fp, digest.hexdigest())
+                    self.assertEqual(opened["algorithm"], algorithm)
+                    self.assertEqual(reader.query(fp, g, t, [], 0)["rows"][0]["strategy"], [1.0])
+                else:
+                    with self.assertRaisesRegex(ValueError, "inconsistent archive"):
+                        reader.metadata(fp, digest.hexdigest())
 
 
 class ReaderSession(unittest.TestCase):

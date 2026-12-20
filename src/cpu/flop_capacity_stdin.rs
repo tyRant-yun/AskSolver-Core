@@ -9,8 +9,9 @@ use riverline_river_cpu::{
 use std::io::{Read, Write};
 
 const MAX_FRAME: usize = 256 * 1024;
+type Ranges = [Vec<([u8; 2], f64)>; 2];
 
-fn fields(input: impl Read) -> Result<Vec<String>, String> {
+fn fields(input: impl Read) -> Result<[String; 9], String> {
     let mut bytes = Vec::new();
     input
         .take((MAX_FRAME + 1) as u64)
@@ -30,14 +31,16 @@ fn fields(input: impl Read) -> Result<Vec<String>, String> {
         return Err("invalid capacity frame header".into());
     }
     let fields: Vec<_> = lines.map(str::to_owned).collect();
-    if fields.len() != 9
-        || fields.iter().enumerate().any(|(i, s)| {
-            s.is_empty() || s.len() > if [4, 5].contains(&i) { 96 * 1024 } else { 4096 }
-        })
+    if fields
+        .iter()
+        .enumerate()
+        .any(|(i, s)| s.is_empty() || s.len() > if [4, 5].contains(&i) { 96 * 1024 } else { 4096 })
     {
         return Err("invalid capacity field count or length".into());
     }
-    Ok(fields)
+    fields
+        .try_into()
+        .map_err(|_| "invalid capacity field count or length".into())
 }
 
 pub(crate) fn run(input: impl Read, out: &mut impl Write) -> Result<(), String> {
@@ -110,10 +113,21 @@ pub(crate) fn uniform(input: impl Read, out: &mut impl Write) -> Result<(), Stri
         v.best_response[1],v.half_nashconv).map_err(|e|e.to_string())
 }
 
-fn review_input(fields: &[String]) -> Result<(FlopTree, [Vec<([u8; 2], f64)>; 2]), String> {
-    let [board, pot, stack, minimum, oop, ip, flop, turn, river] = fields else {
-        return Err("invalid review frame".into());
-    };
+fn review_input(fields: &[String; 9]) -> Result<(FlopTree, Ranges), String> {
+    build_input(
+        fields,
+        200_000,
+        "invalid uniform review amount",
+        "invalid uniform review range width",
+    )
+}
+
+fn build_input(
+    [board, pot, stack, minimum, oop, ip, flop, turn, river]: &[String; 9],
+    node_limit: usize,
+    amount_error: &str,
+    range_error: &str,
+) -> Result<(FlopTree, Ranges), String> {
     let ids: [u8; 3] = board
         .split(',')
         .map(card)
@@ -124,15 +138,21 @@ fn review_input(fields: &[String]) -> Result<(FlopTree, [Vec<([u8; 2], f64)>; 2]
         s.parse::<u32>()
             .ok()
             .filter(|n| *n <= 1_000_000)
-            .ok_or("invalid uniform review amount")
+            .ok_or(amount_error)
     };
     let (pot, stack, minimum) = (parse(pot)?, parse(stack)?, parse(minimum)?);
     let ranges = [postflop_args::range(oop)?, postflop_args::range(ip)?];
     if ranges.iter().any(|r| r.len() > 1326) {
-        return Err("invalid uniform review range width".into());
+        return Err(range_error.into());
     }
     let rules = |s| postflop_args::street(s, pot, stack, minimum);
-    let model = FlopTree::build(ids, &rules(flop)?, &rules(turn)?, &rules(river)?, 200_000)?;
+    let model = FlopTree::build(
+        ids,
+        &rules(flop)?,
+        &rules(turn)?,
+        &rules(river)?,
+        node_limit,
+    )?;
     Ok((model, ranges))
 }
 
@@ -142,33 +162,11 @@ pub(crate) fn compact(input: impl Read, out: &mut impl Write) -> Result<(), Stri
 
 fn census(input: impl Read, out: &mut impl Write, compact: bool) -> Result<(), String> {
     let fields = fields(input)?;
-    let [board, pot, stack, minimum, oop, ip, flop, turn, river] = fields.as_slice() else {
-        return Err("invalid capacity frame fields".into());
-    };
-    let card_ids: [u8; 3] = board
-        .split(',')
-        .map(card)
-        .collect::<Result<Vec<_>, _>>()?
-        .try_into()
-        .map_err(|_| "expected three board cards")?;
-    let amount = |s: &str| {
-        s.parse::<u32>()
-            .ok()
-            .filter(|v| *v <= 1_000_000)
-            .ok_or_else(|| "invalid capacity amount".to_owned())
-    };
-    let [pot, stack, min] = [amount(pot)?, amount(stack)?, amount(minimum)?];
-    let ranges = [postflop_args::range(oop)?, postflop_args::range(ip)?];
-    if ranges.iter().any(|r| r.len() > 1326) {
-        return Err("capacity range exceeds physical combo count".into());
-    }
-    let rules = |s| postflop_args::street(s, pot, stack, min);
-    let tree = FlopTree::build(
-        card_ids,
-        &rules(flop)?,
-        &rules(turn)?,
-        &rules(river)?,
+    let (tree, ranges) = build_input(
+        &fields,
         if compact { 100_000_000 } else { 250_000 },
+        "invalid capacity amount",
+        "capacity range exceeds physical combo count",
     )?;
     let tiles = compact
         .then(|| diagnose_compact_capacity(&tree, [&ranges[0], &ranges[1]]))

@@ -4,7 +4,7 @@
 
 Under which workloads can CUDA produce a verified, queryable result sooner than CPU, and what happens when the route cannot run safely? Keep mathematics, speed, and usable GPU solving as three separate gates. A kernel smoke test, a CPU fallback, and a correct end-to-end CUDA solve are distinct outcomes.
 
-This is an acceptance specification. Actual evidence is linked in the [benchmark atlas](README.md). The [locked CPU/CUDA cases](HEAD-TO-HEAD.md) define matched workloads, and the [baseline key](BASELINES.md) distinguishes upstream, wrapper, and independent paths.
+This specification includes proposed application routing and fallback. The [standalone Windows worker](../cuda/README.md) requires an explicit GPU solve. See [W4](tts/w4/README.md) for verified three-street measurements and the [benchmark atlas](README.md) for earlier evidence. The [locked CPU/CUDA cases](HEAD-TO-HEAD.md) define matched workloads, and the [baseline key](BASELINES.md) distinguishes upstream, wrapper, and independent paths.
 
 ## What to run
 

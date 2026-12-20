@@ -15,15 +15,12 @@ from uuid import UUID, uuid4
 import audit
 from build import DLL
 from game import (
-    ALGORITHM,
     DCFR,
-    DELAYED,
     FORMAT,
     HERE,
     LIMIT,
-    MAGIC,
-    MAX_ROUNDS,
-    MAX_DELAYED,
+    MAX_CHECKPOINTS,
+    MAX_TIMEOUT_SECONDS,
     RESERVE,
     RUNTIME,
     Game,
@@ -31,9 +28,16 @@ from game import (
     check,
     integer,
     loads,
+    policy_algorithm,
+    round_limit,
+    valid_delay,
 )
+from reader import ARCHIVE_SUFFIX, write_manifest
 
 PROTOCOL = "riverline-cuda-worker/1"
+DEFAULT_ROUNDS = 256
+DEFAULT_TIMEOUT_SECONDS = 600
+MAX_INPUT_BYTES = 512 * 1024
 
 
 class Cancelled(Exception):
@@ -106,6 +110,32 @@ def plan(game, t, cap):
     )
 
 
+def checkpoint_schedule(args):
+    check(not (args.dcfr and args.delay), "cannot delay DCFR")
+    integer(args.rounds, round_limit(args.delay, args.dcfr))
+    check(valid_delay(args.delay, args.rounds), "bad delay")
+    schedule = [int(x) for x in args.checkpoints.split(",")] if args.checkpoints else []
+    schedule.append(args.rounds)
+    check(
+        len(schedule) <= MAX_CHECKPOINTS and min(schedule) > args.delay
+        and schedule == sorted(set(schedule)),
+        "bad checkpoint schedule",
+    )
+    if args.target_half_pct is not None:
+        check(0 < args.target_half_pct <= 100, "bad stopping target")
+    return schedule
+
+
+def run_checkpoints(solver, schedule, target):
+    curve = []
+    for until in schedule:
+        record = solver.run(until)
+        curve.append(record)
+        if target is not None and 0 <= record["half_pct"] <= target:
+            return curve, "gpu-checkpoint-target"
+    return curve, "iteration-limit"
+
+
 def execute(args, cleanup):
     start = now()
 
@@ -116,8 +146,8 @@ def execute(args, cleanup):
             raise TimeoutError("deadline exceeded")
 
     poll()
-    integer(args.timeout, 86400)
-    check(args.input.stat().st_size <= 512 * 1024, "oversize request")
+    integer(args.timeout, MAX_TIMEOUT_SECONDS)
+    check(args.input.stat().st_size <= MAX_INPUT_BYTES, "oversize request")
     raw = args.input.read_bytes()
     game = Game(loads(raw.decode("utf-8")))
     t = Tree(game)
@@ -130,18 +160,10 @@ def execute(args, cleanup):
     from training import Engine, Solver
 
     if args.cmd == "solve":
-        check(not (args.dcfr and args.delay), "cannot delay DCFR")
-        integer(args.rounds, MAX_DELAYED if args.delay or args.dcfr else MAX_ROUNDS)
-        check(0 <= args.delay <= MAX_ROUNDS and args.delay < args.rounds, "bad delay")
-        schedule = [int(x) for x in args.checkpoints.split(",")] if args.checkpoints else []
-        schedule.append(args.rounds)
-        check(len(schedule) <= 64 and min(schedule) > args.delay and
-              schedule == sorted(set(schedule)), "bad checkpoint schedule")
-        if args.target_half_pct is not None:
-            check(0 < args.target_half_pct <= 100, "bad stopping target")
+        schedule = checkpoint_schedule(args)
         check(sys.platform == "win32", "Windows x64 required")
         check(
-            args.out.suffix == ".rlp" and not args.out.exists(),
+            args.out.suffix == ARCHIVE_SUFFIX and not args.out.exists(),
             "new .rlp destination required",
         )
         stage = args.out.with_name(uuid4().hex + ".partial")
@@ -162,7 +184,8 @@ def execute(args, cleanup):
         t.layouts(game.masks, game.cards)
         ranks = audit.Ranks(game)
         summary.update(
-            buildSha256=build_hash(), algorithm=DCFR if args.dcfr else DELAYED if args.delay else ALGORITHM,
+            buildSha256=build_hash(),
+            algorithm=policy_algorithm(args.delay, DCFR if args.dcfr else None),
             workerPid=os.getpid()
         )
         e = Engine(game, ranks, m, d, dcfr=args.dcfr)
@@ -179,14 +202,8 @@ def execute(args, cleanup):
                 d.check_context()
                 if args.delay:
                     solver.delay_average(args.delay)
-                curve = []
-                reason = "iteration-limit"
-                for until in schedule:
-                    record = solver.run(until)
-                    curve.append(record)
-                    if args.target_half_pct is not None and 0 <= record["half_pct"] <= args.target_half_pct:
-                        reason = "gpu-checkpoint-target"
-                        break
+                curve, reason = run_checkpoints(solver, schedule, args.target_half_pct)
+                record = curve[-1]
                 if args.dcfr or args.delay or args.checkpoints or args.target_half_pct is not None:
                     summary["schedule"] = dict(delay=args.delay, limit=args.rounds,
                                                targetHalfPct=args.target_half_pct,
@@ -235,12 +252,7 @@ def execute(args, cleanup):
                 summary=summary,
             )
         )
-        fp.write(
-            manifest
-            + sha256(manifest).digest()
-            + len(manifest).to_bytes(8, "little")
-            + MAGIC
-        )
+        manifest_sha = write_manifest(fp, manifest)
         fp.flush()
         os.fsync(fp.fileno())
     # Windows rename is atomic within the directory and refuses existing files.
@@ -250,7 +262,7 @@ def execute(args, cleanup):
     cleanup.pop_all()
     return dict(
         **summary,
-        manifestSha256=sha256(manifest).hexdigest(),
+        manifestSha256=manifest_sha,
         totalSeconds=now() - start,
     )
 
@@ -263,10 +275,10 @@ def main():
         p.add_argument("input", type=Path)
         p.add_argument("--cap", type=int, default=LIMIT)
         p.add_argument("--cancel", type=Path)
-        p.add_argument("--timeout", type=int, default=600)
+        p.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT_SECONDS)
         if cmd == "solve":
             p.add_argument("out", type=Path)
-            p.add_argument("--rounds", type=int, default=256)
+            p.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS)
             p.add_argument("--trace", type=Path, help="optional new NVML/PDH CSV gzip file")
             p.add_argument("--delay", type=int, default=0)
             p.add_argument("--dcfr", action="store_true", help="alternating DCFR(1.5, 0, 2)")

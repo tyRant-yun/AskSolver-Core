@@ -15,11 +15,12 @@ class Rejected(RuntimeError):
     pass
 
 
-def worker(args, receipt, timeout=120):
-    cmd = [sys.executable, "-B", str(WORKER / "worker.py"), *map(str, args)]
+def worker(args, receipt, timeout=120, *, script=None, process_env=None):
+    script = WORKER / "worker.py" if script is None else script
+    cmd = [sys.executable, "-B", str(script), *map(str, args)]
     start = now()
     try:
-        p = subprocess.run(cmd, capture_output=True, timeout=timeout)
+        p = subprocess.run(cmd, capture_output=True, timeout=timeout, env=process_env)
         row = json.loads(p.stdout)
         check(
             row["protocol"] == "riverline-cuda-worker/1"
@@ -52,7 +53,11 @@ def solve(
     cap=10 << 30,
     timeout=3600,
     cancel=None,
+    call_worker=None,
+    read_metadata=None,
 ):
+    if call_worker is None:
+        call_worker = worker
     start = now()
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=False)
@@ -74,7 +79,7 @@ def solve(
         params = ["--cap", cap, "--timeout", timeout]
         if cancel is not None:
             params.extend(["--cancel", cancel])
-        pre = worker(["preflight", request, *params], folder / "preflight.json")
+        pre = call_worker(["preflight", request, *params], folder / "preflight.json")
         check(
             pre["admission"] == "estimated" and pre["inputSha256"] == digest(request),
             "preflight input",
@@ -82,7 +87,7 @@ def solve(
         start_worker = now()
         status["preflight_s"] = start_worker - start
         trace = folder / "residency.csv.gz"
-        result = worker(
+        result = call_worker(
             ["solve", request, archive, "--trace", trace, *params, *schedule],
             manifest,
             timeout + 60,
@@ -102,7 +107,8 @@ def solve(
         from evaluate import evaluate
 
         audit, rows = evaluate(
-            archive, result["manifestSha256"], scan=scan, workers=workers
+            archive, result["manifestSha256"], scan=scan, workers=workers,
+            read_metadata=read_metadata,
         )
         write(folder / "audit.json", audit)
         if scan:

@@ -1,6 +1,7 @@
 """Synthetic coverage of the W4 comparison and failure handling."""
 
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -16,6 +17,27 @@ def sample(board, label, seconds, rounds, passed=True):
 
 
 class Pairing(unittest.TestCase):
+    def test_launcher_defaults_match_independent_review(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "w4"))
+        from paired import ORDER, one
+        from framework.experiment_config import load, w4_checkpoints
+        from framework.tts_run import synthetic_input
+        from menus import build_input
+
+        config = load()
+        self.assertEqual(tuple(config["boards"]), w4.BOARDS)
+        self.assertEqual(tuple(ORDER), w4.LABELS)
+        self.assertEqual(tuple(ORDER.values()), (2, 3, 3, 2))
+        self.assertEqual(w4_checkpoints(config), w4.POINTS)
+        self.assertEqual(config["comparison_target_pct"], w4.TARGET)
+        for name, cards in config["boards"].items():
+            with self.subTest(name=name):
+                self.assertEqual(build_input(*synthetic_input(cards)), w4.spec(name))
+        with patch("paired.tts.run") as run:
+            one(Path("trial"), "8h7d2c-B1", config)
+        run.assert_called_once_with(Path("trial/8h7d2c-B1"), w4.TARGET, 3,
+                                    config=config, board_name="8h7d2c", points=w4.POINTS)
+
     def test_pairs_and_miss(self):
         board = "Qs9s4h"
         runs = dict(A1=sample(board, "A1", 100, 448)[1],

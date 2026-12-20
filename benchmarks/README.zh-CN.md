@@ -1,30 +1,14 @@
 # Riverline Solver 性能研究
 
-[W1–W4 阶段研究](tts/STAGE.md) · [W3 精度检查点](tts/README.md) · [W4 首查配对结果](tts/w4/README.md)
+[English](README.md) · **简体中文** · [项目首页](../README.zh-CN.md)
 
+## 发布三街基准
 
-[双尺度三街全显存基线](resident_two/README.md) · [此前 GPU 扩展阶段](GPU-EXPANSION-STAGE-20261213.zh-CN.md)
+先看 [W4 达标首查配对](tts/w4/README.md)，其中有两张牌面的实测、公开证据复核和硬件重测步骤。[W1–W4 阶段记录](tts/STAGE.md)串起固定工作量、精度检查点和首查对照。
 
-[English](README.md) · **简体中文** · [项目首页](../README.zh-CN.md) · [对照组定义](BASELINES.md)
+比较速度前，匹配物理手牌及权重、底池、后手、合法行动与精度。按各自边界测量训练、验算、写档、重开和首个可用查询。基于上游的归档 CPU 对照构建、自研 CPU 和 CUDA 构建分别保留身份。[同树对照](HEAD-TO-HEAD.md) · [基准方法](PROTOCOL.md) · [对照组身份](BASELINES.md)
 
-[宽范围三街 CUDA 研究](GPU-WIDE-THREE-STREET-20261212.zh-CN.md)：显存布局、终局算子、同条件容量与收敛，以及结论边界。
-
-[下注树容量校正与存档台账](GPU-CAPACITY-LEDGER-20261212.zh-CN.md)：校正 OOP 菜单、低 SPR 全下，并区分实测、估算与存档成本。
-
-
-## 研究问题
-
-在**同一棵翻后行动树、同一精度**下，自研 Solver 能否更快把可查询的策略交给用户，或者用更少的内存？这里研究的是两名玩家仍有资格争夺底池的无限注德州翻后求解。只看迭代速度会漏掉收敛差异；只看求解结束会漏掉存档和查询；只看缩小后的树则改变了问题本身。
-
-**现有证据：** 有局部验算与遍历的提速，也有小河牌研究的延迟改善；尚不能据此宣称自研 Solver 在宽范围大树上更快，或 GPU 已经端到端胜过 CPU。
-
-## 背景和方法
-
-本文的 **Postflop Solver 对照组**是 Riverline 基于开源 `b-inary/postflop-solver@9d1509f` 封装的历史 CPU 构建，不是上游原版二进制。自研 CPU、历史 CUDA 和当前独立 CUDA 实验也分别记录，不跨组拼倍率。
-
-比较前固定公共牌、双方实体手牌及权重、底池、有效筹码、下注与加注菜单、筹码舍入和发牌规则。达标指标用**半 NashConv**，即双方各自对冻结对手策略做最佳响应时，收益增量之和的一半。1 cbb = 0.01 bb；例如 20 bb 底池的 0.1% 是 2 cbb。只有在同一质量门槛下，才比较训练、落盘、重开和首次可查询的耗时；超时和拒绝照实保留。
-
-[完整对照协议](HEAD-TO-HEAD.md) · [基准方法](PROTOCOL.md) · [研究索引](../docs/research/README.md)
+下方图集保留早期测量。[历史证据索引](RESEARCH-RESULTS.md)提供产品探针、CUDA 常驻容量和实验设计入口。
 
 <a id="先看四张图"></a>
 

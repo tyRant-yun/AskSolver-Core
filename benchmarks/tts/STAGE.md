@@ -1,8 +1,10 @@
 # W1–W4 · 三街达标首查 / Three-street time to first query
 
+[W4 发布基准 / Published benchmark](w4/README.md) · [W5、W6 后续研究 / Follow-up research](../../research/README.md)
+
 ## 结论
 
-W4 在两张 671×451 合成开发牌上固定 W2 训练图，以根底池 0.1% 同树半 NashConv、独立 CPU FP64 复验及实际重开后的首个根查询为终点。每张牌按 A1 B1 B2 A2 运行，A 为 γ=2，B 为 γ=3，每种配置各两次。
+W4 在 RTX 4070 SUPER 上固定 W2 训练图。两张合成开发牌均为 671×451 个组合、20 bb 根底池、90 bb 有效后手和 1,150,908 个公共节点，GPU 进程本地峰值约 4,369 MiB。以根底池 0.1% 同树半 NashConv、独立 CPU FP64 复验及实际重开后的首个根查询为终点。每张牌按 A1 B1 B2 A2 运行，A 为 γ=2，B 为 γ=3，每种配置各两次。
 
 | 公共牌 | γ=2 平均秒 | γ=3 平均秒 | 耗时降幅 | γ=3 达标轮数 |
 | --- | ---: | ---: | ---: | ---: |
@@ -33,7 +35,7 @@ python -B benchmarks/tts/w4/analyze.py
 
 ## English summary
 
-W4 measured time to a verified first root query on two synthetic development flops. The W2 training graph was fixed. Success required same-tree half NashConv at or below 0.1% of the root pot, independent CPU FP64 verification, and a query after reopening the archive. Each flop used ABBA ordering with two runs per setting. Moving from γ=2 to γ=3 reduced mean elapsed time from 121.36 s to 106.09 s on Q♠ 9♠ 4♥ and from 75.74 s to 66.39 s on 8♥ 7♦ 2♣. Only the latter met 90 s. Both missed 30 s. The propagation experiment established numerical agreement on the tested cases. Its disturbed timings did not establish a speedup.
+W4 measured time to a verified first root query on two synthetic development flops on an RTX 4070 SUPER. Each used 671×451 combinations, a 20 bb pot, 90 bb effective stacks, and 1,150,908 public nodes. Peak local GPU process memory was about 4,369 MiB. The W2 training graph was fixed. Success required same-tree half NashConv at or below 0.1% of the root pot, independent CPU FP64 verification, and a query after reopening the archive. Each flop used ABBA ordering with two runs per setting. Moving from γ=2 to γ=3 reduced mean elapsed time from 121.36 s to 106.09 s on Q♠ 9♠ 4♥ and from 75.74 s to 66.39 s on 8♥ 7♦ 2♣. Only the latter met 90 s. Both missed 30 s. The propagation experiment established numerical agreement on the tested cases. Its disturbed timings did not establish a speedup.
 
 Read the [fixed-work diagnostics](W2.md), [W3 working paper](paper.zh-CN.md), or [W4 working paper](w4/paper.zh-CN.md). Use the commands above to verify the published data offline. For a new Windows CUDA run start with the [W3 setup](README.md#从源码复现) and continue with the [W4 reproduction steps](w4/README.md#从源码重测).
 

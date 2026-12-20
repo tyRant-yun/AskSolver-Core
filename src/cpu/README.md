@@ -12,6 +12,8 @@
 | Improve the policy | [Factored trainer](flop_factored_train.rs), [guarded turn trial](turn_factored_trial.rs) | Freeze the policy for the current update. Counterfactual values carry opponent action reach; average strategy weights use own reach and compatible base mass. |
 | Export and validate | [River wire](EXPORT.md), [turn/flop checks](TURN.md), [independent oracle](../../tests/oracle/RIVER-CROSSCHECK.md) | A successful process exit, native target, valid TSV and independent replay are separate checks. |
 
+The [flop capacity frame](flop_capacity_stdin.rs) supplies the same board, amounts, weighted ranges and street menus to the census, uniform audit and wide progress commands. Each caller supplies its tree ceiling. Wide progress also checks its own bank budget before constructing the trainer.
+
 ## Change and measure one thing at a time
 
 Run [Reproduce](../../README.md#reproduce) for native build and tests. Use [CPU regressions](tests/) for legal topology and small reference policies, then the independent reader on the emitted bytes. Only a matched tree, same quality target, same output boundary and timed phases justify a speed ratio; see [benchmark identities](../../benchmarks/BASELINES.md).

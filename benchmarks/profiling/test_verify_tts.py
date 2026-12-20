@@ -3,6 +3,7 @@
 from copy import deepcopy
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
@@ -105,7 +106,7 @@ class Timing(unittest.TestCase):
                 timing(tts | edit, status, audit)
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURE = ROOT.parent / "I-01/target/w2-board/A1"
+FIXTURE = Path(os.environ.get("RIVERLINE_EVIDENCE_ROOT", ROOT / "target")) / "w2-board/A1"
 
 
 @unittest.skipUnless((FIXTURE / "residency.csv.gz").exists(), "optional W2 metadata")

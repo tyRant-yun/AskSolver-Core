@@ -8,11 +8,7 @@ import os
 
 from audit import bank_sizes
 from game import (
-    ALGORITHM,
     DCFR,
-    DELAYED,
-    MAX_DELAYED,
-    MAX_ROUNDS,
     DECK,
     FORMAT,
     MAGIC,
@@ -23,17 +19,35 @@ from game import (
     exact,
     joint,
     loads,
+    policy_algorithm,
+    round_limit,
+    valid_delay,
 )
+
+
+ARCHIVE_SUFFIX = ".rlp"
+MANIFEST_DIGEST_BYTES = sha256().digest_size
+MANIFEST_LENGTH_BYTES = 8
+FOOTER_BYTES = MANIFEST_DIGEST_BYTES + MANIFEST_LENGTH_BYTES + len(MAGIC)
+
+
+def write_manifest(fp, data):
+    """Append the archive trailer and return the identity used by readers."""
+    digest = sha256(data).digest()
+    fp.write(data + digest + len(data).to_bytes(MANIFEST_LENGTH_BYTES, "little") + MAGIC)
+    return digest.hex()
 
 
 def metadata(fp, expected):
     end = fp.seek(0, 2)
-    check(end >= 48, "missing commit footer")
-    fp.seek(end - 48)
-    digest = fp.read(32)
-    size = int.from_bytes(fp.read(8), "little")
-    check(fp.read(8) == MAGIC and 0 < size <= min(end - 48, 2**22), "invalid footer")
-    fp.seek(end - 48 - size)
+    check(end >= FOOTER_BYTES, "missing commit footer")
+    footer_start = end - FOOTER_BYTES
+    fp.seek(footer_start)
+    digest = fp.read(MANIFEST_DIGEST_BYTES)
+    size = int.from_bytes(fp.read(MANIFEST_LENGTH_BYTES), "little")
+    check(fp.read(len(MAGIC)) == MAGIC and 0 < size <= min(footer_start, 2**22), "invalid footer")
+    manifest_start = footer_start - size
+    fp.seek(manifest_start)
     data = fp.read(size)
     check(sha256(data).digest() == digest, "manifest checksum mismatch")
     check(expected is None or digest.hex() == expected, "unexpected manifest")
@@ -51,25 +65,24 @@ def metadata(fp, expected):
     rounds = summary["gpu"]["rounds"]
     dcfr = summary["algorithm"] == DCFR
     check(
-        type(delay) is int and 0 <= delay <= MAX_ROUNDS
-        and type(rounds) is int and delay < rounds <= (MAX_DELAYED if delay or dcfr else MAX_ROUNDS)
+        type(rounds) is int and valid_delay(delay, rounds)
+        and rounds <= round_limit(delay, dcfr)
         and (not dcfr or delay == 0)
-        and summary["algorithm"] == (DCFR if dcfr else DELAYED if delay else ALGORITHM)
+        and summary["algorithm"] == policy_algorithm(delay, DCFR if dcfr else None)
         and summary["publicNodes"] == t.nodes
         and summary["handCounts"] == game.widths
         and summary["fp32TableBytes"] == t.state
         and summary["gpu"]["nodes"] == t.nodes
-        and summary["gpu"]["rounds"] > 0
         and summary["memory"]["resident_samples"] > 0
         and summary.get("policyValidated") is True
         and summary["quality"] == "not-evaluated"
         and summary["contextVerified"] is True
-        and end - 48 - size == t.state // 2,
+        and manifest_start == t.state // 2,
         "inconsistent archive",
     )
     t.layouts(game.masks, game.cards)
     fp.seek(0)
-    check(len(m["banks"]) == 50, "missing banks")
+    check(len(m["banks"]) == 1 + len(game.cards), "missing banks")
     for count, checksum in zip(bank_sizes(t), m["banks"], strict=True):
         h = sha256()
         left = 4 * count
@@ -195,7 +208,7 @@ def query(fp, game, t, path, start):
 
 
 def reopen(args):
-    check(args.archive.suffix == ".rlp", "expected committed .rlp")
+    check(args.archive.suffix == ARCHIVE_SUFFIX, "expected committed .rlp")
     with args.archive.open("rb") as fp:
         game, t, summary = metadata(fp, args.manifest)
         if args.cmd == "open":
@@ -244,7 +257,7 @@ def open_session_archive(path):
 
 def serve(args, stdin, emit):
     """One immutable, hash-pinned archive and a sequential read-only session."""
-    check(args.archive.suffix == ".rlp", "expected committed .rlp")
+    check(args.archive.suffix == ARCHIVE_SUFFIX, "expected committed .rlp")
     check(
         len(args.manifest) == 64
         and all(c in "0123456789abcdef" for c in args.manifest),

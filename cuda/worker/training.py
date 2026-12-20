@@ -8,7 +8,7 @@ from itertools import combinations
 from time import perf_counter as now
 
 from driver import F, P, Q, ScheduledStream, U, Z, call
-from game import HERE, MAX_DELAYED, MAX_ROUNDS, MIB, check, joint
+from game import HERE, MAX_ROUNDS, MIB, check, joint, round_limit
 
 
 def ptr(p, b):
@@ -412,7 +412,7 @@ class Solver:
         return fw, ow, terms, bw, upd
 
     def _advance(self, until):
-        limit = MAX_DELAYED if self.delay or self.e.dcfr else MAX_ROUNDS
+        limit = round_limit(self.delay, self.e.dcfr)
         check(limit >= until > self.rounds, "rounds")
         while self.rounds < until:
             n = min(until - self.rounds, 2)

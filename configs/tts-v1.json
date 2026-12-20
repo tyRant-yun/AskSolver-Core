@@ -1,0 +1,18 @@
+{
+  "schema": "riverline-tts-experiment/1",
+  "boards": {
+    "Qs9s4h": ["Qs", "9s", "4h"],
+    "8h7d2c": ["8h", "7d", "2c"]
+  },
+  "primary_board": "Qs9s4h",
+  "base_checkpoints": [64, 96, 128, 160, 192, 224, 256, 288, 320, 384, 448, 512, 576, 640, 704, 768],
+  "extra_checkpoints": [464, 480, 496],
+  "w4_extra_checkpoints": [352, 416, 544],
+  "fixed_checkpoints": [16, 32],
+  "targets_pct": [0.5, 0.1, 0.03],
+  "comparison_target_pct": 0.1,
+  "budget_s": 90,
+  "budget_rounds": 384,
+  "timeout_s": 600,
+  "disk_reserve_gib": 6
+}
