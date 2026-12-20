@@ -1,0 +1,121 @@
+"""CPU-only streaming producer for a verified worker RLP. See STREAM-EVAL.md."""
+from ctypes import CDLL, c_int, c_void_p
+from functools import cache
+from hashlib import sha256
+from itertools import combinations
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+
+@cache
+def _library():
+    # Link just the worker's host hand scorer. No CUDA, driver or training imports.
+    source = Path(__file__).resolve().with_suffix(".cpp")
+    root = source.parents[1]
+    scorer = root / "cuda/worker/native.cpp"
+    directory = root / "target/study"
+    directory.mkdir(parents=True, exist_ok=True)
+    flags = ["-std=c++20", "-O3", "-ffp-contract=off", "-Wall", "-Wextra", "-Werror", "-shared"]
+    flags += ["-static"] if os.name == "nt" else ["-fPIC", "-D__declspec(x)="]
+    version = sha256(source.read_bytes() + scorer.read_bytes() + repr(flags).encode()).hexdigest()
+    path = directory / ("stream-" + version + (".dll" if os.name == "nt" else ".so"))
+    stamp = path.with_suffix(".sha256")
+    if not (path.exists() and stamp.exists() and stamp.read_text() == sha256(path.read_bytes()).hexdigest()):
+        with TemporaryDirectory(dir=directory) as tmp:
+            built = Path(tmp) / path.name
+            subprocess.run(["g++", *flags, source, scorer, "-o", built], check=True)
+            built.replace(path)
+            stamp.write_text(sha256(path.read_bytes()).hexdigest())
+    lib = CDLL(str(path))
+    lib.evaluate_bank.argtypes = [c_int] * 6 + [c_void_p] * 11
+    lib.evaluate_bank.restype = c_int
+    return lib
+
+
+def _template(tree, trunk):
+    nodes, edges = [], []
+    start = 0 if trunk else tree.ntrunk
+    frontier = {i: j for j, (i, _, _) in enumerate(tree.frontier)}
+    out = 0
+    for i, n in enumerate(tree.trunk if trunk else tree.group):
+        offset = frontier[i] if trunk and n.kind == "c" else n.offset
+        nodes.append((ord(n.kind), n.seat, n.card + 1, int(2 * n.amount),
+                      len(edges), len(n.edges), offset, out))
+        edges.extend((move, child - start) for move, child in n.edges)
+        if n.kind == "d":
+            out += len(n.edges) * tree.widths[n.seat]
+    assert out == tree.units[0 if trunk else 1]
+    return np.asarray(nodes, dtype="<i4"), np.asarray(edges, dtype="<i4")
+
+
+def _frontier(game, tree, raw):
+    """Propagate the two independent flop reach vectors, excluding chance."""
+    reach = {0: list(map(np.asarray, game.weights))}
+    for i, node in enumerate(tree.trunk):
+        if node.kind == "d":
+            seat = node.seat
+            k, width = len(node.edges), game.widths[seat]
+            values = raw[node.offset:node.offset + k * width].reshape(k, width).astype(float)
+            total = values.sum(axis=0)
+            mix = np.divide(values, total, out=np.full_like(values, 1 / k), where=total > 0)
+            for p, (_, j) in zip(mix, node.edges, strict=True):
+                child = reach[i].copy()
+                child[seat] = child[seat] * p
+                reach[j] = child
+            del reach[i]
+    return np.array([np.concatenate(reach[i]) for i, _, _ in tree.frontier], dtype="<f8")
+
+
+def _read(fp, count):
+    raw = np.fromfile(fp, "<f4", count=count)
+    if len(raw) != count or not np.isfinite(raw).all() or np.any(raw < 0):
+        raise ValueError("invalid or truncated policy bank")
+    return raw
+
+
+def evaluate(fp, game, tree):
+    """After reader.metadata(fp, digest), yield (group, values, strategy, action_ev).
+
+    Groups 1..49, then flop trunk 0. All arrays are contiguous little-endian
+    FP32. values[node, 0=display bb/1=equity, seat0 then seat1]. Flat action
+    arrays follow template decisions, then actions, then physical actor hands.
+    Strategy holds raw worker accumulators with zero padding for blocked
+    hands. Normalize live rows in FP64, falling back to uniform for zero sums.
+    The owner keeps the verified handle open and checks file identity.
+    """
+    lib = _library()
+    fp.seek(0)
+    top = _read(fp, tree.units[0])
+    weights = _frontier(game, tree, top)
+    starts = np.array([tree.trunk[i].edges[0][1] - tree.ntrunk
+                       for i, _, _ in tree.frontier], dtype="<i4")
+    sums = np.zeros_like(weights)
+    hands = np.array([*game.masks[0], *game.masks[1]], dtype="<u8")
+    flop = sum(1 << k for k in game.board)
+    group_template = _template(tree, False)
+
+    def run(trunk, raw, boards, nodes, edges, reach):
+        values = np.empty((len(nodes), 2, len(hands)), dtype="<f4")
+        strategy = np.empty(tree.units[0 if trunk else 1], dtype="<f4")
+        action_ev = np.empty_like(strategy)
+        arrays = (nodes, edges, starts, hands, np.array(boards, dtype="<u8"),
+                  reach, raw, sums, values, strategy, action_ev)
+        status = lib.evaluate_bank(*game.widths, int(trunk), len(nodes), len(starts), len(raw),
+                                   *(x.ctypes.data for x in arrays))
+        if status:
+            raise ValueError("stream evaluation failed: inconsistent layout or allocation failure")
+        return values, strategy, action_ev
+
+    for group, turn in enumerate(game.cards, 1):
+        dead = flop | (1 << turn)
+        boards = [dead] + [dead | (1 << r) for r in game.cards if r != turn]
+        raw = _read(fp, tree.infos[group - 1][0])
+        yield group, *run(False, raw, boards, *group_template, weights)
+        del raw
+    boards = [flop] + [flop | (1 << a) | (1 << b) for a, b in combinations(game.cards, 2)]
+    root = np.array([*game.weights[0], *game.weights[1]], dtype="<f8")
+    yield 0, *run(True, top, boards, *_template(tree, True), root)

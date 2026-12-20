@@ -1,0 +1,140 @@
+"""Host-only differential tests against the explicit pairwise Study oracle."""
+from hashlib import sha256
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+import numpy as np
+
+from study.evaluate import reports
+from study.rlp import _reader, load
+from study.store import open_study
+from study.stream import produce
+from study.stream_eval import evaluate
+from study.test_evaluate import spot
+
+
+def fixture(path, spec, *, uniform=False):
+    reader = _reader(None)
+    game = reader.Game(spec)
+    tree = reader.Tree(game)
+    tree.layouts(game.masks, game.cards)
+    data = json.dumps(spec)
+    summary = dict(inputSha256=sha256(data.encode()).hexdigest(), algorithm=reader.DCFR,
+                   publicNodes=tree.nodes, handCounts=game.widths, fp32TableBytes=tree.state,
+                   gpu=dict(rounds=20, nodes=tree.nodes), memory=dict(resident_samples=1),
+                   policyValidated=True, quality="not-evaluated", contextVerified=True)
+    rng = np.random.default_rng(751)
+    banks = []
+    with path.open("wb") as fp:
+        for n in reader.bank_sizes(tree):
+            bank = rng.integers(0, 1 if uniform else 5, n).astype("<f4").tobytes()
+            banks.append(sha256(bank).hexdigest())
+            fp.write(bank)
+        manifest = dict(format=reader.FORMAT, outcome="complete", input=data,
+                        banks=banks, summary=summary)
+        return reader.write_manifest(fp, json.dumps(manifest).encode())
+
+
+def positions(reader, game, tree):
+    # Walk public edges independent of the producer's flattened descriptors.
+    offsets = {}
+    for section, start in ((tree.trunk, 0), (tree.group, tree.ntrunk)):
+        offset = 0
+        for i, node in enumerate(section, start):
+            if node.kind == "d":
+                offsets[i] = offset
+                offset += game.widths[node.seat] * len(node.edges)
+    paths = {}
+
+    def visit(i, group, path, cards):
+        j = i - tree.ntrunk if group else i
+        node = (tree.group if group else tree.trunk)[j]
+        paths[path] = (group, j, offsets.get(i))
+        if node.kind == "c":
+            for k, card in enumerate(cards):
+                child = node.edges[k if group else 0][1]
+                visit(child, group or k + 1, path + (reader.DECK[card],),
+                      [c for c in cards if c != card])
+        else:
+            for k, (_, child) in enumerate(node.edges):
+                visit(child, group, path + (k,), cards)
+
+    visit(0, 0, (), game.cards)
+    return paths
+
+
+class StreamEvaluation(unittest.TestCase):
+    def test_complete_three_street_oracle(self):
+        spec = spot("jam")
+        spec["streetMenus"]["flop"][0]["bet"] = "jam"
+        spec["streetMenus"]["turn"][1]["bet"] = "jam"
+        spec["pot"] = 201
+        spec["ranges"] = [{"AcAd": 1, "9sAs": .5, "QcQd": .3},
+                          {"AcAd": 1, "KcKd": .25, "AcKh": .5, "8h8s": .7}]
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "test.rlp"
+            manifest = fixture(path, spec)
+            reader = _reader(None)
+            with reader.open_session_archive(path) as fp:
+                game, tree, _ = reader.metadata(fp, manifest)
+                fp.seek(7)
+                banks = {}
+                for group, values, mix, ev in evaluate(fp, game, tree):
+                    for x in (values, mix, ev):
+                        self.assertTrue(x.flags.c_contiguous and x.dtype == "<f4" and np.isfinite(x).all())
+                    banks[group] = values, mix, ev
+            self.assertEqual(list(banks), [*range(1, 50), 0])
+            paths = positions(reader, game, tree)
+            self.assertEqual(len(paths), tree.nodes)
+            seen_unused = False
+            for report in reports(*load(path, manifest, max_nodes=25000)):
+                path_key = tuple(report["path"])
+                group, j, offset = paths.pop(path_key)
+                values, mix, actions = banks[group]
+                for s, rows in enumerate(report["rows"]):
+                    for i, row in enumerate(rows):
+                        c = i + (game.widths[0] if s else 0)
+                        for k, key in enumerate(("ev", "eq")):
+                            if row[key] is not None:
+                                self.assertAlmostEqual(float(values[j, k, c]), row[key],
+                                                       delta=1e-6, msg=(path_key, s, i, key))
+                        if report["actor"] != s:
+                            continue
+                        k = len(report["actions"])
+                        raw = mix[offset:offset + k*len(rows)].reshape(k, len(rows))[:, i]
+                        if row["strategy"] is None:
+                            self.assertFalse(raw.any())
+                            continue
+                        total = sum(map(float, raw))
+                        for a, p in enumerate(row["strategy"]):
+                            ix = offset + a * len(rows) + i
+                            self.assertEqual(float(raw[a]) / total if total else 1/k, p)
+                            if row["actionEv"] is not None:
+                                expect = row["actionEv"][a]
+                                seen_unused |= p == 0 and abs(expect) > 1e-5
+                                self.assertAlmostEqual(float(actions[ix]), expect,
+                                                       delta=1e-6, msg=(path_key, i, a))
+            self.assertTrue(seen_unused)
+            self.assertFalse(paths)
+
+    def test_short_jam_when_only_tiny_opponent_is_compatible(self):
+        # All accumulators zero, so every live action is uniform. AcKh
+        # blocks AcAd and masks the tiny KcKd weight in a naive subtraction.
+        spec = spot("50%")
+        spec.update(stack=150, ranges=[{"AcAd": 1, "QcQd": 1},
+                                      {"AcKh": 1, "KcKd": 2**-90}])
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "test.rlp"
+            digest = fixture(path, spec, uniform=True)
+            archive = path.with_suffix(".rls")
+            receipt = produce(path, digest, archive)
+            # Check to 2d 2h, bet 100, short jam to 150. AA wins the
+            # 500 cbb pot after calling 50. Folding pays zero.
+            with open_study(archive, receipt["manifestSha256"]) as study:
+                page = study.page([0, 0, "2d", 0, 0, "2h", 1, 2], 0)
+                row = next(r for r in page["rows"] if r["combo"] == "AcAd")
+                self.assertEqual(row["eq"], 1)
+                self.assertEqual(row["ev"], 2.25)
+                self.assertEqual(row["actionEv"], [0, 4.5])

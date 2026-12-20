@@ -4,6 +4,8 @@
 
 worker 在 Windows x64 上通过驱动 API 构建和执行翻后训练图，可重新打开归档并读取逐手策略。训练需 NVIDIA CUDA 驱动与 NVML。原生牌力 DLL 需要支持 C++20 的 UCRT64 g++。worker 使用 Python 3.11+ 标准库，归档读取和查询无需 GPU。
 
+[GPU NodeLock](NODELOCK.md) 提供独立的完整三街约束训练入口，支持手工逐手锁、Study 生成的 EV 整行锁及固定参考权重的总频率约束。原 `worker.py solve` 仍按[无锁协议](PROTOCOL.md)运行。
+
 以下是公开小局的 CPU 检查。构建只生成主机 DLL。硬件测试由 `RUN_CUDA=1` 显式启用。
 
 ~~~powershell

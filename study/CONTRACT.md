@@ -1,8 +1,10 @@
 # Study v1 · Solver handoff / 求解器交接
 
-The producer operates on a bounded, complete public subtree. No hidden pruning.
+The CPU re-solver operates on a bounded, complete public subtree. The
+[streaming producer](STREAM.md) also evaluates a full worker policy with
+the same value units and path semantics. No hidden pruning.
 The consumer runs without a GPU, CUDA, NumPy or the source solver archive.
-生成端只处理明确限定且完整的子树。超限拒绝，不静默裁树。查询端可脱离原始存档与求解器。
+CPU 重求解处理明确限定的完整子树。流式评估支持全树策略。超限拒绝，不静默裁树。查询端可脱离原始存档与求解器。
 
 ## Units and identity / 单位与身份
 

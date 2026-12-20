@@ -38,4 +38,4 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/study-env"
           "$RUNNER_TEMP/study-env/bin/python" -m pip install --only-binary=:all: numpy==2.2.6
-          "$RUNNER_TEMP/study-env/bin/python" -B -m unittest study.test_delivery
+          "$RUNNER_TEMP/study-env/bin/python" -B -m unittest study.test_delivery study.test_blocks study.test_stream_eval study.test_stream_reader study.test_gpu_bridge

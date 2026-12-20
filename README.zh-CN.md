@@ -28,7 +28,7 @@ CFR 更新反事实遗憾并输出平均策略。CFR+ 将负的累计遗憾截�
 
 ## 离线策略研究
 
-[Study 使用指南](study/README.md) 从已验证策略档或合成博弈导入完整的有限子树。在 CPU 上按逐手概率、EV 引导的频率偏差或固定参考权重的总频率约束重新求解，导出双方策略、权益、动作 EV 和聚合报告。[离线查询器](tools/study/README.md) 只需 Python 标准库。原 GPU 训练协议仍独立，不接受锁定输入。
+[Study 使用指南](study/README.md) 介绍逐手锁、EV 引导的频率偏差和固定参考权重的总频率约束。可在 CPU 上复算有限子树，或用[独立 GPU 入口](cuda/worker/NODELOCK.md)训练完整翻后树。[流式评估](study/STREAM.md)按转牌分组计算双方 EV、权益和动作 EV，连同策略分块写入研究档。[离线查询器](tools/study/README.md)只需 Python 标准库。
 
 ## 发布基准
 

@@ -1,0 +1,272 @@
+// Fixed average policy. All counterfactual sums and conditional means are FP64.
+// Linked to the worker's seven-card host scorer, independent of its CUDA tables.
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cstdint>
+#include <stdexcept>
+#include <vector>
+
+using Mask = std::uint64_t;
+extern "C" unsigned strength(Mask cards);
+
+namespace {
+using std::vector;
+using Vec = vector<double>;
+using Reach = std::array<const double*, 2>;
+using Base = std::array<double, 2>;
+struct Node { int kind, actor, board, amount2, first, count, offset, output; };
+struct Edge { int move, child; };
+static_assert(sizeof(Node) == 32 && sizeof(Edge) == 8);
+
+struct Hand {
+    int i, compact, same, a, b;
+    unsigned rank;
+    Mask mask;
+};
+struct Board { vector<Hand> live[2]; };
+struct Mass {
+    double sum = 0, card[52]{};
+    void add(const Hand& h, double w) {
+        sum += w;
+        card[h.a] += w;
+        card[h.b] += w;
+    }
+    double excluding(const Hand& h) const { return sum - card[h.a] - card[h.b]; }
+};
+
+struct Stats {
+    Vec mass, difference; // compatible mass, and checkdown wins minus losses
+};
+
+void require(bool ok) {
+    if (!ok) throw std::runtime_error("template mismatch");
+}
+
+struct Evaluator {
+    const int width[2], size;
+    const bool trunk;
+    const Node* nodes;
+    const Edge* edges;
+    const float* raw;
+    double* frontier;
+    float *values, *strategy, *actions;
+    vector<Board> boards;
+    vector<int> offsets;
+
+    void prepare(const Mask* hands, const Mask* dead, int count, int length) {
+        boards.resize(trunk ? 1177 : 49);
+        for (int s : {0, 1}) {
+            auto me = hands + (s ? width[0] : 0);
+            auto opp = hands + (s ? 0 : width[0]);
+            int index[52][52]{};
+            for (int i = 0; i < width[1-s]; ++i)
+                index[std::countr_zero(opp[i])][63-std::countl_zero(opp[i])] = i+1;
+            for (size_t c = 0; c < boards.size(); ++c) {
+                auto& live = boards[c].live[s];
+                live.reserve(width[s]);
+                for (int i = 0; i < width[s]; ++i) {
+                    Mask m = me[i];
+                    if (m & dead[c]) continue;
+                    int a = std::countr_zero(m), b = 63-std::countl_zero(m);
+                    live.push_back({i, int(live.size()), index[a][b]-1, a, b,
+                                    c ? strength(m | dead[c]) : 0, m});
+                }
+                if (c) std::sort(live.begin(), live.end(), [](const Hand& x, const Hand& y) {
+                    return x.rank < y.rank;
+                });
+            }
+        }
+        // RLP stores the flop postorder, but subsequent banks are compact
+        // preorder, river decisions before turn decisions.
+        offsets.resize(count);
+        int used = 0;
+        for (bool river : {true, false}) for (int i = 0; i < count; ++i) {
+            const auto& n = nodes[i];
+            if (n.kind != 'd' || bool(n.board) != river) continue;
+            int pitch = int(boards[n.board].live[n.actor].size());
+            offsets[i] = trunk ? n.offset : used;
+            used += n.count * pitch;
+            require(used <= length && offsets[i] + n.count * pitch <= length);
+        }
+        require(used == length);
+    }
+
+    // Two strict rank sweeps. Equal ranks (including identical physical
+    // combos) participate in neither sum. Near-total blocker cancellation
+    // needs a positive-sum recomputation for just that hand.
+    void sweep(const Board& board, int seat, const double* opp, Stats& stats,
+               double tiny) const {
+        const auto& me = board.live[seat];
+        const auto& them = board.live[1-seat];
+        Mass below, above;
+        auto low = them.begin();
+        for (const auto& h : me) {
+            while (low != them.end() && low->rank < h.rank) {
+                below.add(*low, opp[low->i]);
+                ++low;
+            }
+            if (stats.mass[h.i] > tiny) stats.difference[h.i] += below.excluding(h);
+        }
+        auto high = them.rbegin();
+        for (auto p = me.rbegin(); p != me.rend(); ++p) {
+            while (high != them.rend() && high->rank > p->rank) {
+                above.add(*high, opp[high->i]);
+                ++high;
+            }
+            if (stats.mass[p->i] > tiny) {
+                stats.difference[p->i] -= above.excluding(*p);
+            } else if (stats.mass[p->i] > 0) {
+                for (const auto& v : them) if (!(p->mask & v.mask))
+                    stats.difference[p->i] += opp[v.i] * ((p->rank > v.rank) - (p->rank < v.rank));
+            }
+        }
+    }
+
+    void measure(Stats& stats, int seat, const Node& n, const double* opp) const {
+        const auto& board = boards[n.board];
+        const auto& them = board.live[1-seat];
+        Mass total;
+        for (const auto& v : them) total.add(v, opp[v.i]);
+        stats.mass.resize(width[seat]);
+        stats.difference.resize(width[seat]);
+        if (!total.sum) return;
+        double tiny = total.sum * 1e-5;
+        for (const auto& h : board.live[seat]) {
+            double m = total.excluding(h) + (h.same >= 0 ? opp[h.same] : 0);
+            if (m <= tiny) {
+                m = 0;
+                for (const auto& v : them) if (!(h.mask & v.mask)) m += opp[v.i];
+            }
+            stats.mass[h.i] = m;
+        }
+        if (n.kind == 'f') return;
+        if (n.board) {
+            sweep(board, seat, opp, stats, tiny);
+        } else {
+            // Check down with current opponent reach. Each compatible private
+            // deal has 44 legal rivers, or C(45,2) unordered flop runouts.
+            for (size_t c = 1; c < boards.size(); ++c)
+                sweep(boards[c], seat, opp, stats, tiny);
+            for (double& x : stats.difference) x /= trunk ? 990. : 44.;
+        }
+    }
+
+    Vec policy(int id) const {
+        const auto& n = nodes[id];
+        int w = width[n.actor];
+        const auto& live = boards[n.board].live[n.actor];
+        int pitch = int(live.size());
+        auto data = raw + offsets[id];
+        Vec mix(n.count * w, 1. / n.count);
+        // Preserve raw FP32 accumulators so the consumer can normalize once
+        // in FP64 and reproduce the original worker policy exactly.
+        auto dest = strategy + n.output;
+        std::fill_n(dest, n.count * w, 0.f);
+        for (const auto& h : live) {
+            double sum = 0;
+            for (int k = 0; k < n.count; ++k) {
+                float val = data[k*pitch+h.compact];
+                dest[k*w+h.i] = val;
+                sum += val;
+            }
+            if (sum) for (int k = 0; k < n.count; ++k)
+                mix[k*w+h.i] = data[k*pitch+h.compact] / sum;
+        }
+
+        return mix;
+    }
+
+    // Return centred values in cbb, weighted by opponent reach only. Own
+    // reach must never erase the continuation of an unused legal action.
+    Vec visit(int id, Reach reach, Base base, int inherited = -1, const Stats* reuse = nullptr) {
+        const auto& n = nodes[id];
+        Stats fresh[2];
+        const Stats* stats[2];
+        for (int s : {0, 1}) {
+            if (s != inherited) measure(fresh[s], s, n, reach[1-s]);
+            stats[s] = s == inherited ? reuse : &fresh[s];
+        }
+        Vec out(size);
+        if (n.kind == 'f' || n.kind == 's') {
+            base.fill(n.amount2 / 2.);
+            for (int s : {0, 1}) {
+                double scale = (s == n.actor ? -1 : 1) * base[s];
+                const auto& v = n.kind == 'f' ? stats[s]->mass : stats[s]->difference;
+                for (int i = 0; i < width[s]; ++i) out[(s ? width[0] : 0)+i] = v[i] * scale;
+            }
+        } else if (n.kind == 'c') {
+            if (trunk) {
+                const auto src = frontier + n.offset * size;
+                for (int i = 0; i < size; ++i) out[i] = src[i] / 45.;
+            } else {
+                for (int k = 0; k < n.count; ++k) {
+                    auto child = visit(edges[n.first+k].child, reach, base);
+                    for (int i = 0; i < size; ++i) out[i] += child[i];
+                }
+                for (double& x : out) x /= 44.;
+            }
+        } else {
+            int s = n.actor, w = width[s], start = s ? width[0] : 0;
+            auto mix = policy(id);
+            Vec next(w);
+            Reach child_reach = reach;
+            child_reach[s] = next.data();
+            for (int k = 0; k < n.count; ++k) {
+                auto [move, dest] = edges[n.first+k];
+                auto prob = mix.data() + k*w;
+                for (int i = 0; i < w; ++i) next[i] = reach[s][i] * prob[i];
+                auto paid = base;
+                if (move > 0) paid[s] = n.amount2 / 4. + move;
+                if (move == -1) paid[s] = base[1-s];
+                // Actor sees the same board and opponent reach after any
+                // action. Its compatible mass and checkdown are unchanged.
+                auto child = visit(dest, child_reach, paid, s, stats[s]);
+                auto ev = actions + n.output + k*w;
+                for (int i = 0; i < w; ++i) {
+                    auto x = child[start+i];
+                    out[start+i] += prob[i] * x;
+                    double m = stats[s]->mass[i];
+                    ev[i] = m && move != -2 ? (x/m + base[s]) / 100. : 0;
+                }
+                int other = s ? 0 : w;
+                for (int i = other; i < other + width[1-s]; ++i) out[i] += child[i];
+            }
+        }
+        auto display = values + size_t(id) * 2 * size;
+        for (int s : {0, 1}) {
+            for (int i = 0; i < width[s]; ++i) {
+                int j = (s ? width[0] : 0) + i;
+                double m = stats[s]->mass[i];
+                display[j] = m && n.kind == 'f' ? (s == n.actor ? 0 : n.amount2 / 100.)
+                          : m ? (out[j]/m + base[s]) / 100. : 0;
+                display[size+j] = m && n.kind != 'f'
+                    ? std::clamp(.5 + .5 * stats[s]->difference[i]/m, 0., 1.) : 0;
+            }
+        }
+        return out;
+    }
+};
+} // namespace
+
+extern "C" __declspec(dllexport) int evaluate_bank(
+    int a, int b, int trunk, int count, int roots, int length,
+    const Node* nodes, const Edge* edges, const int* starts, const Mask* hands,
+    const Mask* boards, const double* weights, const float* raw, double* sums,
+    float* values, float* strategy, float* actions) {
+    try {
+        Evaluator e{{a, b}, a+b, bool(trunk), nodes, edges, raw, sums, values,
+                    strategy, actions, {}, {}};
+        e.prepare(hands, boards, count, length);
+        for (int j = 0; j < (trunk ? 1 : roots); ++j) {
+            int id = trunk ? 0 : starts[j];
+            double base = nodes[id].amount2 / 4.;
+            auto reach = weights + j * e.size;
+            auto out = e.visit(id, {reach, reach+a}, {base, base});
+            if (!trunk) for (int i = 0; i < e.size; ++i) sums[j*e.size+i] += out[i];
+        }
+        return 0;
+    } catch (...) {
+        return 1;
+    }
+}
