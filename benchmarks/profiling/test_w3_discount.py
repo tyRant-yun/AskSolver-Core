@@ -1,4 +1,4 @@
-"""CPU-only evidence for the two gamma=3 PTX edits and archive integration."""
+"""CPU-only evidence for the two gamma=3 PTX edits and a synthetic archive fixture."""
 
 from hashlib import sha256
 from io import BytesIO
@@ -11,7 +11,6 @@ import unittest
 import w3_discount as variant
 import discount
 import game
-import reader
 from audit import bank_sizes
 
 
@@ -109,25 +108,6 @@ class Discount(unittest.TestCase):
             with self.subTest(), patch.object(variant, "_baseline_image", return_value=corrupted):
                 with self.assertRaises(ValueError):
                     variant.image(p)
-
-    def test_reader_requires_matching_algorithm(self):
-        self.assertNotEqual(variant.ALGORITHM, game.DCFR)
-        fp, digest = archive(game.DCFR)
-        reader.metadata(fp, digest)
-        fp, digest = archive(variant.ALGORITHM)
-        with self.assertRaisesRegex(ValueError, "inconsistent archive"):
-            reader.metadata(fp, digest)
-        with patch.object(reader, "DCFR", variant.ALGORITHM):
-            g, tree, summary = reader.metadata(fp, digest)
-            self.assertEqual(summary["algorithm"], variant.ALGORITHM)
-            self.assertEqual(g.widths, [1, 1])
-            self.assertGreater(tree.nodes, 1)
-            result = reader.query(fp, g, tree, [], 0)
-            self.assertEqual(result["kind"], "decision")
-            for rounds, delay in [(600, 1), (game.MAX_DELAYED + 1, 0)]:
-                fp, digest = archive(variant.ALGORITHM, rounds, delay)
-                with self.assertRaisesRegex(ValueError, "inconsistent archive"):
-                    reader.metadata(fp, digest)
 
 
 if __name__ == "__main__":

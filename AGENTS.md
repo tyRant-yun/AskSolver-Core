@@ -1,9 +1,9 @@
 # Riverline Solver
 
-Read the [project overview](README.md), [engineering guide](docs/README.md) and [contribution notes](CONTRIBUTING.md) first. Follow the user's language. Keep operator-local notes, machine paths and raw data out of the public tree.
+Start with the project overview and engineering guide. Follow the user's language. / 先读项目首页和工程导航，使用用户当前的语言。[English](README.md) · [中文](README.zh-CN.md) · [Engineering guide / 工程导航](docs/README.md)
 
-1. Check the repository root, branch, HEAD, worktrees and existing edits before writing. Keep concurrent tasks in disjoint paths. Use fresh output directories under `target/`.
-2. Keep game rules in the IR and engine modules. Use 100 cbb per bb. Preserve physical hand weights, card removal, legal action order, rounding, all-ins and limits. Aggregate compatible opponent hands before choosing a best response.
-3. Use versioned launch settings for new runs. Keep historical evidence and independent checks frozen. Do not derive acceptance values from candidate outputs. Explain changes to CLI, archive, build identity or policy semantics.
-4. Validate the affected paths using [the test guide](CONTRIBUTING.md). Test the root and CPU crates independently. For worker changes test both the host and reader. Run one GPU timing job at a time and record hardware, workload and query boundary. Never hide refusal, fallback, changed precision or capped attempts.
-5. Keep both homepages aligned. Update the experiment catalog and linked evidence when publishing results. Report tests run, untested cases and limitations. Never distribute private ranges, strategy archives, device IDs or local coordination files.
+1. Before editing, check the repository root, branch, HEAD, worktrees and existing changes. Use disjoint paths for concurrent work and fresh outputs under `target/`. / 编辑前确认根目录、分支、HEAD、工作树和已有改动。并行任务使用互不重叠的路径，输出写入 `target/` 下的新目录。
+2. Keep game rules in the IR and engines. Use 100 cbb per bb. Preserve physical hand weights, blockers, action order, rounding, all-ins and limits. Aggregate compatible opponent hands before choosing a best response. / 规则放在 IR 和引擎中。100 cbb 等于 1 bb。保留实体手牌权重、阻断、行动顺序、取整、全下与上限。最佳回应先聚合相容对手手牌，再选动作。
+3. Use versioned launch settings. Preserve historical evidence and independent checks. Explain changes to CLI, archive, build identity or policy semantics. / 使用版本化启动参数，保留历史证据与独立校验，说明 CLI、存档、构建身份或策略语义的变化。
+4. Follow the risk-based validation and PR workflow. Run GPU timing jobs serially. Report actual checks, gaps and limits. / 按风险分阶段验证并走 PR 流程。GPU 正式计时串行，报告实测、未测项和局限。[Contributing / 贡献指南](CONTRIBUTING.md)
+5. Keep both homepages aligned and link published evidence from the experiment catalog. Keep private ranges, raw archives, device IDs, machine paths and local coordination records out of the public tree. / 对齐两份首页，从实验目录链接发布证据。私有范围、原始存档、设备标识、本机路径和协调记录留在本机。

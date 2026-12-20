@@ -30,7 +30,7 @@ class CatalogTests(unittest.TestCase):
         return check_catalog(self.root)
 
     def test_complete_catalog(self):
-        self.assertEqual(self.check(), len(self.entries) + 6)
+        self.assertEqual(self.check(), len(self.entries) + len(self.stages))
 
     def test_duplicate_ids_across_sections(self):
         self.stages[0]["id"] = self.entries[0]["id"]
@@ -79,14 +79,15 @@ class CatalogTests(unittest.TestCase):
             self.check()
 
     def test_missing_publications_are_rejected(self):
-        for report, data in PUBLICATIONS.values():
-            for name in (report, data):
-                with self.subTest(path=name):
-                    path = self.root / name
-                    original = path.read_bytes()
-                    path.unlink()
+        for name in sorted({path for pair in PUBLICATIONS.values() for path in pair}):
+            with self.subTest(path=name):
+                path = self.root / name
+                original = path.read_bytes()
+                path.unlink()
+                try:
                     with self.assertRaisesRegex(ValueError, "missing or empty file"):
                         self.check()
+                finally:
                     path.write_bytes(original)
 
 

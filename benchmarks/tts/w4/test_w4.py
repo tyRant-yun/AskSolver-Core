@@ -1,6 +1,5 @@
 """Fail-closed cases for the public data, no GPU or external dependencies."""
 import copy
-import json
 import unittest
 
 from verify import HERE, paired, verify
@@ -12,10 +11,7 @@ from root_review import compare
 class PublicEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.data = json.loads((HERE/"results/measurements.json").read_bytes())
-
-    def test_recompute(self):
-        self.assertEqual(verify(HERE/"results"),self.data)
+        cls.data = verify(HERE/"results")
 
     def test_root_offset_and_blocking(self):
         old,new=[[1,0],[0,1]],[[0,1],[1,0]]

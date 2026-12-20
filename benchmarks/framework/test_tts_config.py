@@ -1,5 +1,4 @@
 """CPU-only checks of launch configuration and the shared cold-run boundary."""
-from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -10,8 +9,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from framework import tts_run
-from framework.experiment_config import DEFAULT, load, refined
-from game import DCFR
+from framework.experiment_config import load, refined
+from game import DCFR, MAX_DELAYED
 from menus import build_input
 from verify_tts import POINTS, TARGETS, expected_input
 
@@ -56,7 +55,7 @@ class ConfigTests(unittest.TestCase):
                 load(path)
 
     def test_custom_job_and_worker_isolation(self):
-        config = deepcopy(load(DEFAULT))
+        config = load()
         config["timeout_s"] = 20
         cards = config["boards"]["8h7d2c"]
         script = Path("alt/worker.py")
@@ -92,12 +91,22 @@ class ConfigTests(unittest.TestCase):
 
     def test_variant_reader_does_not_reconfigure_baseline(self):
         import reader
+        from test_w3_discount import archive
         from w3_discount import ALGORITHM
 
         variant = tts_run.archive_reader(ALGORITHM)
-        self.assertIsNot(variant, reader.metadata)
-        self.assertEqual(variant.__globals__["DCFR"], ALGORITHM)
-        self.assertEqual(reader.DCFR, DCFR)
+        fp, digest = archive(ALGORITHM)
+        game, tree, summary = variant(fp, digest)
+        self.assertEqual(summary["algorithm"], ALGORITHM)
+        self.assertEqual(game.widths, [1, 1])
+        self.assertGreater(tree.nodes, 1)
+        self.assertEqual(reader.query(fp, game, tree, [], 0)["kind"], "decision")
+        with self.assertRaisesRegex(ValueError, "inconsistent archive"):
+            reader.metadata(fp, digest)
+        reader.metadata(*archive(DCFR))
+        for rounds, delay in [(600, 1), (MAX_DELAYED + 1, 0)]:
+            with self.subTest(rounds=rounds, delay=delay), self.assertRaisesRegex(ValueError, "inconsistent archive"):
+                variant(*archive(ALGORITHM, rounds, delay))
 
 
 if __name__ == "__main__":

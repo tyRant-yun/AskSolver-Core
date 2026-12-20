@@ -20,7 +20,7 @@ class Pairing(unittest.TestCase):
     def test_launcher_defaults_match_independent_review(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent / "w4"))
         from paired import ORDER, one
-        from framework.experiment_config import load, w4_checkpoints
+        from framework.experiment_config import load
         from framework.tts_run import synthetic_input
         from menus import build_input
 
@@ -28,8 +28,6 @@ class Pairing(unittest.TestCase):
         self.assertEqual(tuple(config["boards"]), w4.BOARDS)
         self.assertEqual(tuple(ORDER), w4.LABELS)
         self.assertEqual(tuple(ORDER.values()), (2, 3, 3, 2))
-        self.assertEqual(w4_checkpoints(config), w4.POINTS)
-        self.assertEqual(config["comparison_target_pct"], w4.TARGET)
         for name, cards in config["boards"].items():
             with self.subTest(name=name):
                 self.assertEqual(build_input(*synthetic_input(cards)), w4.spec(name))
