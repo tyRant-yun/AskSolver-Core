@@ -137,6 +137,9 @@ def configuration(key, pack):
     fingerprint = sha256(json.dumps(spot, sort_keys=True).encode())
     for n in itertools.chain(t.trunk, t.group):
         fingerprint.update(repr((n.kind, n.seat, n.card, n.amount, n.edges)).encode())
+    frozen = json.loads((HERE / "games.json").read_text("utf8"))[key]
+    require(fingerprint.hexdigest() == frozen["game_sha256"] and g.pot == frozen["pot"],
+            f"{key} game drift")
     return g, t, dict(spot=key, board=spot["board"], hands=g.widths, nodes=t.nodes,
                       game_sha256=fingerprint.hexdigest(), pack_sha256=PACK_SHA,
                       reference_s=reference["ours"]["solve_s"], decisions=decisions,

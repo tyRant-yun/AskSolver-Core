@@ -49,6 +49,8 @@ Only 8♥ 7♦ 2♣ met 90 seconds. Both flops missed 30 seconds. Peak local GPU
 
 Dynamic averaging reached the target 16 rounds earlier on this flop and took the same number of rounds on the other. Each setting ran once. Two-round graph replay reduced CUDA submissions without a consistent speedup. Both remain experimental.
 
+The [ART8 external benchmark](benchmarks/art8/README.md) measures time to reach a quality target on eight raked games, including capacity failures. Its isolated CUDA variants share the public worker's training loop. W4 remains the end-to-end query benchmark.
+
 ## Reproduce
 
 Run from the repository root. The CPU example requires Rust 1.85.1 and Python 3.11+. Commands use PowerShell.

@@ -1,7 +1,6 @@
 """Full physical CPU best response. Keep at most one decoded bank in flight per thread."""
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
-from pathlib import Path
 import subprocess
 import sys
 
@@ -46,7 +45,7 @@ def fold(g, node, reach, seat):
 
 
 def physical(g, t, solver, args, index):
-    from driver import F, P, Q, Z, call
+    from driver import P, Q, Z, call
     k = t.iso.indices[index] if args.iso else index
     cells = t.infos[k][0]
     encoded = np.empty(cells, dtype="<u2" if args.compact else "<f4")

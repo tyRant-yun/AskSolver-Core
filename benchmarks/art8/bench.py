@@ -15,13 +15,17 @@ from game import LIMIT, RESERVE, RUNTIME
 
 
 def build_info():
-    files = [p for p in HERE.iterdir() if p.suffix in (".py", ".cu", ".cuh")]
+    # Ignore report scripts and tests. CRLF checkouts use the same executable text.
+    files = [HERE / name for name in (
+        "backend.py", "baseline.cuh", "bench.py", "fixture.py", "games.json",
+        "iso.cu", "iso.py", "replay.py", "river.cu", "state.py")]
     files += list(WORKER.glob("*.py")) + list((WORKER / "kernels").glob("*.ptx"))
     files.extend([WORKER / "kernels/showdown_w2.cu", WORKER / "native.cpp",
                   HERE.parent / "profiling/w3_discount.py", HERE.parent / "sizing/response.cpp"])
     d = sha256()
     for p in sorted(files):
-        d.update(p.relative_to(ROOT).as_posix().encode() + b"\0" + sha256(p.read_bytes()).digest())
+        data = p.read_bytes().replace(b"\r\n", b"\n")
+        d.update(p.relative_to(ROOT).as_posix().encode() + b"\0" + sha256(data).digest())
     git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, capture_output=True)
     return dict(source_sha256=d.hexdigest(), commit=git.stdout.strip() or None,
                 platform=platform.platform(), python=platform.python_version())
@@ -80,12 +84,11 @@ def solve(g, t, row, args, save):
                     save()
                     paused += time.perf_counter() - stamp
                 status = "probe" if args.probe else ("passed" if gap <= .05 else "limit")
-                row.update(status=status, final=rec, elapsed=sec)
-                if status == "passed":
-                    row.update(seconds=sec, ratio=sec / row["reference_s"])
+                row.update(final=rec, elapsed=sec)
                 d.check_context()
                 if args.audit:
                     from replay import replay
+                    row["status"] = "auditing"
                     save()
                     row["audit"] = replay(g, t, solver, args, row["curve"][-1])
                     require(row["audit"]["max_error_bb"] <= .0002, "CPU/GPU discrepancy")
@@ -94,6 +97,9 @@ def solve(g, t, row, args, save):
             finally:
                 m.owned = 0
     row["memory"] = m.result()
+    row["status"] = status
+    if status == "passed":
+        row.update(seconds=sec, ratio=sec / row["reference_s"])
 
 
 def run(args):
@@ -134,7 +140,7 @@ def run(args):
     return int(failed)
 
 
-def parse():
+def parse(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("output", type=Path, help="new experiment directory")
     p.add_argument("--pack", type=Path, default=PACK)
@@ -145,7 +151,7 @@ def parse():
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--plan", action="store_true", help="host layout only, no GPU admission")
     mode.add_argument("--probe", type=int, help="fixed rounds, never counts as passed")
-    args = p.parse_args()
+    args = p.parse_args(argv)
     if len(set(args.spots)) != len(args.spots):
         p.error("duplicate case")
     if args.probe is not None and (not 25 <= args.probe <= 1600 or args.probe % 25):

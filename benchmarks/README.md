@@ -4,6 +4,8 @@
 
 ## Published three-street benchmark
 
+Use [ART8](art8/README.md) for the eight public ART/GTO configurations, raked best responses, GPU capacity and time to target.
+
 Start with [W4 paired time to first query](tts/w4/README.md) for the two-board results, public evidence checks and hardware rerun. [W1–W4 stage history](tts/STAGE.md) connects W4 to the fixed-work and quality checkpoint studies.
 
 Match physical cards and weights, pot, stacks, legal actions and quality before comparing speed. Measure training, verification, save, reopen and first usable query at their own boundaries. The archived upstream-based CPU comparator and independent CPU and CUDA builds have separate identities. [Comparison protocol](HEAD-TO-HEAD.md) · [Benchmark method](PROTOCOL.md) · [Baseline identities](BASELINES.md)
