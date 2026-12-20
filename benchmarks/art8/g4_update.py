@@ -51,6 +51,12 @@ def source(options):
     if getattr(options, "g5_reach", False):
         import g5_reach
         src = g5_reach.update(src)
+    if getattr(options, "g6_mem", False):
+        import g6_mem
+        src = g6_mem.update(src)
+    if getattr(options, "g6_fp32", False):
+        import g6_fp32
+        src = g6_fp32.update(src)
     return src
 
 

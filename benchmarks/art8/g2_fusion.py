@@ -42,8 +42,13 @@ def adapt(src):
 def prepare(engine, options, row):
     from emit import compile_source
 
-    require(options.compact, "G2 fusion requires E6M9")
-    code = compile_source((HERE / "g2_fusion.cu").read_text("ascii"), options.nvrtc)
+    source = (HERE / "g2_fusion.cu").read_text("ascii")
+    if getattr(options, "g6_fp32", False):
+        import g6_fp32
+        source = g6_fp32.forward(source)
+    else:
+        require(options.compact, "G2 fusion requires E6M9")
+    code = compile_source(source, options.nvrtc)
     image = code.encode("ascii")
     row["fusion_sha256"] = sha256(image).hexdigest()
     module = engine.d.module_data(image)

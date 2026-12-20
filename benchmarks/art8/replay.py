@@ -47,9 +47,14 @@ def fold(g, node, reach, seat):
 def physical(g, t, solver, args, index):
     from driver import P, Q, Z, call
     k = t.iso.indices[index] if args.iso else index
-    cells = t.infos[k][0]
+    aligned = getattr(args, "g6_align", False)
+    cells = (t.aligned_infos if aligned else t.infos)[k][0]
     encoded = np.empty(cells, dtype="<u2" if args.compact else "<f4")
     call("cuMemcpyDtoH_v2", [P, Q, Z], P(encoded.ctypes.data), solver.avg[k + 1], encoded.nbytes)
+    if aligned:
+        import g6_align
+        encoded = g6_align.restore(t, k, encoded)
+        cells = t.infos[k][0]
     if args.compact:
         from state import decode
         encoded = np.frombuffer(decode(memoryview(encoded).cast("B"), cells), dtype=np.float32)

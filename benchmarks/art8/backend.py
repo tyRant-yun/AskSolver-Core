@@ -35,6 +35,12 @@ def layout(g, t, row, options):
             row["storage"] = ALGORITHM
     else:
         row["storage"] = "fp32"
+    if getattr(options, "g6_align", False):
+        import g6_align
+        g6_align.layout(g, t, row)
+    if getattr(options, "g6_mem", False):
+        import g6_mem
+        g6_mem.layout(g, t, row)
     if getattr(options, "g3_terminal", False):
         import g3_terminal
         g3_terminal.layout(g, t, row)
@@ -58,6 +64,9 @@ def showdown_image(g, options):
         if options.g5_river:
             import g5_river
             source = g5_river.source(source, g)
+        if options.g6_river:
+            import g6_river
+            source = g6_river.source(source, g)
         source = f"#define RIVER_WIDTH {max(g.widths)}\n" + source
     else:
         # Preserve the W2 prefix scan and the measured pre-G1 payout math.
@@ -111,6 +120,16 @@ def solver_class(options):
         import g5_reach
         g5_reach.bind(names)
         source = g5_reach.adapt(source)
+    if options.g6_align:
+        import g6_align
+        source = g6_align.adapt(source)
+    if options.g6_mem:
+        import g6_mem
+        g6_mem.bind(names)
+        source = g6_mem.adapt(source)
+    if options.g6_river:
+        import g6_river
+        source = g6_river.adapt(source)
     exec(source, names)
     return names["Solver"]
 
@@ -121,7 +140,9 @@ def make_engine(g, ranks, monitor, driver, options, row):
     import w3_discount
     from driver import U
 
-    if options.g5_conv:
+    if options.g6_fp32:
+        from g6_fp32 import image
+    elif options.g5_conv:
         from g5_conv import image
     elif options.g4_schedule:
         from g4_schedule import image
@@ -161,7 +182,10 @@ def make_engine(g, ranks, monitor, driver, options, row):
         engine = ArtEngine(g, ranks, monitor, driver, dcfr=True)
     finally:
         discount.image = original
-    engine.fused = engine.d.function(engine.d.module_data(kernel), "showdown")
+    module = engine.d.module_data(kernel)
+    engine.fused = engine.d.function(module, "showdown")
+    if options.g6_river:
+        engine.fused_train = engine.d.function(module, "showdown_train")
     if options.iso and row["groups"] < 49:
         import iso
         engine.iso_image = iso.image(options.nvrtc)
