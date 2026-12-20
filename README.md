@@ -3,7 +3,9 @@
 # Riverline Solver: heads-up no-limit hold’em postflop research
 
 
-[Latest CUDA research baseline](benchmarks/resident_two/README.en.md): a 2.35M-node, device-resident three-street HU solve at 8.775 GiB; see the measurements, precision trade-off and limits.
+[Historical device-resident CUDA baseline](benchmarks/resident_two/README.en.md): a 2.35M-node, device-resident three-street HU solve at 8.775 GiB; see the measurements, precision trade-off and limits.
+
+[W1–W4 solver research](benchmarks/tts/STAGE.md) follows fixed-work kernel experiments through the two-board first-query comparison.
 
 **English** · [简体中文](README.zh-CN.md)
 

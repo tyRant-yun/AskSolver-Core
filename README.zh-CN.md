@@ -3,7 +3,9 @@
 # Riverline Solver：单挑德州扑克翻后求解器
 
 
-[最新 CUDA 研究基线](benchmarks/resident_two/README.md)：235 万节点完整三街全显存常驻，实测峰值 8.775 GiB；含精度取舍与证据边界。
+[历史 CUDA 全常驻基线](benchmarks/resident_two/README.md)：235 万节点完整三街全显存常驻，实测峰值 8.775 GiB；含精度取舍与证据边界。
+
+[W1–W4 阶段研究](benchmarks/tts/STAGE.md)汇总等工作量内核实验与两张牌面的达标首查对照。
 
 [English](README.md) · **简体中文**
 

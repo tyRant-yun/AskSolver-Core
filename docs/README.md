@@ -2,6 +2,8 @@
 
 # Engineering guide / 工程导航
 
+[W1–W4 research / 阶段研究](../benchmarks/tts/STAGE.md) · [Windows CUDA worker](../cuda/worker/README.md)
+
 [English home](../README.md) · [中文首页](../README.zh-CN.md) · [Experiment index / 实验索引](research/README.md) · [Benchmark atlas](../benchmarks/README.md) · [中文图集](../benchmarks/README.zh-CN.md)
 
 <a name="start-with-your-question--按问题查阅"></a>
