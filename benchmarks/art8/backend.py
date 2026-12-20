@@ -21,7 +21,10 @@ def layout(g, t, row, options):
         t.estimate += actual - t.state
         t.state = actual
         row["storage"] = state.ALGORITHM
-        if getattr(options, "g3_convergence", False):
+        if getattr(options, "g4_schedule", False):
+            from g4_schedule import ALGORITHM
+            row["storage"] = ALGORITHM
+        elif getattr(options, "g3_convergence", False):
             from g3_convergence import ALGORITHM
             row["storage"] = ALGORITHM
         elif getattr(options, "g2_dcfr", False):
@@ -46,6 +49,9 @@ def showdown_image(g, options):
         if options.g3_terminal:
             import g3_terminal
             source = g3_terminal.source(source)
+        if options.g4_river:
+            import g4_river
+            source = g4_river.source(source)
         source = f"#define RIVER_WIDTH {max(g.widths)}\n" + source
     else:
         # Preserve the W2 prefix scan and the measured pre-G1 payout math.
@@ -91,6 +97,10 @@ def solver_class(options):
         import g3_terminal
         g3_terminal.bind(names)
         source = g3_terminal.adapt(source)
+    if options.g4_update:
+        import g4_update
+        g4_update.bind(names)
+        source = g4_update.adapt(source)
     exec(source, names)
     return names["Solver"]
 
@@ -101,7 +111,9 @@ def make_engine(g, ranks, monitor, driver, options, row):
     import w3_discount
     from driver import U
 
-    if options.g3_convergence:
+    if options.g4_schedule:
+        from g4_schedule import image
+    elif options.g3_convergence:
         from g3_convergence import image
     elif options.g2_dcfr:
         from g2_dcfr import image
@@ -124,6 +136,10 @@ def make_engine(g, ranks, monitor, driver, options, row):
                 U(h), U(v), training.ptr(desc, lo*16), self.fold_args[seat][0])
                 for lo in range(0, count, self.batch_rows)]
 
+    if options.g4_river:
+        import g4_river
+        ranks = g4_river.pack(g, ranks, row)
+
     # The worker imports discount.image when building the engine only.
     original = discount.image
     try:
@@ -145,4 +161,7 @@ def make_engine(g, ranks, monitor, driver, options, row):
     if options.g3_terminal:
         import g3_terminal
         g3_terminal.prepare(engine, options, row)
+    if options.g4_update:
+        import g4_update
+        g4_update.prepare(engine, options, row)
     return engine

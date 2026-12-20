@@ -17,7 +17,8 @@ from game import LIMIT, RESERVE, RUNTIME
 BASE = ("river", "compact", "iso")
 G2 = ("graph", "fusion", "prune", "g2_dcfr")
 G3 = ("g3_scan", "g3_terminal", "g3_convergence")
-CANDIDATES = G2 + G3
+G4 = ("g4_river", "g4_update", "g4_schedule")
+CANDIDATES = G2 + G3 + G4
 
 
 def build_info(features):
@@ -27,7 +28,7 @@ def build_info(features):
         "iso.cu", "iso.py", "replay.py", "river.cu", "state.py")]
     for key in features:
         if key in CANDIDATES:
-            stem = key if key.startswith(("g2_", "g3_")) else "g2_" + key
+            stem = "g2_" + key if key in ("graph", "fusion", "prune") else key
             files += [p for p in HERE.glob(stem + ".*") if p.suffix in (".py", ".cu")]
     files += list(WORKER.glob("*.py")) + list((WORKER / "kernels").glob("*.ptx"))
     files.extend([WORKER / "kernels/showdown_w2.cu", WORKER / "native.cpp",
@@ -116,7 +117,10 @@ def run(args):
     pack = read_pack(args.pack)
     features = [k for k in BASE + CANDIDATES if getattr(args, k)]
     algorithm = "alternating-dcfr-1.5-0-3"
-    if args.g3_convergence:
+    if args.g4_schedule:
+        from g4_schedule import SCHEDULE
+        algorithm = SCHEDULE
+    elif args.g3_convergence:
         from g3_convergence import SCHEDULE
         algorithm = SCHEDULE
     elif args.g2_dcfr:
@@ -175,6 +179,9 @@ def parse(argv=None):
         p.error("--prune requires --fusion")
     if any(getattr(args, k) for k in G3) and not all(getattr(args, k) for k in G2):
         p.error("G3 experiments require --graph --fusion --prune --g2-dcfr")
+    if any(getattr(args, k) for k in G4):
+        if not (args.g3_scan and args.g3_terminal) or args.g3_convergence:
+            p.error("G4 requires --g3-scan --g3-terminal and the G2 regret discount")
     if len(set(args.spots)) != len(args.spots):
         p.error("duplicate case")
     if args.probe is not None and (not 25 <= args.probe <= 1600 or args.probe % 25):
