@@ -262,6 +262,18 @@ def _manifest(fp, digest):
     return data, offset
 
 
+def open_study(path, digest):
+    """Choose the storage backend by magic, retaining the expected digest."""
+    from .blocks import MAGIC
+
+    with open(path, "rb") as fp:
+        streamed = fp.read(len(MAGIC)) == MAGIC
+    if streamed:
+        from .stream_reader import StreamStudy
+        return StreamStudy(path, digest)
+    return Study(path, digest)
+
+
 class Study:
     """Authenticate summaries on open and each row block before use."""
 

@@ -9,7 +9,7 @@ import math
 import sys
 
 from study import reports
-from study.store import Study
+from study.store import open_study as Study
 
 
 _OPS = ("meta", "node", "hand", "range", "page", "chance", "compare", "verify")
