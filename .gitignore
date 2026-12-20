@@ -4,5 +4,8 @@
 __pycache__/
 *.py[cod]
 *.rlp
+*.rls
+*.study
+*.pyz
 *.partial
 /.venv/

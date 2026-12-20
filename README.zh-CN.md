@@ -26,6 +26,10 @@ Riverline 提供研究用可执行程序和 worker 协议。桌面接入和生�
 
 CFR 更新反事实遗憾并输出平均策略。CFR+ 将负的累计遗憾截为零。DCFR 折扣历史遗憾，并提高后期策略在平均值中的权重。Windows worker 默认使用交替 CFR+ 和 tile 摊牌后端，可选 DCFR 采用平方平均权重（γ=2）。W4 在同一份 W2 实验训练图上比较 γ=2 与立方平均权重（γ=3）。[算法](docs/research/ALGORITHMS.md) · [Worker 协议](cuda/worker/PROTOCOL.md)
 
+## 离线策略研究
+
+[Study 使用指南](study/README.md) 从已验证策略档或合成博弈导入完整的有限子树。在 CPU 上按逐手概率、EV 引导的频率偏差或固定参考权重的总频率约束重新求解，导出双方策略、权益、动作 EV 和聚合报告。[离线查询器](tools/study/README.md) 只需 Python 标准库。原 GPU 训练协议仍独立，不接受锁定输入。
+
 ## 发布基准
 
 W4 在 RTX 4070 SUPER 上测量截至达标首个根查询的总耗时。每张翻牌采用 671 × 451 个合成组合、20 bb 根底池、90 bb 有效后手和 1,150,908 个公共节点。每张牌按 ABBA 顺序每种配置各运行两次。验收要求同树半 NashConv ≤ 根底池的 0.1%，通过独立 CPU FP64 复验后实际重开存档并查询。半 NashConv 是双方最佳回应额外收益的平均值。

@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__SCRIPT_HASH__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Riverline · 翻后策略研究</title>
+<style>
+:root{--ink:#17273a;--sub:#5a6d82;--line:#dce3ea;--teal:#007663;--paper:#fff;--mist:#eef2f6}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f9;color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid var(--line);border-radius:7px;padding:6px 11px}
+button:disabled{opacity:.5;cursor:default}
+button:not(:disabled):hover,select:hover{border-color:var(--teal);filter:brightness(.97)}
+:focus-visible{outline:3px solid #0095ca;outline-offset:2px}
+header{background:#142538;color:white}
+.wrap{max-width:1320px;padding:0 3%;margin:auto}
+.flex,.spread,.tabs,.brand,.title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.spread,.title{justify-content:space-between}
+header .wrap{min-height:66px;padding-block:10px}
+.brand{font-size:19px;letter-spacing:.2px}
+.brand span{font-size:14px;color:#c2d0dc;border-left:1px solid #4f5d70;padding-left:14px;margin-left:4px}
+.tabs{background:var(--mist);border-radius:9px;padding:3px;gap:2px;font-size:13px}
+.tabs button{background:none;border:1px solid transparent;padding:5px 13px;font-weight:600;color:var(--sub)}
+.tabs [aria-pressed=true]{background:white;color:var(--teal);box-shadow:0 1px 4px #17273a22}
+header .tabs{background:#263b50}
+header .tabs span{padding:3px 10px}
+header .tabs button{color:#d2dfed}
+header .tabs [aria-pressed=true]{background:#8ce8cf;color:#123838}
+nav{padding:15px 0;display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--sub);font-size:13px}
+nav button{padding:4px 9px}
+nav{overflow-wrap:anywhere}
+nav .crumb{padding:4px;background:none;border-color:transparent}
+nav select{margin-left:auto;max-width:min(340px,100%)}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 4px #283a5104;min-width:0}
+#summary{display:flex;flex-wrap:wrap;align-items:center;gap:18px;padding:18px 21px}
+#board{display:flex;gap:5px}
+.card{display:grid;place-content:center;width:43px;height:57px;border:1px solid #17273a21;box-shadow:0 2px 2px #22334412;border-radius:6px;font-size:21px;font-weight:700;line-height:1.05;text-align:center}
+.h{color:#bd3047;background:#fff2f2}.d{color:#1366a5;background:#eef6ff}.c{color:#087a60;background:#edfaf6}.s{color:#23354a;background:#f3f5f7}
+.metrics{display:flex;flex:1;justify-content:space-around;flex-wrap:wrap;gap:10px}
+.stat{padding-left:14px;border-left:1px solid var(--line)}
+.stat b{display:block;font-size:20px;font-weight:600;white-space:nowrap}
+small,.hint,footer{color:var(--sub);font-size:12px}
+#targets{display:grid;gap:5px;max-height:142px;overflow:auto}
+#targets:not(:empty){margin-top:12px}
+.target{border-color:#b9e2d9;background:#e7f7f1;color:#195949;text-align:left;padding:10px 14px;gap:6px 15px;font-size:13px}
+.target b:last-child{margin-left:auto}
+main{display:grid;grid-template-columns:1fr 1.02fr;gap:16px;margin:16px 0;align-items:start}
+main>*{min-width:0}
+section{padding:18px}
+h2{font-size:16px;margin:0}
+.title{margin-bottom:14px}
+#grid{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;margin:12px 0}
+.cell{position:relative;isolation:isolate;display:grid;place-items:center;min-width:0;border:0;padding:0;aspect-ratio:1.12;border-radius:4px;font-size:clamp(10px,1vw,13px);font-weight:650;background:#e9eef3;color:#738298}
+.cell[aria-pressed=true]{box-shadow:inset 0 0 0 2px white,0 0 0 2px var(--ink);z-index:1}
+.cell.zero,.zero{background:repeating-linear-gradient(130deg,#dee6ed 0 3px,#edf2f7 3px 6px);color:#53667c}
+.cell.live{color:white;text-shadow:0 1px 2px #10253b88}
+.cell:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--ink)}
+#legend{gap:6px 14px;font-size:12px;overflow-wrap:anywhere}
+#legend select{max-width:100%}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:baseline}
+#actions{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));max-height:242px;overflow:auto}
+#actions button{position:relative;text-align:left;overflow-wrap:anywhere;padding:10px 12px 13px}
+#actions b{display:block;font-size:20px}
+#actions i{position:absolute;bottom:0;left:0;height:4px}
+#actions button:after{content:"›";position:absolute;right:8px;top:6px;color:#788a9f;font-size:18px}
+#actions.deals{grid-template-columns:repeat(8,1fr);gap:4px}
+#actions.deals button{text-align:center;padding:5px 0;font-weight:700}
+#actions.deals button:after{content:none}
+#selection{font-size:23px;letter-spacing:.4px}
+#hand{margin-top:14px}
+.scroll{overflow:auto;max-height:495px;border-top:1px solid var(--line);margin:12px -4px 0}
+table{border-collapse:separate;border-spacing:0;width:100%;white-space:nowrap;text-align:right;font-size:13px}
+th,td{padding:9px 7px;border-bottom:1px solid #e9eef3}
+th{background:#f4f7fa;color:var(--sub);font-weight:600;font-size:12px;position:sticky;top:0;z-index:2}
+tr>:first-child{position:sticky;left:0;text-align:left;background:white}
+th:first-child{z-index:3;background:#f4f7fa}
+tr.mean>*{background:#ecf8f5;font-weight:600}
+td span{font-weight:700;font-size:15px;padding:2px;border-radius:3px}
+td small{display:block}
+.pos{color:#007963}.neg{color:#ae3d2d}
+footer{margin-bottom:26px;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:600}
+footer p{margin:7px 0}
+@media(max-width:960px){
+main{grid-template-columns:1fr}
+.wrap{max-width:750px}
+.cell{font-size:clamp(10px,2.1vw,15px)}
+#summary{gap:13px}
+.metrics{flex-basis:100%;justify-content:space-between}
+.stat{border:0;padding:0}
+}
+@media(max-width:540px){
+section,#summary{padding:11px}
+.title{gap:6px}
+#grid{gap:1px}
+.cell{aspect-ratio:.86;font-size:clamp(9px,2.6vw,12px);border-radius:2px}
+.tabs button{padding:4px 8px}
+.stat b{font-size:15px}
+.card{width:36px;height:49px;font-size:18px}
+#actions{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
+#actions button{padding:7px 6px 11px}
+#actions b{font-size:16px}
+}
+</style>
+<header>
+<div class="wrap spread">
+<div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect fill="#8ce8cf" width="32" height="32" rx="9"/><path fill="none" stroke="#143348" stroke-width="3" d="M6 13C15 13 17 7 26 7M6 19C15 19 17 13 26 13M6 25C15 25 17 19 26 19"/></svg><strong>Riverline</strong><span>翻后策略研究</span></div>
+<div class="tabs" id="views" aria-label="存档对照"></div>
+</div>
+</header>
+<div class="wrap">
+<noscript>离线互动报告需要在浏览器中启用 JavaScript。</noscript>
+<nav id="path" aria-label="行动路径"></nav>
+<div id="summary" class="panel"><div id="board"></div><div id="metrics" class="metrics"></div></div>
+<div id="targets"></div>
+<main>
+<section class="panel">
+<div class="title"><h2 id="matrixTitle">策略矩阵</h2><div id="seats" class="tabs" aria-label="查看席位"></div></div>
+<div id="legend" class="flex"></div>
+<div id="grid"></div>
+<div class="spread hint"><span>上三角同花 · 下三角非同花 · 点选手牌查看组合</span><span><i class="dot zero"></i>零质量　<i class="dot" style="background:#e9eef3"></i>范围外</span></div>
+</section>
+<div>
+<section class="panel">
+<div class="title"><h2 id="actor"></h2><small id="next"></small></div>
+<div id="actions"></div>
+</section>
+<section class="panel" id="hand">
+<div class="title"><h2 id="selection"></h2><small id="coverage"></small></div>
+<div class="hint" id="caption"></div>
+<div class="scroll" id="tableScroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+</section>
+</div>
+</main>
+<footer>
+<details><summary>数据来源与计算口径 · 离线报告</summary>
+<p>OOP 为翻后先行动席，IP 为后行动席。进入决策节点时默认查看行动者。每个存档按自身的联合质量（本手到达权重 × 相容对手到达质量）加权。到达率相对所选子树根，含发牌概率。差值为 B − A，频率和 EQ 用百分点，EV 用 bb。各档的参考范围取自各自的调整计划。</p>
+<p>EV 为当前底池口径的期望收益，动作 EV 假定先选择该动作，再按档内策略继续。EQ 为过牌到底的胜率，平局计半。— 表示无条件值或不适用。零质量组合保留原策略供核对，不参与聚合。下注与加注显示本街投入总额，1 bb = 100 cbb。</p>
+<p>最佳回应模式固定对手策略。受限与解锁的半 NashConv 分别按对应约束评估，单位 bb。存档校验不代表策略已收敛。此文件含双方组合和策略，分发前请确认数据权限。</p>
+<div id="source"></div>
+</details>
+</footer>
+</div>
+<script type="application/json" id="data">__STUDY_DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const studies = JSON.parse($("data").textContent);
+$("data").remove();
+const tree = studies[0].nodes;
+const key = path => JSON.stringify(path);
+const lookup = new Map(tree.map((n,i) => [key(n.path),i]));
+const suits = {c:"♣",d:"♦",h:"♥",s:"♠"};
+const ranks = "AKQJT98765432";
+const labels=new Map([["fixed-policy","冻结策略"],["response","最佳回应"],["equilibrium","均衡求解"]]);
+const seats = ["OOP","IP"];
+const card = c => c[0]+suits[c[1]];
+function num(x,d=2) {
+  if (!Number.isFinite(x)) return "—";
+  const rounded=x.toFixed(d);
+  return Number(rounded)===0 ? (0).toFixed(d) : rounded;
+}
+const pct = x => Number.isFinite(x) ? num(100*x)+"%" : "—";
+const change = (a,b) => Number.isFinite(a) && Number.isFinite(b) ? b-a : null;
+function signed(x,pp=false) {
+  if (!Number.isFinite(x)) return "—";
+  const s = num(pp ? x*100 : x);
+  return (Number(s)>0 ? "+" : "")+s+(pp ? " pp" : "");
+}
+function el(tag,text,cls) {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent=text;
+  if (cls) e.className=cls;
+  return e;
+}
+function button(text,fn,active) {
+  const e=el("button",text);
+  e.onclick=fn;
+  if (active!==undefined) e.setAttribute("aria-pressed",String(active));
+  return e;
+}
+function dot(color) {
+  const e=el("i",null,"dot");
+  e.style.background=color;
+  return e;
+}
+function action(a) {
+  const match=/^(bet|raise)-to:(\d+)$/.exec(a);
+  if (match) return (match[1]==="bet"?"下注至 ":"加注至 ")+Number(match[2])/100+" bb";
+  return a==="check"?"过牌":a==="call"?"跟注":a==="fold"?"弃牌":a;
+}
+function color(a,i) {
+  if (a==="fold") return "#4678ba";
+  if (a==="check" || a==="call") return "#138373";
+  return ["#784b9b","#ca5935","#ae3655","#764697","#97702c","#48618d"][i%6];
+}
+function step(path,i) {
+  const p=tree[lookup.get(key(path.slice(0,i)))];
+  return typeof path[i]==="string" ? card(path[i]) : seats[p.actor]+" "+action(p.actions[path[i]]);
+}
+const line = path => path.map((_,i)=>step(path,i)).join(" › ") || "起点";
+let index=0, seat=tree[0].actor??0, view=0, selected="", metric=0;
+const delta = () => view===2;
+function go(i) {
+  index=i;
+  seat=tree[i].actor??seat;
+  metric=0;
+  render();
+  window.scrollTo(0,0);
+}
+function navigation(n) {
+  const back=button("← 返回",()=>go(lookup.get(key(n.path.slice(0,-1)))));
+  back.disabled=!n.path.length;
+  const nav=$("path");
+  nav.replaceChildren(back);
+  for (let j=0;j<=n.path.length;j++) {
+    const dest=lookup.get(key(n.path.slice(0,j)));
+    const label=j===0?"起点":step(n.path,j-1);
+    if (j) nav.append("›");
+    const crumb=button(label,()=>go(dest));
+    crumb.className="crumb";
+    nav.append(j===n.path.length?el("b",label):crumb);
+  }
+  const jump=el("select");
+  jump.setAttribute("aria-label","全部节点");
+  tree.forEach((node,i)=>jump.add(new Option((i+1)+" / "+tree.length+"　"+line(node.path),i)));
+  jump.value=index;
+  jump.onchange=()=>go(Number(jump.value));
+  nav.append(jump);
+}
+function provenance() {
+  studies.forEach((study,i)=>{
+    const label=i?"B":"A";
+    const mode=labels.get(study.mode)||"存档策略";
+    $("source").append(el("p",label+" · "+mode+"　半 NashConv　受限 "+num(study.restricted,5)+
+      " / 解锁 "+num(study.unlocked,5)+" bb　清单 SHA-256 "+study.digest));
+    for (const t of study.targets) {
+      const dest=lookup.get(key(t.path));
+      if (dest===undefined) continue;
+      const link=button(null,()=>{view=i;go(dest)});
+      link.className="target flex";
+      link.append(el("b",label+" · "+action(t.action)+"调整 "+signed(change(t.reference,t.target),true).replace(" pp"," 个百分点")),
+        el("span","参考 "+pct(t.reference)+" → 目标 "+pct(t.target)),
+        el("span","按参考范围 "+pct(t.onReference)),
+        el("b","实际 "+pct(t.achieved)+"（"+signed(change(t.reference,t.achieved),true).replace(" pp"," 个百分点")+"）"),
+        el("b","查看节点 "+(dest+1)+" →"));
+      link.title=line(t.path);
+      $("targets").append(link);
+    }
+  });
+}
+function summary(n,nodes) {
+  $("board").replaceChildren(...n.board.map(c=>{
+    const e=el("div",null,"card "+c[1]);
+    e.append(el("span",c[0]),el("span",suits[c[1]]));
+    return e;
+  }));
+  const stats=$("metrics");
+  stats.replaceChildren();
+  function stat(name,v,tip) {
+    const s=el("div",null,"stat");
+    s.append(el("small",name),el("b",v));
+    if (tip) s.title=tip;
+    stats.append(s);
+  }
+  stat(["","","","翻牌","转牌","河牌"][n.board.length]+" · 底池",+n.potBb.toFixed(2)+" bb");
+  function value(name,get,pp) {
+    const [a,b]=nodes.map(get);
+    const fmt=pp?pct:num;
+    stat((delta()?"Δ ":"")+name,delta()?signed(change(a,b),pp):fmt(get(n)),
+         nodes.length===2?"A "+fmt(a)+" → B "+fmt(b):"");
+  }
+  value("到达率",x=>x.absoluteReach,true);
+  value(seats[seat]+" EV · bb",x=>x.ev[seat],false);
+  value(seats[seat]+" EQ",x=>x.eq[seat],true);
+}
+function branches(n,nodes) {
+  const box=$("actions");
+  box.replaceChildren();
+  box.className="";
+  $("next").textContent="";
+  if (n.kind==="chance") {
+    $("actor").textContent="选择下一张公共牌";
+    box.className="deals";
+    tree.forEach((child,i)=>{
+      if (child.path.length!==n.path.length+1 || key(child.path.slice(0,-1))!==key(n.path)) return;
+      const c=child.path.at(-1);
+      const btn=button(card(c),()=>go(i));
+      btn.className=c[1];
+      box.append(btn);
+    });
+  } else if (n.kind==="terminal") {
+    $("actor").textContent="本条行动线已结束";
+    $("next").textContent="终局";
+    box.append(button("回到起点",()=>go(0)));
+  } else {
+    $("actor").textContent=seats[n.actor]+" 行动频率";
+    $("next").textContent="点击动作进入下一节点 →";
+    n.actions.forEach((a,i)=>{
+      const btn=button(null,()=>go(lookup.get(key([...n.path,i]))));
+      const [fa,fb]=nodes.map(x=>x.frequencies?.[i]);
+      const d=change(fa,fb);
+      const f=n.frequencies?.[i];
+      const bar=el("i");
+      bar.style.background=color(a,i);
+      bar.style.width=100*(delta()?Math.abs(d):(f??0))+"%";
+      btn.append(dot(color(a,i)),action(a),el("b",delta()?signed(d,true):pct(f)),bar);
+      if (nodes.length===2) btn.append(el("small",delta()?pct(fa)+" → "+pct(fb):"Δ "+signed(d,true)));
+      box.append(btn);
+    });
+  }
+}
+function handClass(combo) {
+  const [a,x,b,y]=combo;
+  if (a===b) return a+b;
+  return (ranks.indexOf(a)<ranks.indexOf(b)?a+b:b+a)+(x===y?"s":"o");
+}
+// Keep absent policy, zero mass and measured zero distinct at every level.
+function groups(n) {
+  const result=new Map();
+  for (const [combo,mass,ev,eq,mix,values] of n.rows[seat]) {
+    const name=handClass(combo);
+    if (!result.has(name)) result.set(name,{rows:[],mass:0});
+    const g=result.get(name);
+    g.rows.push({combo,mass,ev,eq,mix,values});
+    g.mass+=mass;
+  }
+  for (const g of result.values()) {
+    const live=g.rows.filter(r=>r.mass>0);
+    g.count=live.length;
+    if (!g.mass) continue;
+    function mean(get) {
+      if (!live.every(r=>Number.isFinite(get(r)))) return null;
+      return live.reduce((sum,r)=>sum+r.mass/g.mass*get(r),0);
+    }
+    g.ev=mean(r=>r.ev);
+    g.eq=mean(r=>r.eq);
+    if (seat===n.actor) {
+      g.mix=n.actions.map((_,i)=>mean(r=>r.mix?.[i]));
+      g.values=n.actions.map((_,i)=>mean(r=>r.values?.[i]));
+    }
+  }
+  return result;
+}
+function gradient(mix,actions) {
+  let stop=0;
+  const segments=mix.map((p,i)=>{
+    const start=stop;
+    stop+=100*p;
+    return color(actions[i],i)+" "+start+"% "+stop+"%";
+  });
+  return segments.length===1?color(actions[0],0):"linear-gradient(90deg,"+segments.join(",")+")";
+}
+
+function matrix(n,sets) {
+  const actor=seat===n.actor;
+  const side=view===1?1:0;
+  const active=sets[side];
+  const title=actor?"策略矩阵":"范围矩阵";
+  $("matrixTitle").textContent=delta()?title+" · B − A":title;
+  const legend=$("legend");
+  legend.replaceChildren();
+  if (delta()) {
+    const menu=el("select");
+    menu.setAttribute("aria-label","差值指标");
+    if (actor) n.actions.forEach((a,i)=>menu.add(new Option(action(a)+" · pp",i)));
+    menu.add(new Option("EV · bb",-1));
+    menu.value=actor?metric:-1;
+    menu.onchange=()=>{metric=Number(menu.value);render()};
+    legend.append(menu,dot("#ba5035"),"减少",dot("#057363"),"增加",el("span","斜纹含单侧零质量"));
+  } else if (actor) {
+    n.actions.forEach((a,i)=>{
+      const item=el("span");
+      item.append(dot(color(a,i)),action(a));
+      legend.append(item);
+    });
+  } else {
+    legend.append(dot("#097762"),"颜色越深，手牌联合质量越高");
+  }
+  const grid=$("grid");
+  grid.replaceChildren();
+  const max=Math.max(...Array.from(active.values(),g=>g.mass));
+  if (!active.has(selected)) {
+    selected=Array.from(active).sort((a,b)=>b[1].mass-a[1].mass)[0][0];
+  }
+  const diffMix=actor && metric>=0;
+  const get=g=>diffMix?g.mix?.[metric]:g.ev;
+  const differences=delta()?Array.from(active,([name,g])=>change(get(g),get(sets[1].get(name)))):[];
+  const peak=Math.max(1e-12,...differences.map(Math.abs));
+  for (const [i,r] of [...ranks].entries()) for (const [j,s] of [...ranks].entries()) {
+    const name=i===j?r+s:i<j?r+s+"s":s+r+"o";
+    const g=active.get(name);
+    const btn=button(name,()=>{
+      selected=name;
+      grid.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+      btn.setAttribute("aria-pressed","true");
+      details(n,sets);
+      if (matchMedia("(max-width:960px)").matches) $("hand").scrollIntoView({block:"start"});
+    },name===selected);
+    btn.className="cell";
+    grid.append(btn);
+    if (!g) {
+      btn.disabled=true;
+      btn.title=name+" · 范围外";
+      continue;
+    }
+    const other=sets[1]?.get(name);
+    if (!g.mass || (delta()&&!other.mass)) {
+      btn.classList.add("zero");
+      btn.title=name+" · "+(delta()?(!g.mass&&!other.mass?"两档":!g.mass?"A":"B"):"")+"零质量";
+      continue;
+    }
+    btn.classList.add("live");
+    if (delta()) {
+      const d=change(get(g),get(other));
+      const light=76-40*Math.sqrt(Math.abs(d)/peak);
+      btn.style.background="hsl("+(d<0?12:169)+" 55% "+light+"%)";
+      if (!d) btn.style.background="#718397";
+      if (light>57 && d) {btn.classList.remove("live");btn.style.color="#10283a"}
+      btn.title=name+" · "+signed(d,diffMix)+(diffMix?"":" bb");
+    } else {
+      btn.style.background=actor?gradient(g.mix,n.actions):"hsl(169 60% "+(55-32*Math.sqrt(g.mass/max))+"%)";
+      btn.title=name+" · EV "+num(g.ev)+" bb · EQ "+pct(g.eq);
+      if (actor) btn.title+="\n"+n.actions.map((a,k)=>action(a)+" "+pct(g.mix[k])).join("\n");
+    }
+  }
+  details(n,sets);
+}
+function details(n,sets) {
+  const sides=sets.map(m=>m.get(selected));
+  const g=sides[view===1?1:0];
+  const actor=seat===n.actor;
+  $("selection").textContent=selected;
+  $("coverage").textContent=seats[seat]+" · "+(delta()?sides.map((x,i)=>(i?"B ":"A ")+x.count).join(" / "):g.count)+
+    " 个可达 · 共 "+g.rows.length+" 个组合";
+  $("caption").textContent=(delta()?"各项显示 B − A 和 A → B，pp 为百分点。":"")+
+    (actor?"动作列依次为频率、动作 EV（bb）。零质量策略仅供核对。":"该席位当前无行动。");
+  const head=el("tr");
+  for (const col of ["组合","EV · bb","EQ"]) head.append(el("th",col));
+  if (actor) n.actions.forEach((a,i)=>{
+    const th=el("th");
+    th.append(dot(color(a,i)),action(a));
+    head.append(th);
+  });
+  $("head").replaceChildren(head);
+  const body=$("rows");
+  body.replaceChildren();
+  function row(j) {
+    const pair=sides.map(x=>j<0?x:x.rows[j]);
+    const r=pair[view===1?1:0];
+    const tr=el("tr",null,j<0?"mean":"");
+    const name=el("td");
+    if (j<0) name.textContent="加权";
+    else {
+      const cards=[r.combo.slice(0,2),r.combo.slice(2)];
+      for (const c of cards) name.append(el("span",card(c),c[1]));
+      const flag=cards.some(c=>n.board.includes(c))?"公共牌阻断":
+        delta()?pair.map((x,i)=>!x.mass?(i?"B":"A"):"").filter(Boolean).join("/"):"";
+      if (flag || (!delta()&&!r.mass)) name.append(el("small",flag==="公共牌阻断"?flag:flag+" 零质量"));
+    }
+    tr.append(name);
+    function field(td,get,pp,sub=false) {
+      const [a,b]=pair.map(get);
+      const fmt=pp?pct:num;
+      const d=change(a,b);
+      const value=el(sub?"small":"div",delta()?signed(d,pp):fmt(get(r)));
+      if (delta()) {
+        value.className=d>0?"pos":d<0?"neg":"";
+        td.append(value,el("small",fmt(a)+" → "+fmt(b)));
+      } else td.append(value);
+    }
+    const ev=el("td"),eq=el("td");
+    field(ev,x=>x.ev,false);
+    field(eq,x=>x.eq,true);
+    tr.append(ev,eq);
+    if (actor) n.actions.forEach((_,i)=>{
+      const td=el("td");
+      field(td,x=>x.mix?.[i],true);
+      field(td,x=>x.values?.[i],false,true);
+      tr.append(td);
+    });
+    body.append(tr);
+  }
+  row(-1);
+  g.rows.forEach((_,j)=>row(j));
+  $("tableScroll").scrollTo(0,0);
+}
+function render() {
+  const nodes=studies.map(study=>study.nodes[index]);
+  const n=nodes[view===1?1:0];
+  const tabs=studies.length===2?["A · "+(labels.get(studies[0].mode)||"首档"),
+    "B · "+(labels.get(studies[1].mode)||"对照"),"差值 B − A"]:[];
+  $("views").replaceChildren(...tabs.map((name,i)=>button(name,()=>{view=i;render()},view===i)));
+  if (!tabs.length) $("views").replaceChildren(el("span",(labels.get(studies[0].mode)||"单档研究")+" · "+tree.length+" 个节点"));
+  $("seats").replaceChildren(...seats.map((name,i)=>button(name+(i===n.actor?" · 行动":""),()=>{seat=i;render()},seat===i)));
+  navigation(n);
+  summary(n,nodes);
+  branches(n,nodes);
+  matrix(n,nodes.map(groups));
+}
+provenance();
+render();
+</script>
+</html>
