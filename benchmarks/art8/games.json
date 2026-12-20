@@ -1,0 +1,58 @@
+{
+  "4BP1": {
+    "pot": 5100,
+    "game_sha256": "3a68c6417094889e14f9c080fc0b70a2bee0b8e29b56b2c7b140b4b9b2f03b40",
+    "groups": 49,
+    "state_bytes": 191067216,
+    "plan_bytes": 239996220
+  },
+  "4BP2": {
+    "pot": 5100,
+    "game_sha256": "d693b9f2510ba4ae48e4f8088a94d4c9944dfba63a6f1ba445efa6b1a44a166a",
+    "groups": 36,
+    "state_bytes": 236415320,
+    "plan_bytes": 298483944
+  },
+  "3BP1": {
+    "pot": 1800,
+    "game_sha256": "1383e934f5e2ce09a420dff721d3e1db18dea3a3fa8e9160be669cd9edfeffe9",
+    "groups": 36,
+    "state_bytes": 1755114000,
+    "plan_bytes": 1987548352
+  },
+  "3BP2": {
+    "pot": 1800,
+    "game_sha256": "9f9ca501c8ff4592bb37c8e342c51ec48e0f1db2de259fa8e496d7f50e8bb890",
+    "groups": 36,
+    "state_bytes": 1849879944,
+    "plan_bytes": 2091917380
+  },
+  "BIG2": {
+    "pot": 550,
+    "game_sha256": "791648b6d75681408f1b5dd2ed9f723a2c6eed6ed9416b6d50da6a01dfdd0675",
+    "groups": 23,
+    "state_bytes": 5859722320,
+    "plan_bytes": 6710448372
+  },
+  "SRP1": {
+    "pot": 550,
+    "game_sha256": "32d872cc423cf0502a88fe41b45a530de702e2d1d2671e0fbbe3bd42340ae0c4",
+    "groups": 36,
+    "state_bytes": 6052723832,
+    "plan_bytes": 6776236992
+  },
+  "BIG1": {
+    "pot": 550,
+    "game_sha256": "25112a0b250362d21f05d7884b508ae01dec8d69a8b1c637109b2b294b04aba4",
+    "groups": 36,
+    "state_bytes": 7475838440,
+    "plan_bytes": 8262686252
+  },
+  "BIG3": {
+    "pot": 550,
+    "game_sha256": "869b89b76aa1f9771da2466f3159df4a26501be39474317e2d7e091d47a1775c",
+    "groups": 49,
+    "state_bytes": 7839628208,
+    "plan_bytes": 8578903020
+  }
+}

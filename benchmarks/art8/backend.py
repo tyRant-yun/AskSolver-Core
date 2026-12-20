@@ -1,0 +1,104 @@
+"""ART8-only GPU adapters. Worker protocol, worker artifacts and CLI stay frozen."""
+import inspect
+from hashlib import sha256
+
+from fixture import HERE, WORKER, replace_once, require
+from game import MIB
+
+
+def layout(g, t, row, options):
+    """Apply the physical turn mapping before selecting the packed representation."""
+    if options.iso:
+        import iso
+        row.update(iso.plan(g, t))
+    else:
+        t.layouts(g.masks, g.cards)
+    packed = sum(max(1, n) for n, *_ in t.infos)
+    row.update(groups=len(t.infos), trunk_cells=t.units[0], packed_cells=packed)
+    if options.compact:
+        import state
+        actual = 8 * (t.units[0] + sum(state.words(n) for n, *_ in t.infos))
+        t.estimate += actual - t.state
+        t.state = actual
+        row["storage"] = state.ALGORITHM
+    else:
+        row["storage"] = "fp32"
+    row.update(plan_bytes=t.estimate, state_bytes=t.state, plan_mib=t.estimate / MIB)
+    require(0 < t.state <= t.estimate, "invalid storage plan")
+
+
+def showdown_image(g, options):
+    from emit import compile_source
+    if options.river:
+        source = f"#define RIVER_WIDTH {max(g.widths)}\n" + (HERE / "river.cu").read_text("utf8")
+    else:
+        # Preserve the W2 prefix scan and the measured pre-G1 payout math.
+        w2 = (WORKER / "kernels/showdown_w2.cu").read_text("ascii")
+        prefix = w2[:w2.index("template<unsigned count, bool split>")]
+        source = replace_once(prefix, ("float pay;", "float pay, half_fee;"),
+                              ("== 12", "== 16"), ("cached_width = 671", "cached_width = 800"))
+        source += "\n" + (HERE / "baseline.cuh").read_text("ascii")
+    return compile_source(source, options.nvrtc).encode("ascii")
+
+
+def solver_class(options):
+    import training
+    # Fold winner pays rake on matched bets. At showdown use net * (P-R)/2
+    # minus compatible mass * R/2, which also charges each tie half the fee.
+    source = replace_once(inspect.getsource(training.Solver),
+        ("z = n.amount / factor", "fee = min(300.0, n.amount * 0.1)\n            z = n.amount / factor"),
+        ('"<IIf", i, ranks[n.card], z', '"<IIff", i, ranks[n.card], (n.amount-fee/2)/factor, fee/(2*factor)'),
+        ("-z if n.seat == s else z, dead", "-z if n.seat == s else (n.amount-fee)/factor, dead"),
+        ("len(shows) // 12", "len(shows) // 16"),
+        ("abs(ev + ip) < 0.0005", "-3.0005 <= ev + ip < 0.0005"),
+        ("half_pct=(br + ib) * 5000", "half_pct=(br - ev + ib - ip) * 5000"))
+    names = vars(training).copy()
+    if options.compact:
+        from state import words
+        names["bank_words"] = words
+        for table in ("reg", "avg"):
+            source = replace_once(source, (
+                f"self.{table}.append(d.zeros(max(n, 1)))",
+                f"self.{table}.append(d.zeros(bank_words(n)))"))
+    if options.iso:
+        import iso
+        source = iso.adapt(source)
+    exec(source, names)
+    return names["Solver"]
+
+
+def make_engine(g, ranks, monitor, driver, options, row):
+    import discount
+    import training
+    import w3_discount
+    from driver import U
+
+    if options.compact:
+        from state import image
+    else:
+        image = w3_discount.image
+    kernel = showdown_image(g, options)
+    row["showdown_sha256"] = sha256(kernel).hexdigest()
+    row["packed_sha256"] = sha256(image(WORKER / "kernels/packed.ptx")).hexdigest()
+
+    class ArtEngine(training.Engine):
+        def showdown_jobs(self, seat, val, reach, desc, count, **kwargs):
+            h, v = self.widths[seat], self.widths[1-seat]
+            return [self.d.invocation(
+                self.fused, 64, min(count-lo, 1024), val, reach, *self.lookup[seat],
+                U(h), U(v), training.ptr(desc, lo*16), self.fold_args[seat][0])
+                for lo in range(0, count, 1024)]
+
+    # The worker imports discount.image when building the engine only.
+    original = discount.image
+    try:
+        discount.image = image
+        engine = ArtEngine(g, ranks, monitor, driver, dcfr=True)
+    finally:
+        discount.image = original
+    engine.fused = engine.d.function(engine.d.module_data(kernel), "showdown")
+    if options.iso and row["groups"] < 49:
+        import iso
+        engine.iso_image = iso.image(options.nvrtc)
+        row["iso_sha256"] = sha256(engine.iso_image).hexdigest()
+    return engine
