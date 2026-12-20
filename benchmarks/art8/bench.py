@@ -14,11 +14,19 @@ from backend import layout, make_engine, solver_class
 from game import LIMIT, RESERVE, RUNTIME
 
 
-def build_info():
+BASE = ("river", "compact", "iso")
+CANDIDATES = ("graph", "fusion", "prune", "g2_dcfr")
+
+
+def build_info(features):
     # Ignore report scripts and tests. CRLF checkouts use the same executable text.
     files = [HERE / name for name in (
         "backend.py", "baseline.cuh", "bench.py", "fixture.py", "games.json",
         "iso.cu", "iso.py", "replay.py", "river.cu", "state.py")]
+    for key in features:
+        if key in CANDIDATES:
+            stem = key if key.startswith("g2_") else "g2_" + key
+            files += [p for p in HERE.glob(stem + ".*") if p.suffix in (".py", ".cu")]
     files += list(WORKER.glob("*.py")) + list((WORKER / "kernels").glob("*.ptx"))
     files.extend([WORKER / "kernels/showdown_w2.cu", WORKER / "native.cpp",
                   HERE.parent / "profiling/w3_discount.py", HERE.parent / "sizing/response.cpp"])
@@ -104,14 +112,18 @@ def solve(g, t, row, args, save):
 
 def run(args):
     pack = read_pack(args.pack)
-    features = [k for k in ("river", "compact", "iso") if getattr(args, k)]
+    features = [k for k in BASE + CANDIDATES if getattr(args, k)]
+    algorithm = "alternating-dcfr-1.5-0-3"
+    if args.g2_dcfr:
+        from g2_dcfr import SCHEDULE
+        algorithm = SCHEDULE
     args.output.mkdir(parents=True, exist_ok=False)
-    build = build_info()
+    build = build_info(features)
     failed = False
     for key in args.spots:
         file = args.output / (key + ".json")
         row = dict(format="riverline-art8/1", spot=key, features=features, build=build,
-                   algorithm="alternating-dcfr-1.5-0-3", status="plan", curve=[],
+                   algorithm=algorithm, status="plan", curve=[],
                    started_utc=time.strftime("%FT%TZ", time.gmtime()))
 
         def save():
@@ -146,12 +158,16 @@ def parse(argv=None):
     p.add_argument("--pack", type=Path, default=PACK)
     p.add_argument("--spots", nargs="+", choices=KEYS, default=KEYS)
     p.add_argument("--nvrtc", type=Path, default=ROOT / "target/profile-nvrtc/nvidia/cuda_nvrtc/bin")
-    for flag in ("river", "compact", "iso", "audit"):
-        p.add_argument("--" + flag, action="store_true")
+    for flag in BASE + CANDIDATES + ("audit",):
+        p.add_argument("--" + flag.replace("_", "-"), action="store_true")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--plan", action="store_true", help="host layout only, no GPU admission")
     mode.add_argument("--probe", type=int, help="fixed rounds, never counts as passed")
     args = p.parse_args(argv)
+    if any(getattr(args, k) for k in CANDIDATES) and not all(getattr(args, k) for k in BASE):
+        p.error("G2 experiments require --river --compact --iso")
+    if args.prune and not args.fusion:
+        p.error("--prune requires --fusion")
     if len(set(args.spots)) != len(args.spots):
         p.error("duplicate case")
     if args.probe is not None and (not 25 <= args.probe <= 1600 or args.probe % 25):
