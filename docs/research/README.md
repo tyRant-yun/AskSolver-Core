@@ -2,6 +2,8 @@
 
 # Experiment index / 实验索引
 
+[W1–W4 research / 阶段研究](../../benchmarks/tts/STAGE.md) · [W4 research note / 调研备忘录](../../benchmarks/tts/w4/research.zh-CN.md)
+
 
 [Device-resident two-size baseline / 双尺度全显存基线](../../benchmarks/resident_two/README.en.md) · [中文](../../benchmarks/resident_two/README.md) · [Earlier GPU expansion stage / 此前 GPU 扩展](../../benchmarks/GPU-EXPANSION-STAGE-20261213.md)
 

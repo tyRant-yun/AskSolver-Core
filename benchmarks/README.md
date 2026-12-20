@@ -1,5 +1,7 @@
 # Riverline Solver benchmarks
 
+[W1–W4 research](tts/STAGE.md) · [W3 quality checkpoints](tts/README.md) · [W4 paired first-query results](tts/w4/README.md)
+
 
 [Resident two-size three-street baseline](resident_two/README.en.md) · [Earlier GPU expansion stage](GPU-EXPANSION-STAGE-20261213.md)
 

@@ -1,5 +1,7 @@
 # Riverline Solver 性能研究
 
+[W1–W4 阶段研究](tts/STAGE.md) · [W3 精度检查点](tts/README.md) · [W4 首查配对结果](tts/w4/README.md)
+
 
 [双尺度三街全显存基线](resident_two/README.md) · [此前 GPU 扩展阶段](GPU-EXPANSION-STAGE-20261213.zh-CN.md)
 

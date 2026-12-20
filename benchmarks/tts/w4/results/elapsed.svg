@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="465" viewBox="0 0 980 465">
+<title>两张开发牌面的训练和首次达标查询耗时</title>
+<rect width="980" height="465" fill="#f7fafc"/>
+<g font-family="Segoe UI, Microsoft YaHei, sans-serif" fill="#142b43">
+<text x="32" y="43" font-size="24" font-weight="700" fill="#142b43" text-anchor="start">相同质量下，首查耗时如何变化？</text>
+<text x="32" y="74" font-size="14" font-weight="400" fill="#142b43" text-anchor="start">同树半 NashConv ≤ 0.1% 根底池   ·   每组两次   ·   单位为秒</text>
+<rect x="32.00" y="98" width="11.00" height="11" fill="#17667b"/>
+<text x="50" y="109" font-size="14" font-weight="400" fill="#142b43" text-anchor="start">训练</text>
+<rect x="129.00" y="98" width="11.00" height="11" fill="#8ccab9"/>
+<text x="147" y="109" font-size="14" font-weight="400" fill="#142b43" text-anchor="start">训练外开销</text>
+<rect x="286.00" y="98" width="11.00" height="11" fill="#d78319"/>
+<text x="304" y="109" font-size="14" font-weight="400" fill="#142b43" text-anchor="start">两次实测</text>
+<text x="941" y="109" font-size="14" font-weight="600" fill="#9a4b35" text-anchor="end">W4 目标 ≤ 90 秒</text>
+<rect x="206.00" y="138" width="1.00" height="252" fill="#cfdae1"/>
+<text x="206.0" y="414" font-size="13" font-weight="400" fill="#536a7a" text-anchor="middle">0</text>
+<rect x="326.00" y="138" width="1.00" height="252" fill="#cfdae1"/>
+<text x="326.0" y="414" font-size="13" font-weight="400" fill="#536a7a" text-anchor="middle">30</text>
+<rect x="446.00" y="138" width="1.00" height="252" fill="#cfdae1"/>
+<text x="446.0" y="414" font-size="13" font-weight="400" fill="#536a7a" text-anchor="middle">60</text>
+<rect x="566.00" y="138" width="1.00" height="252" fill="#cfdae1"/>
+<text x="566.0" y="414" font-size="13" font-weight="400" fill="#536a7a" text-anchor="middle">90</text>
+<rect x="686.00" y="138" width="1.00" height="252" fill="#cfdae1"/>
+<text x="686.0" y="414" font-size="13" font-weight="400" fill="#536a7a" text-anchor="middle">120</text>
+<rect x="806.00" y="138" width="1.00" height="252" fill="#cfdae1"/>
+<text x="806.0" y="414" font-size="13" font-weight="400" fill="#536a7a" text-anchor="middle">150</text>
+<text x="32" y="173" font-size="16" font-weight="600" fill="#142b43" text-anchor="start">Qs9s4h</text>
+<text x="126" y="173" font-size="16" font-weight="400" fill="#142b43" text-anchor="start">γ = 2</text>
+<rect x="206.00" y="151" width="410.49" height="30" fill="#17667b"/>
+<rect x="616.49" y="151" width="74.93" height="30" fill="#8ccab9"/>
+<circle cx="710.48" cy="160" r="4.5" fill="#d78319" stroke="white"/>
+<circle cx="672.37" cy="172" r="4.5" fill="#d78319" stroke="white"/>
+<text x="941" y="172" font-size="15" font-weight="600" fill="#142b43" text-anchor="end">121.36 s · 512 轮</text>
+<text x="126" y="233" font-size="16" font-weight="400" fill="#142b43" text-anchor="start">γ = 3</text>
+<rect x="206.00" y="211" width="354.84" height="30" fill="#17667b"/>
+<rect x="560.84" y="211" width="69.52" height="30" fill="#8ccab9"/>
+<circle cx="628.46" cy="220" r="4.5" fill="#d78319" stroke="white"/>
+<circle cx="632.26" cy="232" r="4.5" fill="#d78319" stroke="white"/>
+<text x="941" y="232" font-size="15" font-weight="600" fill="#142b43" text-anchor="end">106.09 s · 464 轮</text>
+<text x="32" y="307" font-size="16" font-weight="600" fill="#142b43" text-anchor="start">8h7d2c</text>
+<text x="126" y="307" font-size="16" font-weight="400" fill="#142b43" text-anchor="start">γ = 2</text>
+<rect x="206.00" y="285" width="228.94" height="30" fill="#17667b"/>
+<rect x="434.94" y="285" width="74.01" height="30" fill="#8ccab9"/>
+<circle cx="494.29" cy="294" r="4.5" fill="#d78319" stroke="white"/>
+<circle cx="523.60" cy="306" r="4.5" fill="#d78319" stroke="white"/>
+<text x="941" y="306" font-size="15" font-weight="600" fill="#142b43" text-anchor="end">75.74 s · 288 轮</text>
+<text x="126" y="367" font-size="16" font-weight="400" fill="#142b43" text-anchor="start">γ = 3</text>
+<rect x="206.00" y="345" width="202.31" height="30" fill="#17667b"/>
+<rect x="408.31" y="345" width="63.24" height="30" fill="#8ccab9"/>
+<circle cx="476.43" cy="354" r="4.5" fill="#d78319" stroke="white"/>
+<circle cx="466.66" cy="366" r="4.5" fill="#d78319" stroke="white"/>
+<text x="941" y="366" font-size="15" font-weight="600" fill="#142b43" text-anchor="end">66.39 s · 256 轮</text>
+<path d="M566.00 130 v260" stroke="#af5336" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="32" y="449" font-size="14" font-weight="400" fill="#142b43" text-anchor="start">柱长为两次平均值。训练外开销包含检查点、归档、独立复验和首查。橙点显示每次实测。</text>
+</g></svg>

@@ -1,5 +1,7 @@
 # River terminal audit
 
+[Windows CUDA worker](worker/README.md) · [W1–W4 research and reproducibility / 阶段研究与复现](../benchmarks/tts/STAGE.md)
+
 **Scope.** This directory contains correctness experiments for river terminals and resident FP32 updates. It is not the desktop engine or a general GPU solver. The [GPU execution plan](../docs/research/GPU-FIRST-EXECUTION.md) states what remains; the [benchmark atlas](../benchmarks/README.md) separately catalogs timed historical experiments.
 
 | Experiment | Baseline or oracle | Evidence | Limit |

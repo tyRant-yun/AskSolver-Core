@@ -1,0 +1,613 @@
+.version 6.4
+.target sm_52
+.address_size 64
+.visible .entry propagate(
+    .param .u64 reach, .param .u64 edges, .param .u64 policy, .param .u32 width, .param .u32 implicit_policy, .param .u64 inverse, .param .u64 mapper, .param .u32 split)
+{
+    .reg .pred %p<3>;
+    .reg .b32 %r<16>;
+    .reg .b64 %d<10>;
+    .reg .f32 %f<3>;
+
+ .reg .u32 %packed,%pitch,%live,%invslot;
+ .reg .u64 %invptr,%via;
+ .reg .pred %illegal,%short;
+ .reg .b16 %bits;
+ .reg .u32 %base,%ti,%cut,%addr;
+ .reg .u64 %mp,%tmp;
+.reg .pred %implicit,%positive,%finished;
+    .reg .u32 %mode,%arity,%start,%a,%idx,%stride;
+    .reg .u64 %off,%ptr;
+    .reg .f32 %sum,%one_action;
+
+    ld.param.u64 %d0, [reach];
+    ld.param.u64 %d1, [edges];
+    ld.param.u64 %d2, [policy];
+    ld.param.u32 %r0, [width];
+    mov.u32 %r1, %ctaid.x;
+    mov.u32 %r2, %ntid.x;
+    mov.u32 %r3, %tid.x;
+    mad.lo.u32 %r4, %r1, %r2, %r3;
+    setp.ge.u32 %p0, %r4, %r0;
+    @%p0 bra F_end;
+
+    mov.u32 %r5, %ctaid.y;
+    ld.param.u32 %mode,[implicit_policy];
+    setp.ne.u32 %implicit,%mode,0;
+    selp.u32 %stride,20,12,%implicit;
+    mul.wide.u32 %d3, %r5, %stride;
+    add.u64 %d4, %d1, %d3;
+    ld.global.u32 %r6, [%d4];
+    ld.global.u32 %r7, [%d4+4];
+    ld.global.s32 %r8, [%d4+8];
+    add.u32 %r9, %r6, %r4;
+    mul.wide.u32 %d5, %r9, 4;
+    add.u64 %d6, %d0, %d5;
+    ld.global.f32 %f0, [%d6];
+    setp.lt.s32 %p1, %r8, 0;
+    @%p1 bra F_store;
+    ld.global.u32 %arity,[%d4+16];
+ shr.u32 %packed,%arity,8; and.b32 %arity,%arity,255;
+ ld.param.u64 %mp,[mapper];
+ mul.wide.u32 %tmp,%packed,8;
+ add.u64 %mp,%mp,%tmp;
+ ld.global.u32 %base,[%mp];
+ ld.global.u32 %packed,[%mp+4];
+ and.b32 %pitch,%packed,65535;
+ shr.u32 %invslot,%packed,16;
+ mad.lo.u32 %invslot,%invslot,%r0,%r4;
+ mul.wide.u32 %via,%invslot,2;
+ ld.param.u64 %invptr,[inverse];
+ add.u64 %via,%invptr,%via;
+ ld.global.u16 %live,[%via];
+ setp.eq.u32 %illegal,%live,65535;
+ @%illegal mov.f32 %f0,0f00000000; @%illegal bra F_store;mad.lo.u32 %r10,%r8,%pitch,%base; add.u32 %r10,%r10,%live;
+    mul.wide.u32 %d7, %r10, 4;
+    add.u64 %d8, %d2, %d7;
+    ld.global.f32 %f1, [%d8];
+    @!%implicit bra F_weight;
+    mov.u32 %start,%base;
+
+    add.u32 %start,%start,%live;
+    mov.u32 %a,0;
+    mov.f32 %sum,0f00000000;
+F_sum:
+    setp.ge.u32 %finished,%a,%arity;
+    @%finished bra F_normalize;
+    mad.lo.u32 %idx,%a,%pitch,%start;
+    mul.wide.u32 %off,%idx,4;
+    add.u64 %ptr,%d2,%off;
+    ld.global.f32 %one_action,[%ptr];
+    add.rn.f32 %sum,%sum,%one_action;
+    add.u32 %a,%a,1;
+    bra F_sum;
+F_normalize:
+    setp.gt.f32 %positive,%sum,0f00000000;
+    @%positive div.rn.f32 %f1,%f1,%sum;
+    @!%positive cvt.rn.f32.u32 %one_action,%arity;
+    @!%positive div.rn.f32 %f1,0f3f800000,%one_action;
+F_weight:
+    mul.rn.f32 %f0, %f0, %f1;
+F_store:
+    add.u32 %r11, %r7, %r4;
+    mul.wide.u32 %d5, %r11, 4;
+    add.u64 %d9, %d0, %d5;
+    st.global.f32 [%d9], %f0;
+F_end:
+    ret;
+}
+
+
+.visible .entry reduce_level(
+    .param .u64 ev, .param .u64 br, .param .u64 nodes, .param .u64 edges,
+    .param .u64 policy, .param .u32 width, .param .u32 store_br, .param .u32 implicit_policy, .param .u64 inverse, .param .u64 mapper, .param .u32 split)
+{
+    .reg .pred %p<5>;
+    .reg .b32 %r<21>;
+    .reg .b64 %d<20>;
+    .reg .f32 %f<9>;
+
+ .reg .u32 %packed,%pitch,%live,%invslot;
+ .reg .u64 %invptr,%via;
+ .reg .pred %illegal,%short;
+ .reg .b16 %bits;
+ .reg .u32 %base,%ti,%cut,%addr;
+ .reg .u64 %mp,%tmp;
+.reg .pred %implicit,%positive,%finished;
+    .reg .u32 %mode,%start,%a,%idx;
+    .reg .u64 %off,%ptr;
+    .reg .f32 %sum,%one_action,%fallback;
+    ld.param.u64 %d0, [ev];
+    ld.param.u64 %d1, [br];
+    ld.param.u64 %d2, [nodes];
+    ld.param.u64 %d3, [edges];
+    ld.param.u64 %d4, [policy];
+    ld.param.u32 %r0, [width];
+    mov.u32 %r1, %ctaid.x;
+    mov.u32 %r2, %ntid.x;
+    mov.u32 %r3, %tid.x;
+    mad.lo.u32 %r4, %r1, %r2, %r3;
+    setp.ge.u32 %p0, %r4, %r0;
+    @%p0 bra B_end;
+    mov.u32 %r5, %ctaid.y;
+    mul.wide.u32 %d5, %r5, 16;
+    add.u64 %d6, %d2, %d5;
+    ld.global.u32 %r6, [%d6];
+    ld.global.u32 %r7, [%d6+4];
+    ld.global.u32 %r8, [%d6+8];
+    ld.global.u32 %r9, [%d6+12];
+    setp.ne.u32 %p1, %r9, 0;
+    ld.param.u32 %r17, [store_br];
+    setp.ne.u32 %p3, %r17, 0;
+    mov.f32 %f0, 0f00000000;
+    selp.f32 %f1, 0fFF800000, 0f00000000, %p1;
+    ld.param.u32 %mode,[implicit_policy];
+    setp.ne.u32 %implicit,%mode,0;
+    @!%implicit bra B_init;
+    @!%p1 bra B_init;
+
+ sub.u32 %packed,%r9,1;
+ ld.param.u64 %mp,[mapper];
+ mul.wide.u32 %tmp,%packed,8;
+ add.u64 %mp,%mp,%tmp;
+ ld.global.u32 %base,[%mp];
+ ld.global.u32 %packed,[%mp+4];
+ and.b32 %pitch,%packed,65535;
+ shr.u32 %invslot,%packed,16;
+ mad.lo.u32 %invslot,%invslot,%r0,%r4;
+ mul.wide.u32 %via,%invslot,2;
+ ld.param.u64 %invptr,[inverse];
+ add.u64 %via,%invptr,%via;
+ ld.global.u16 %live,[%via];
+ setp.eq.u32 %illegal,%live,65535;
+ @%illegal bra B_store;mul.wide.u32 %off,%r7,8;
+    add.u64 %ptr,%d3,%off;
+    mov.u32 %start,%base;
+    add.u32 %start,%start,%live;
+    mov.u32 %a,0;
+    mov.f32 %sum,0f00000000;
+B_sum:
+    setp.ge.u32 %finished,%a,%r8;
+    @%finished bra B_normalize;
+    mad.lo.u32 %idx,%a,%pitch,%start;
+    mul.wide.u32 %off,%idx,4;
+    add.u64 %ptr,%d4,%off;
+    ld.global.f32 %one_action,[%ptr];
+    add.rn.f32 %sum,%sum,%one_action;
+    add.u32 %a,%a,1;
+    bra B_sum;
+B_normalize:
+    setp.gt.f32 %positive,%sum,0f00000000;
+    @!%positive cvt.rn.f32.u32 %one_action,%r8;
+    @!%positive div.rn.f32 %fallback,0f3f800000,%one_action;
+B_init:
+    mov.u32 %r10, 0;
+B_loop:
+    setp.ge.u32 %p2, %r10, %r8;
+    @%p2 bra B_store;
+    add.u32 %r11, %r7, %r10;
+    mul.wide.u32 %d7, %r11, 8;
+    add.u64 %d8, %d3, %d7;
+    ld.global.u32 %r12, [%d8];
+    ld.global.u32 %r13, [%d8+4];
+    add.u32 %r14, %r12, %r4;
+    mul.wide.u32 %d9, %r14, 4;
+    add.u64 %d10, %d0, %d9;
+    add.u64 %d11, %d1, %d9;
+    ld.global.f32 %f2, [%d10];
+    @%p3 ld.global.f32 %f3, [%d11];
+    @!%p1 bra B_opp;
+    mad.lo.u32 %r15,%r10,%pitch,%base; add.u32 %r15,%r15,%live;
+    mul.wide.u32 %d12, %r15, 4;
+    add.u64 %d13, %d4, %d12;
+    ld.global.f32 %f4, [%d13];
+    @!%implicit bra B_mix;
+    @%positive div.rn.f32 %f4,%f4,%sum;
+    @!%positive mov.f32 %f4,%fallback;
+B_mix:
+    fma.rn.f32 %f0, %f2, %f4, %f0;
+    @%p3 max.f32 %f1, %f1, %f3;
+    bra B_next;
+B_opp:
+    add.rn.f32 %f0, %f0, %f2;
+    @%p3 add.rn.f32 %f1, %f1, %f3;
+B_next:
+    add.u32 %r10, %r10, 1;
+    bra B_loop;
+B_store:
+    add.u32 %r16, %r6, %r4;
+    mul.wide.u32 %d14, %r16, 4;
+    add.u64 %d15, %d0, %d14;
+    add.u64 %d16, %d1, %d14;
+    st.global.f32 [%d15], %f0;
+    @%p3 st.global.f32 [%d16], %f1;
+B_end:
+    ret;
+}
+
+
+.visible .entry update_cfr_plus(
+ .param .u64 regret, .param .u64 average, .param .u64 policy,
+ .param .u64 values, .param .u64 own, .param .u64 nodes,
+ .param .u64 children, .param .u32 width, .param .u64 round_counter, .param .u32 implicit_policy, .param .u64 inverse, .param .u64 mapper, .param .u32 split)
+{
+ .reg .pred %p<3>;
+ .reg .b32 %r<24>;
+ .reg .b64 %d<21>;
+ .reg .f32 %f<18>;
+
+ .reg .u32 %packed,%pitch,%live,%invslot;
+ .reg .u64 %invptr,%via;
+ .reg .pred %illegal,%short;
+ .reg .b16 %bits;
+ .reg .u32 %base,%ti,%cut,%addr;
+ .reg .u64 %mp,%tmp;
+.reg .pred %implicit,%positive,%finished;
+ .reg .u32 %mode,%a,%idx;
+ .reg .u64 %off,%ptr;
+ .reg .f32 %sum,%one_action,%fallback;
+ ld.param.u64 %d0,[regret];
+ ld.param.u64 %d1,[average];
+ ld.param.u64 %d2,[policy];
+ ld.param.u64 %d3,[values];
+ ld.param.u64 %d4,[own];
+ ld.param.u64 %d5,[nodes];
+ ld.param.u64 %d6,[children];
+ ld.param.u32 %r0,[width];
+ ld.param.u64 %mp,[round_counter];
+ ld.global.u32 %ti,[%mp]; cvt.rn.f32.u32 %f0,%ti;
+ mov.u32 %r1,%ctaid.x;
+ mov.u32 %r2,%ntid.x;
+ mov.u32 %r3,%tid.x;
+ mad.lo.u32 %r4,%r1,%r2,%r3;
+ setp.ge.u32 %p0,%r4,%r0;
+ @%p0 bra U_end;
+ mov.u32 %r5,%ctaid.y;
+ mul.wide.u32 %d7,%r5,16;
+ add.u64 %d8,%d5,%d7;
+ ld.global.u32 %r6,[%d8];
+ ld.global.u32 %r7,[%d8+4];
+ ld.global.u32 %r8,[%d8+8];
+ ld.global.u32 %r9,[%d8+12];
+ add.u32 %r10,%r6,%r4;
+ mul.wide.u32 %d9,%r10,4;
+ add.u64 %d10,%d3,%d9;
+ add.u64 %d11,%d4,%d9;
+ ld.global.f32 %f1,[%d10];
+ ld.global.f32 %f2,[%d11];
+ mul.rn.f32 %f3,%f2,%f0;
+
+ shr.u32 %packed,%r8,8; and.b32 %r8,%r8,255;
+ ld.param.u64 %mp,[mapper];
+ mul.wide.u32 %tmp,%packed,8;
+ add.u64 %mp,%mp,%tmp;
+ ld.global.u32 %base,[%mp];
+ ld.global.u32 %packed,[%mp+4];
+ and.b32 %pitch,%packed,65535;
+ shr.u32 %invslot,%packed,16;
+ mad.lo.u32 %invslot,%invslot,%r0,%r4;
+ mul.wide.u32 %via,%invslot,2;
+ ld.param.u64 %invptr,[inverse];
+ add.u64 %via,%invptr,%via;
+ ld.global.u16 %live,[%via];
+ setp.eq.u32 %illegal,%live,65535;
+ @%illegal bra U_end;add.u32 %r11,%base,%live;
+ ld.param.u32 %mode,[implicit_policy];
+ setp.ne.u32 %implicit,%mode,0;
+ @!%implicit bra U_init;
+ // Sum the frozen row before this lane overwrites any regret cell.
+ mov.u32 %a,0;
+ mov.f32 %sum,0f00000000;
+U_sum:
+ setp.ge.u32 %finished,%a,%r8;
+ @%finished bra U_normalize;
+ mad.lo.u32 %idx,%a,%pitch,%r11;
+ mul.wide.u32 %off,%idx,4;
+ add.u64 %ptr,%d0,%off;
+ ld.global.f32 %one_action,[%ptr];
+ add.rn.f32 %sum,%sum,%one_action;
+ add.u32 %a,%a,1;
+ bra U_sum;
+U_normalize:
+ setp.gt.f32 %positive,%sum,0f00000000;
+ @!%positive cvt.rn.f32.u32 %one_action,%r8;
+ @!%positive div.rn.f32 %fallback,0f3f800000,%one_action;
+U_init:
+ mov.u32 %r12,0;
+U_loop:
+ setp.ge.u32 %p1,%r12,%r8;
+ @%p1 bra U_end;
+ add.u32 %r13,%r7,%r12;
+ mul.wide.u32 %d12,%r13,4;
+ add.u64 %d13,%d6,%d12;
+ ld.global.u32 %r14,[%d13];
+ add.u32 %r15,%r14,%r4;
+ mul.wide.u32 %d14,%r15,4;
+ add.u64 %d15,%d3,%d14;
+ ld.global.f32 %f4,[%d15];
+ mad.lo.u32 %r16,%r12,%pitch,%r11;
+ mul.wide.u32 %d16,%r16,4;
+ add.u64 %d17,%d0,%d16;
+ add.u64 %d18,%d1,%d16;
+ add.u64 %d19,%d2,%d16;
+ ld.global.f32 %f5,[%d17];
+ ld.param.u32 %cut,[split];
+ setp.lt.u32 %short,%r16,%cut;
+ min.u32 %addr,%r16,%cut;
+ mul.wide.u32 %tmp,%addr,2;
+ sub.u64 %mp,%d18,%tmp;
+ @%short ld.global.u16 %bits,[%mp];
+ @%short cvt.f32.f16 %f6,%bits;
+ @!%short ld.global.f32 %f6,[%mp];
+ @%implicit bra U_regret_policy;
+ ld.global.f32 %f7,[%d19];
+ bra U_apply;
+U_regret_policy:
+ @%positive div.rn.f32 %f7,%f5,%sum;
+ @!%positive mov.f32 %f7,%fallback;
+U_apply:
+ sub.rn.f32 %f8,%f4,%f1;
+ add.rn.f32 %f9,%f5,%f8;
+ max.f32 %f10,%f9,0f00000000;
+ fma.rn.f32 %f11,%f3,%f7,%f6;
+ st.global.f32 [%d17],%f10;
+ @%short cvt.rn.f16.f32 %bits,%f11;
+ @%short st.global.u16 [%mp],%bits;
+ @!%short st.global.f32 [%mp],%f11;
+ add.u32 %r12,%r12,1;
+ bra U_loop;
+U_end:
+ ret;
+}
+
+.visible .entry avg_propagate(
+    .param .u64 reach, .param .u64 edges, .param .u64 policy, .param .u32 width, .param .u32 implicit_policy, .param .u64 inverse, .param .u64 mapper, .param .u32 split)
+{
+    .reg .pred %p<3>;
+    .reg .b32 %r<16>;
+    .reg .b64 %d<10>;
+    .reg .f32 %f<3>;
+
+ .reg .u32 %packed,%pitch,%live,%invslot;
+ .reg .u64 %invptr,%via;
+ .reg .pred %illegal,%short;
+ .reg .b16 %bits;
+ .reg .u32 %base,%ti,%cut,%addr;
+ .reg .u64 %mp,%tmp;
+.reg .pred %implicit,%positive,%finished;
+    .reg .u32 %mode,%arity,%start,%a,%idx,%stride;
+    .reg .u64 %off,%ptr;
+    .reg .f32 %sum,%one_action;
+
+    ld.param.u64 %d0, [reach];
+    ld.param.u64 %d1, [edges];
+    ld.param.u64 %d2, [policy];
+    ld.param.u32 %r0, [width];
+    mov.u32 %r1, %ctaid.x;
+    mov.u32 %r2, %ntid.x;
+    mov.u32 %r3, %tid.x;
+    mad.lo.u32 %r4, %r1, %r2, %r3;
+    setp.ge.u32 %p0, %r4, %r0;
+    @%p0 bra F_end;
+
+    mov.u32 %r5, %ctaid.y;
+    ld.param.u32 %mode,[implicit_policy];
+    setp.ne.u32 %implicit,%mode,0;
+    selp.u32 %stride,20,12,%implicit;
+    mul.wide.u32 %d3, %r5, %stride;
+    add.u64 %d4, %d1, %d3;
+    ld.global.u32 %r6, [%d4];
+    ld.global.u32 %r7, [%d4+4];
+    ld.global.s32 %r8, [%d4+8];
+    add.u32 %r9, %r6, %r4;
+    mul.wide.u32 %d5, %r9, 4;
+    add.u64 %d6, %d0, %d5;
+    ld.global.f32 %f0, [%d6];
+    setp.lt.s32 %p1, %r8, 0;
+    @%p1 bra F_store;
+    ld.global.u32 %arity,[%d4+16];
+ shr.u32 %packed,%arity,8; and.b32 %arity,%arity,255;
+ ld.param.u64 %mp,[mapper];
+ mul.wide.u32 %tmp,%packed,8;
+ add.u64 %mp,%mp,%tmp;
+ ld.global.u32 %base,[%mp];
+ ld.global.u32 %packed,[%mp+4];
+ and.b32 %pitch,%packed,65535;
+ shr.u32 %invslot,%packed,16;
+ mad.lo.u32 %invslot,%invslot,%r0,%r4;
+ mul.wide.u32 %via,%invslot,2;
+ ld.param.u64 %invptr,[inverse];
+ add.u64 %via,%invptr,%via;
+ ld.global.u16 %live,[%via];
+ setp.eq.u32 %illegal,%live,65535;
+ @%illegal mov.f32 %f0,0f00000000; @%illegal bra F_store;mad.lo.u32 %r10,%r8,%pitch,%base; add.u32 %r10,%r10,%live;
+    mul.wide.u32 %d7, %r10, 4;
+    add.u64 %d8, %d2, %d7;
+    ld.param.u32 %cut,[split];
+ setp.lt.u32 %short,%r10,%cut;
+ min.u32 %addr,%r10,%cut;
+ mul.wide.u32 %tmp,%addr,2;
+ sub.u64 %mp,%d8,%tmp;
+ @%short ld.global.u16 %bits,[%mp];
+ @%short cvt.f32.f16 %f1,%bits;
+ @!%short ld.global.f32 %f1,[%mp];
+    @!%implicit bra F_weight;
+    mov.u32 %start,%base;
+
+    add.u32 %start,%start,%live;
+    mov.u32 %a,0;
+    mov.f32 %sum,0f00000000;
+F_sum:
+    setp.ge.u32 %finished,%a,%arity;
+    @%finished bra F_normalize;
+    mad.lo.u32 %idx,%a,%pitch,%start;
+    mul.wide.u32 %off,%idx,4;
+    add.u64 %ptr,%d2,%off;
+    ld.param.u32 %cut,[split];
+ setp.lt.u32 %short,%idx,%cut;
+ min.u32 %addr,%idx,%cut;
+ mul.wide.u32 %tmp,%addr,2;
+ sub.u64 %mp,%ptr,%tmp;
+ @%short ld.global.u16 %bits,[%mp];
+ @%short cvt.f32.f16 %one_action,%bits;
+ @!%short ld.global.f32 %one_action,[%mp];
+    add.rn.f32 %sum,%sum,%one_action;
+    add.u32 %a,%a,1;
+    bra F_sum;
+F_normalize:
+    setp.gt.f32 %positive,%sum,0f00000000;
+    @%positive div.rn.f32 %f1,%f1,%sum;
+    @!%positive cvt.rn.f32.u32 %one_action,%arity;
+    @!%positive div.rn.f32 %f1,0f3f800000,%one_action;
+F_weight:
+    mul.rn.f32 %f0, %f0, %f1;
+F_store:
+    add.u32 %r11, %r7, %r4;
+    mul.wide.u32 %d5, %r11, 4;
+    add.u64 %d9, %d0, %d5;
+    st.global.f32 [%d9], %f0;
+F_end:
+    ret;
+}
+
+
+.visible .entry avg_reduce_level(
+    .param .u64 ev, .param .u64 br, .param .u64 nodes, .param .u64 edges,
+    .param .u64 policy, .param .u32 width, .param .u32 store_br, .param .u32 implicit_policy, .param .u64 inverse, .param .u64 mapper, .param .u32 split)
+{
+    .reg .pred %p<5>;
+    .reg .b32 %r<21>;
+    .reg .b64 %d<20>;
+    .reg .f32 %f<9>;
+
+ .reg .u32 %packed,%pitch,%live,%invslot;
+ .reg .u64 %invptr,%via;
+ .reg .pred %illegal,%short;
+ .reg .b16 %bits;
+ .reg .u32 %base,%ti,%cut,%addr;
+ .reg .u64 %mp,%tmp;
+.reg .pred %implicit,%positive,%finished;
+    .reg .u32 %mode,%start,%a,%idx;
+    .reg .u64 %off,%ptr;
+    .reg .f32 %sum,%one_action,%fallback;
+    ld.param.u64 %d0, [ev];
+    ld.param.u64 %d1, [br];
+    ld.param.u64 %d2, [nodes];
+    ld.param.u64 %d3, [edges];
+    ld.param.u64 %d4, [policy];
+    ld.param.u32 %r0, [width];
+    mov.u32 %r1, %ctaid.x;
+    mov.u32 %r2, %ntid.x;
+    mov.u32 %r3, %tid.x;
+    mad.lo.u32 %r4, %r1, %r2, %r3;
+    setp.ge.u32 %p0, %r4, %r0;
+    @%p0 bra B_end;
+    mov.u32 %r5, %ctaid.y;
+    mul.wide.u32 %d5, %r5, 16;
+    add.u64 %d6, %d2, %d5;
+    ld.global.u32 %r6, [%d6];
+    ld.global.u32 %r7, [%d6+4];
+    ld.global.u32 %r8, [%d6+8];
+    ld.global.u32 %r9, [%d6+12];
+    setp.ne.u32 %p1, %r9, 0;
+    ld.param.u32 %r17, [store_br];
+    setp.ne.u32 %p3, %r17, 0;
+    mov.f32 %f0, 0f00000000;
+    selp.f32 %f1, 0fFF800000, 0f00000000, %p1;
+    ld.param.u32 %mode,[implicit_policy];
+    setp.ne.u32 %implicit,%mode,0;
+    @!%implicit bra B_init;
+    @!%p1 bra B_init;
+
+ sub.u32 %packed,%r9,1;
+ ld.param.u64 %mp,[mapper];
+ mul.wide.u32 %tmp,%packed,8;
+ add.u64 %mp,%mp,%tmp;
+ ld.global.u32 %base,[%mp];
+ ld.global.u32 %packed,[%mp+4];
+ and.b32 %pitch,%packed,65535;
+ shr.u32 %invslot,%packed,16;
+ mad.lo.u32 %invslot,%invslot,%r0,%r4;
+ mul.wide.u32 %via,%invslot,2;
+ ld.param.u64 %invptr,[inverse];
+ add.u64 %via,%invptr,%via;
+ ld.global.u16 %live,[%via];
+ setp.eq.u32 %illegal,%live,65535;
+ @%illegal bra B_store;mul.wide.u32 %off,%r7,8;
+    add.u64 %ptr,%d3,%off;
+    mov.u32 %start,%base;
+    add.u32 %start,%start,%live;
+    mov.u32 %a,0;
+    mov.f32 %sum,0f00000000;
+B_sum:
+    setp.ge.u32 %finished,%a,%r8;
+    @%finished bra B_normalize;
+    mad.lo.u32 %idx,%a,%pitch,%start;
+    mul.wide.u32 %off,%idx,4;
+    add.u64 %ptr,%d4,%off;
+    ld.param.u32 %cut,[split];
+ setp.lt.u32 %short,%idx,%cut;
+ min.u32 %addr,%idx,%cut;
+ mul.wide.u32 %tmp,%addr,2;
+ sub.u64 %mp,%ptr,%tmp;
+ @%short ld.global.u16 %bits,[%mp];
+ @%short cvt.f32.f16 %one_action,%bits;
+ @!%short ld.global.f32 %one_action,[%mp];
+    add.rn.f32 %sum,%sum,%one_action;
+    add.u32 %a,%a,1;
+    bra B_sum;
+B_normalize:
+    setp.gt.f32 %positive,%sum,0f00000000;
+    @!%positive cvt.rn.f32.u32 %one_action,%r8;
+    @!%positive div.rn.f32 %fallback,0f3f800000,%one_action;
+B_init:
+    mov.u32 %r10, 0;
+B_loop:
+    setp.ge.u32 %p2, %r10, %r8;
+    @%p2 bra B_store;
+    add.u32 %r11, %r7, %r10;
+    mul.wide.u32 %d7, %r11, 8;
+    add.u64 %d8, %d3, %d7;
+    ld.global.u32 %r12, [%d8];
+    ld.global.u32 %r13, [%d8+4];
+    add.u32 %r14, %r12, %r4;
+    mul.wide.u32 %d9, %r14, 4;
+    add.u64 %d10, %d0, %d9;
+    add.u64 %d11, %d1, %d9;
+    ld.global.f32 %f2, [%d10];
+    @%p3 ld.global.f32 %f3, [%d11];
+    @!%p1 bra B_opp;
+    mad.lo.u32 %r15,%r10,%pitch,%base; add.u32 %r15,%r15,%live;
+    mul.wide.u32 %d12, %r15, 4;
+    add.u64 %d13, %d4, %d12;
+    ld.param.u32 %cut,[split];
+ setp.lt.u32 %short,%r15,%cut;
+ min.u32 %addr,%r15,%cut;
+ mul.wide.u32 %tmp,%addr,2;
+ sub.u64 %mp,%d13,%tmp;
+ @%short ld.global.u16 %bits,[%mp];
+ @%short cvt.f32.f16 %f4,%bits;
+ @!%short ld.global.f32 %f4,[%mp];
+    @!%implicit bra B_mix;
+    @%positive div.rn.f32 %f4,%f4,%sum;
+    @!%positive mov.f32 %f4,%fallback;
+B_mix:
+    fma.rn.f32 %f0, %f2, %f4, %f0;
+    @%p3 max.f32 %f1, %f1, %f3;
+    bra B_next;
+B_opp:
+    add.rn.f32 %f0, %f0, %f2;
+    @%p3 add.rn.f32 %f1, %f1, %f3;
+B_next:
+    add.u32 %r10, %r10, 1;
+    bra B_loop;
+B_store:
+    add.u32 %r16, %r6, %r4;
+    mul.wide.u32 %d14, %r16, 4;
+    add.u64 %d15, %d0, %d14;
+    add.u64 %d16, %d1, %d14;
+    st.global.f32 [%d15], %f0;
+    @%p3 st.global.f32 [%d16], %f1;
+B_end:
+    ret;
+}
