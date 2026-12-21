@@ -245,6 +245,15 @@ def main(root, capacity=False, headroom=False):
                 close(
                     action["pct"], 100 * log["nodes"]["x"]["frequencies"][token], 1e-7
                 )
+        if (root / "donors").exists():
+            from sensitivity import summarize as donor_sensitivity
+
+            donor_sensitivity(root / "donors", root / "evidence", out / "donors.csv")
+            check(
+                (out / "donors.csv").read_bytes()
+                == (root / "donors/comparison.csv").read_bytes(),
+                "joint opponent sensitivity changed",
+            )
         if (root / "wide").exists():
             from wide import derive as paired
 

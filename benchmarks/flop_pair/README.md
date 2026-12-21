@@ -95,6 +95,14 @@ python -B "$p/query.py" "$run/8h7d2c/locked/final" --line x,117,c,Qh,x,x,Jc
 
 若要核对 worker 修复，在完整 Git 历史下另执行 `python -B benchmarks/flop_pair/calibration.py target/p1-calibration $ref`。它会从锁定的远端提交导出旧 worker 到全新目录，复跑同输入、同 256 轮校准。计分阶段一律只用修正后的 worker。导出证据时可附加 `--pilot target/p1-calibration`。旧构建的另两次诊断只保留历史曲线，不计入正式比较。
 
+## 共同 BB 的来源顺序
+
+主实验完成后可单独执行下方命令。它只读已保存的六份入围策略，不启动 GPU，逐一核查两个牌面各六种来源顺序。按前序及每档归属去重后实际重放七种 BB，约用四分钟。[敏感性表](results/donors/comparison.csv)保留未去重的顺序数与重新计算的各组指标。
+
+```powershell
+python -B "$p/sensitivity.py" $run $ref target/p1-donors --main target/p1-repeat-evidence
+```
+
 ## P1-T 的独立复现
 
 [预先登记的移植问题](TRANSFER.zh-CN.md)把开发牌反馈组选出的两个金额原样带到新牌面，双方策略都从零训练。主实验及其错筛审计完成后单独运行。K♠9♠4♥ 复用相同的固定和反馈策略，Q♠J♥T♦ 为独立补充用例。已有主实验若放在其他路径，把以下 `$run`、`$archives` 和第一个证据目录替换为对应的实测位置。原机未达到 P1-T 全量补算的剩余时间条件。以下复现原样覆盖率。若要追加独立的 Q 高面错筛审计，在下方导出前另运行 `python -B "$p/transfer.py" audit $run target/p1-t $ref`，用单独的结果目录记录扩大的覆盖率。
