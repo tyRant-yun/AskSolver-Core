@@ -14,6 +14,8 @@ from search import choose, design, domain, propose, score, TRIALS
 from union import evaluate_common, widen
 from compile import DLL
 from recommend import open_prices
+from transfer import verify_spec, TRANSFER
+from tables import comparison, diagnostic
 from query import policy_path
 from bounds import Opponent, branch, enumerate_menus
 from evaluate import top_policy
@@ -75,6 +77,32 @@ class Protocol(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             choose(h[:-1])
+
+    def test_transfer_spec_and_miss_arithmetic(self):
+        verify_spec()
+        self.assertEqual(open_prices(tiny(), profile(TRANSFER)), TRANSFER)
+
+        def result(pair, ev, low, high):
+            return dict(pair=list(pair), ev=dict(sb_ev=ev), lower=low, upper=high)
+
+        p = FIXED
+        q = TRANSFER
+        x = result(p, 0.40, 0.39, 0.43)
+        y = result(q, 0.41, 0.38, 0.45)
+        self.assertEqual(comparison(y, x)["order"], "overlap")
+        a = diagnostic([x, y], q, {p: x, q: y})
+        self.assertEqual(a["proven_better"], 0)
+        self.assertEqual(a["measured_floor_rank"], 2)
+        self.assertEqual(a["measured_ev_rank"], 1)
+        self.assertAlmostEqual(a["regret_min"], 0.0)
+        self.assertAlmostEqual(a["regret_max"], 0.05)
+        self.assertAlmostEqual(a["measured_floor_loss"], 0.01)
+        y = result(q, 0.46, 0.45, 0.48)
+        a = diagnostic([x, y], p, {p: x, q: y})
+        self.assertEqual(a["proven_better"], 1)
+        self.assertAlmostEqual(a["regret_min"], 0.02)
+        self.assertAlmostEqual(a["regret_max"], 0.09)
+        self.assertEqual(comparison(y, y)["order"], "identical")
 
     def test_editable_pair(self):
         for pair in (FIXED, (118, 379), (100, 750)):

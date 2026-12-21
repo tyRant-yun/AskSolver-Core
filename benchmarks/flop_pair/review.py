@@ -1,0 +1,197 @@
+"""Offline verification of the complete report, with no CUDA or private inputs."""
+
+import argparse
+import csv
+from itertools import combinations
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from bounds import summarize
+from charts import figures
+from evidence import safe_json
+from measure import ARMS, DEV, HOLDOUT, HERE
+from menus import check, read, digest
+from search import GAP
+from spot import BEHIND, POT, ROOT
+from tables import derive
+from verify_pair import verify, close, original_digest
+
+
+def equal_trees(actual, expected):
+    def inventory(root):
+        return {
+            p.relative_to(root).as_posix(): digest(p)
+            for p in root.rglob("*")
+            if p.is_file()
+        }
+
+    check(
+        inventory(actual) == inventory(expected),
+        f"derived output changed in {expected.name}",
+    )
+
+
+def explanations(root, b, c, jobs):
+    e = read(root / "explain" / (b + ".json"))
+    safe_json(e)
+    check(
+        e["board"] == b and e["anchor"] == original_digest(c["completed"]),
+        "explanation anchor",
+    )
+    for k in ARMS:
+        z = e["arms"][k]
+        j = jobs[k + "/final"]
+        x = j["result"]
+        check(
+            z["manifest"] == x["manifest"] and z["pair"] == x["pair"],
+            "explanation game",
+        )
+        check(0 <= z["mix_tv"] <= 1, "mixture distance")
+        flow = j["flow"]
+        rows = {n["node"]: n for n in flow["flop"]}
+        ip = rows[flow["ip_node"]]
+        close(z["check_probability"], ip["probability"])
+        close(sum(g["pct_of_reach"] for g in z["groups"]), 100)
+        for g in z["groups"]:
+            close(sum(g["action_pct"]), 100)
+        for i, (a, r) in enumerate(zip(ip["actions"], z["branches"], strict=True)):
+            check(a == r["cbb"], "price order")
+            close(r["pct"], 100 * ip["children"][i] / ip["probability"])
+            for g in z["groups"]:
+                close(
+                    r["pct"] * r["composition_pct"][g["group"]],
+                    g["pct_of_reach"] * g["action_pct"][i],
+                    1e-7,
+                )
+            if not a:
+                continue
+            close(r["single_upper_bb"] + r["unique_bb"], x["upper"])
+            close(r["value_floor_bb"], max(0.0, x["lower"] - r["single_upper_bb"]))
+            offer = x["shape"]["replies"][str(a)]
+            (node,) = [
+                n
+                for n in rows.values()
+                if n["seat"] == 0
+                and n["actions"] == offer
+                and abs(n["probability"] - ip["children"][i]) < 1e-10
+            ]
+            for key, p, response in zip(
+                offer, node["children"], r["responses"], strict=True
+            ):
+                close(response["pct"], 100 * p / node["probability"])
+                if key == -1:
+                    check(
+                        response["action"] == "call"
+                        and response["pot_cbb"] == POT + 2 * a
+                        and response["remaining_cbb"] == BEHIND - a,
+                        "paid pot or stack",
+                    )
+                if key > 0:
+                    check(response["to_cbb"] == key, "raise amount")
+
+
+def finite(root, b, c, jobs):
+    z = read(root / "bounds" / (b + ".json"))
+    safe_json(z)
+    check(
+        z["board"] == b and z["complete"] == original_digest(c["completed"]),
+        "finite set anchor",
+    )
+    main = {k: tuple(jobs[k + "/final"]["result"]["pair"]) for k in ARMS}
+    measured = {
+        tuple(j["result"]["pair"]): j["result"]
+        for j in jobs.values()
+        if j["result"]["phase"] != "screen"
+    }
+    prices = sorted({a for m in measured for a in m})
+    check(prices == z["prices"], "price coverage")
+    native = {}
+    receipts = {
+        k: j["result"]["manifest"]
+        for k, j in jobs.items()
+        if j["result"]["phase"] != "screen"
+    }
+    check(receipts == {v["job"]: v["manifest"] for v in z["logs"]}, "unbound opponent")
+    for v in z["logs"]:
+        donor = jobs[v["job"]]["result"]
+        check(set(v["singleton_upper"]) == set(map(str, donor["pair"])), "native price")
+        for a, u in v["singleton_upper"].items():
+            check(u <= donor["upper"] + 1e-8, "singleton dominance")
+            native[int(a)] = min(native.get(int(a), u), u)
+    for k in ARMS:
+        source = z["donors"][k]
+        check(set(source) == set(map(str, [0, *prices])), "donor coverage")
+        for a, s in source.items():
+            first = next(
+                v["job"]
+                for v in z["logs"]
+                if int(a) in (0, *jobs[v["job"]]["result"]["pair"])
+            )
+            expected = k + "/final" if int(a) in (0, *main[k]) else first
+            check(s == expected, "donor order")
+    with (root / "bounds" / (b + ".csv")).open(encoding="utf8") as fp:
+        items = list(csv.DictReader(fp))
+    rows = {}
+    for r in items:
+        m = tuple(map(int, r["menu_cbb"].split("+")))
+        fits = all(y - x >= GAP for x, y in zip(m, m[1:]))
+        check(
+            r["fits_gap"] == str(fits)
+            and r["tested"] == str(m in measured)
+            and int(r["count"]) == len(m),
+            "row labels",
+        )
+        values = [float(r["vs_" + k]) for k in ARMS]
+        for k, v in zip(ARMS, values, strict=True):
+            if m == main[k]:
+                close(v, measured[m]["upper"], 1e-8)
+        if len(m) == 1:
+            close(float(r["native_singleton_upper"]), native[m[0]])
+            values.append(native[m[0]])
+        lo = [x["lower"] for pair, x in measured.items() if set(pair) <= set(m)]
+        hi = [x["upper"] for pair, x in measured.items() if set(m) <= set(pair)]
+        upper = min(values + hi)
+        close(float(r["upper"]), upper)
+        if lo:
+            close(float(r["floor"]), max(lo))
+            check(max(lo) <= upper + 1e-8, "crossed bounds")
+        else:
+            check(not r["floor"], "unmeasured lower")
+        rows[m] = dict(count=len(m), fits_gap=fits, upper=upper)
+    check(
+        len(items) == len(rows)
+        and set(rows) == {m for k in (1, 2, 3) for m in combinations(prices, k)},
+        "missing bound",
+    )
+    calc = summarize(rows, measured, prices, main, z["summary"]["all_prices"])
+    check(calc == z["summary"], "summary changed")
+    print(b, len(rows), "finite menu bounds checked")
+
+
+def main(root):
+    pairs = verify(root / "evidence")
+    temp = ROOT / "target"
+    temp.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=temp) as folder:
+        out = Path(folder)
+        derive(pairs, out / "tables")
+        figures(out / "tables", out / "figures")
+        for name in ("tables", "figures"):
+            equal_trees(out / name, root / name)
+        for b in (DEV, HOLDOUT):
+            explanations(root, b, *pairs[b])
+            finite(root, b, *pairs[b])
+        if (root / "transfer").exists():
+            from transfer_evidence import reproduce
+
+            reproduce(root / "evidence", root / "transfer/evidence", out / "transfer")
+            equal_trees(out / "transfer", root / "transfer/tables")
+    print(
+        "Report tables, sample profiles, SVGs, branch probabilities and bounds agree."
+    )
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("results", nargs="?", type=Path, default=HERE / "results")
+    main(p.parse_args().results)

@@ -18,6 +18,12 @@
 
 `git cherry` 只识别逐提交补丁，不能据此认定经重组后主线缺少同样功能。本分支直接依赖最新主线，未从旧树复制求解内核。12 月 13 日和 18 日交接包、旧私有范围、设备标识、旧存档均留本机。
 
+## 新基线的变化与核查
+
+- `01f6e6d` 只改变到达缓冲区的物理槽位，修复 IP 实体手牌较多时的覆盖。两席逻辑位置、行动、后续下注、协议版本和内存上界不变。旧策略存档仍可读，旧构建在该方向上的结果不能直接用于 P1。详见 [协议](../../cuda/worker/PROTOCOL.md) 和 [校准入口](calibration.py)。
+- G6 合并了独立的 ART8 含抽水性能实验，包括摊牌核、布局和精度对照。P1 主对照走无抽水 worker 的全 FP32 DCFR 和独立 FP64 验算。已对 [ART8](../art8) 的 results.json 与 g2 至 g6.json 中 20 种不同 features 清单执行 `fixture.tree_type()` 和 `backend.solver_class` 装配检查，确认新物理槽位仍在生成的类中。未重跑旧计时。G6 主测的 3BP1、BIG2、SRP1 在 [baseline.csv](../art8/baseline.csv) 中均是 OOP 更宽，布局不变。该核查不能替历史结果重新背书。
+- `bbfd996` 锁定付费路线和反馈规则。共同复验与整轮调度分别见 `c120059`、`15e383d`。计分构建按源码、PTX 和 native DLL 的字节指纹识别。之后的证据、文档和审计提交不改变付费求解。P1-T 为独立问题，登记于 `aa93a74`。
+
 ## 离线入口
 
 旧 profiling 工作树中设置 `$env:PYTHONPATH=(Resolve-Path cuda/worker).Path`，执行 `python -B benchmarks/profiling/report.py <旧证据目录> target/profile-close-review`，按封存数据重建耗时表。旧菜单用同一工作树的 `python -B benchmarks/sizing/verify.py`。新分支在仓库根执行 `python -B benchmarks/sizing/compile.py` 构建独立 worker 和评估库。新实验的复现命令见本目录 README。
