@@ -59,6 +59,29 @@ def export(home, transfer, source, target):
     seal(target)
 
 
+def duplicate_trial(current, prior):
+    """Optional same-price replicate, already paid for. No scores feed back."""
+    if not prior:
+        return dict(repeat_of="", matched_banks="", gpu_max_delta="", fp64_max_delta="")
+    a, b = current["result"], prior["result"]
+    check(
+        all(a[k] == b[k] for k in ("input", "build", "pair", "ticks", "shape"))
+        and a["phase"] == b["phase"] == "validation",
+        "different validation jobs",
+    )
+    metrics = ("sb_ev", "bb_ev", "sb_br", "bb_br")
+    curves = (j["receipt"]["schedule"]["curve"] for j in (current, prior))
+    old, new = (j["banks"]["banks"] for j in (prior, current))
+    return dict(
+        repeat_of=prior["label"],
+        matched_banks=sum(x == y for x, y in zip(old, new, strict=True)),
+        gpu_max_delta=max(
+            abs(x[k] - y[k]) for x, y in zip(*curves, strict=True) for k in metrics
+        ),
+        fp64_max_delta=max(abs(a["ev"][k] - b["ev"][k]) for k in metrics),
+    )
+
+
 def verify(root, long_data):
     cfg, short = protocol()
     check(
@@ -136,6 +159,11 @@ def verify(root, long_data):
                 small=pair[0],
                 large=pair[1],
                 score=v["score"],
+                nodes=r["publicNodes"],
+                EV=item["audit"]["sb_ev"],
+                L=-item["audit"]["bb_br"],
+                U=item["audit"]["sb_br"],
+                half_pct=item["audit"]["half_pct"],
                 selected=v["pair"] == chosen["pair"],
                 elapsed_s=v["wall_s"],
                 local_MiB=r["memory"]["local_peak"] / MIB,
@@ -168,6 +196,14 @@ def verify(root, long_data):
         "union menu",
     )
     normal = jobs["adaptive/final"]["result"]
+    repeats = next(
+        (
+            v
+            for k, v in jobs.items()
+            if k.endswith("/final") and v["result"]["input"] == fast["input"]
+        ),
+        None,
+    )
     rows = []
     for i, k in enumerate(short["order"]):
         res = fast if k == "short" else jobs[k + "/final"]["result"]
@@ -196,6 +232,7 @@ def verify(root, long_data):
                 board=THIRD,
                 rounds=64 if k == "short" else 128,
                 menu=prices(res["pair"]),
+                screen_and_start_s=control["clock"][k]["seconds"] - res["wall_s"],
                 final_s=res["wall_s"],
                 common_s=control["common_s"],
                 charged_s=elapsed,
@@ -208,6 +245,7 @@ def verify(root, long_data):
                 half_pct=res["ev"]["half_pct"],
                 joint_half_pct=q["half_pct"],
                 **comparison(res, normal),
+                **duplicate_trial(raw[-1], repeats if k == "short" else None),
             )
         )
     return rows, trace
