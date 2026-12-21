@@ -115,6 +115,8 @@
   "fast/tables/steps.csv": "287717e9d69a231ec7ed31fbadbc7cf6b8da5f2a53fbd1faafc0a9236f1ff538",
   "figures/cost-quality.svg": "41b16d668ec7876e472880459af674cf96a01dc4c52285db170c4f1f55bdd986",
   "figures/trajectory.svg": "76a0581df02ea5120e68c219abb7ea18da395c3b0edacbcce57467cd7260548f",
+  "planning/budgets.csv": "a817c1570033b8e6383a6bb281f17efb2d4200f8d679bc6835c085d03ace5c85",
+  "planning/thresholds.json": "892506f16f3a2fc2a7c3958ee4788d6398677ce3e9609246374a0c8a25620d84",
   "prefix/evidence/case.json": "66e65adb4dfffc7a5099486aeaad9cec3db088d99d738f103335637f33f9e454",
   "prefix/evidence/fixed-final.csv.gz": "1dc894d8b7578b298ad3ea9e6caef101d8dc45aa295679ac7dcddf9a31c2d68e",
   "prefix/evidence/sha256.json": "96259e86500636486e2df9f12f05a5d65b07c3b7f5f0e55aabf1958cfc36deed",

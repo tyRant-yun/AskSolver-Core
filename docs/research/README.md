@@ -12,6 +12,12 @@
 | W1–W3 | [Stage record](../../benchmarks/tts/STAGE.md) | Fixed-work kernel diagnostics, then quality-triggered checkpoints. W3 deep run capped above its 0.03% target. / 固定工作量内核诊断及精度检查点，W3 深度档在 0.03% 目标之上封顶。 |
 | W5–W6 | [Follow-up research](../../research/README.md) | New studies with their own evidence and scope. / 后续研究各自记录证据与边界。 |
 
+## P1 · HU flop pricing / 单次加注底池的翻牌金额
+
+[P1 report / 实验报告](../../benchmarks/flop_pair/REPORT.zh-CN.md) · [Reproduction / 复核与重跑](../../benchmarks/flop_pair/README.md) · [Evidence / 证据](../../benchmarks/flop_pair/results/tables/routes.csv)
+
+Two-price search after a BB check, matched work and wall limits, a streamed common best response and separate retraining of rejected pairs. / 固定大盲过牌后的首注节点。对照同等工作量与时间上限的两种寻价方法，在联合树流式复验最佳回应，另对未入选的组合从零重训。
+
 ## ART8 · Raked GPU solves / 含抽水 GPU 求解
 
 [G6](../../benchmarks/art8/G6.md) measures mixed-precision river training, memory trade-offs and paired timings on three development inputs. / G6 用三组开发牌对照 TexasSolver GPU，并检查显存布局与训练精度对速度的影响。
