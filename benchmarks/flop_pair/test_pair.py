@@ -17,7 +17,7 @@ from union import evaluate_common, widen
 from compile import DLL
 from recommend import open_prices
 from transfer import verify_spec, TRANSFER
-from tables import comparison, diagnostic, shorter
+from tables import comparison, diagnostic, horizons, shorter
 from fast import protocol as fast_settings, score_short
 from query import policy_path
 from bounds import Opponent, branch, enumerate_menus
@@ -39,6 +39,61 @@ def tiny():
 
 
 class Protocol(unittest.TestCase):
+    def test_holdback_cutoffs_require_both_incumbents(self):
+        def point(t, u):
+            return dict(
+                rounds=t,
+                sb_br=u,
+                bb_br=-0.32,
+                sb_ev=0.34,
+                bb_ev=-0.34,
+                half_pct=0.4,
+                train_s=t,
+                eval_s=1,
+            )
+
+        trial = dict(
+            result=dict(input="same", pair=[100, 300], phase="screen", upper=0.4),
+            receipt=dict(schedule=dict(curve=[point(128, 0.4)])),
+        )
+        audit = deepcopy(trial)
+        audit["result"].update(
+            phase="audit", lower=0.33, upper=0.35, train_s=640, wall_s=654
+        )
+        audit["receipt"]["schedule"]["curve"] += [
+            point(192, 0.380001),
+            point(256, 0.37),
+            point(640, 0.35),
+        ]
+        audit["done"] = dict(seconds=660)
+        jobs = {
+            "locked/probe-01": trial,
+            "adaptive/probe-01": trial,
+            "audit/100-300": audit,
+        }
+
+        def replay(floor):
+            rows = dict(horizons=[], audit_cutoffs=[])
+            horizons(
+                rows,
+                DEV,
+                jobs,
+                dict(locked=dict(lower=0.414), adaptive=dict(lower=floor)),
+            )
+            self.assertEqual(sum(r["first_inside"] for r in rows["horizons"]), 1)
+            return rows["audit_cutoffs"][0]
+
+        # U128 is below only one incumbent. Guard at 192 also blocks a near tie.
+        x = replay(0.380002)
+        self.assertEqual((x["stop"], x["estimated_saved_s"]), (256, 385))
+        self.assertFalse(x["would_hide_better_L"])
+        self.assertEqual(replay(0.36)["stop"], 640)
+        self.assertEqual(replay(0.41)["estimated_saved_s"], 660)
+        jobs["locked/probe-01"] = deepcopy(trial)
+        jobs["locked/probe-01"]["result"]["input"] = "different"
+        with self.assertRaises(ValueError):
+            replay(0.41)
+
     def test_cbb_ingress_and_cliff(self):
         spot = tiny()
         small = describe(spot, [101, 499])

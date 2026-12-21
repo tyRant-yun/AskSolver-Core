@@ -184,6 +184,94 @@ def scores(probe, deep):
     }
 
 
+def horizons(rows, board, jobs, armset):
+    """Diagnostic only. All policy files from the deep jobs are still required."""
+    probes = {}
+    for label, j in jobs.items():
+        r = j["result"]
+        if r["phase"] == "screen":
+            probes.setdefault(tuple(r["pair"]), []).append((label.split("/")[0], j))
+
+    for label, j in jobs.items():
+        r = j["result"]
+        if r["phase"] == "screen":
+            continue
+        pair = tuple(r["pair"])
+        curve = j["receipt"]["schedule"]["curve"]
+        trials = probes[pair]
+        check(
+            all(q["result"]["input"] == r["input"] for _, q in trials), "deal changed"
+        )
+        mismatch = max(
+            abs(x[key] - y[key])
+            for _, q in trials
+            for x, y in zip(curve, q["receipt"]["schedule"]["curve"])
+            for key in ("sb_ev", "bb_ev", "sb_br", "bb_br")
+        )
+        key = dict(board=board, job=label, small=pair[0], large=pair[1])
+        passed = False
+        for i, pt in enumerate(curve):
+            ok = pt["half_pct"] <= 0.5
+            tail = (
+                r["train_s"] - pt["train_s"] + fsum(x["eval_s"] for x in curve[i + 1 :])
+            )
+            rows["horizons"].append(
+                dict(
+                    **key,
+                    rounds=pt["rounds"],
+                    inside=ok,
+                    first_inside=ok and not passed,
+                    half_pct=pt["half_pct"],
+                    gpu_L=-pt["bb_br"],
+                    gpu_U=pt["sb_br"],
+                    L640=r["lower"],
+                    U640=r["upper"],
+                    loss_vs_640=r["lower"] + pt["bb_br"],
+                    tail_train_eval_s=tail,
+                    estimated_job_s=r["wall_s"] - tail,
+                    matched_probes=len(trials),
+                    max_prefix_delta=mismatch,
+                )
+            )
+            passed |= ok
+        if not label.startswith("audit/"):
+            continue
+        # The chosen L of *every* arm that tried this pair must exceed U.
+        limit = min(armset[k]["lower"] for k, _ in trials)
+        # 128 uses the already-paid FP64 response. Later U estimates are FP32.
+        start = max(q["result"]["upper"] for _, q in trials)
+        guard = 1e-5
+        hits = [(128, start, j["done"]["seconds"])]
+        for i, pt in enumerate(curve):
+            if 128 < pt["rounds"] < curve[-1]["rounds"]:
+                tail = (
+                    r["train_s"]
+                    - pt["train_s"]
+                    + fsum(x["eval_s"] for x in curve[i + 1 :])
+                )
+                hits.append((pt["rounds"], pt["sb_br"], tail))
+        stop, upper, saved = next(
+            (p for p in hits if p[1] + guard < limit),
+            (640, r["upper"], 0.0),
+        )
+        rows["audit_cutoffs"].append(
+            dict(
+                **key,
+                arms=",".join(k for k, _ in trials),
+                min_selected_L=limit,
+                upper128=start,
+                guard_bb=guard,
+                stop=stop,
+                upper_at_stop=upper,
+                L640=r["lower"],
+                U640=r["upper"],
+                measured_s=j["done"]["seconds"],
+                estimated_saved_s=saved,
+                would_hide_better_L=stop < 640 and r["lower"] > limit + EPS,
+            )
+        )
+
+
 def derive(data, out):
     rows = {
         k: []
@@ -200,6 +288,8 @@ def derive(data, out):
             "posthoc",
             "decomposition",
             "shorter",
+            "horizons",
+            "audit_cutoffs",
             "cost",
         )
     }
@@ -439,6 +529,7 @@ def derive(data, out):
                             pair_count=len(pairs),
                         )
                     )
+        horizons(rows, board, jobs, armset)
         if not c["missing"]:
             rows["decomposition"].extend(decomposition(board, per_arm, armset, audited))
             for arm, trials in per_arm.items():
