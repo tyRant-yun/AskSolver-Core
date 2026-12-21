@@ -261,6 +261,17 @@ def main(root, capacity=False, headroom=False):
 
                 previous(root / "device/previous", root / "device/evidence")
             equal_trees(out / "device", root / "device/tables")
+        if (root / "wide_device").exists():
+            from wide_probe import verify as paired_probes
+
+            paired_probes(
+                root / "wide_device/evidence",
+                out / "wide_device",
+                pairs[DEV][1]["fixed/final"]["receipt"],
+                root / "wide/evidence",
+                root / "device",
+            )
+            equal_trees(out / "wide_device", root / "wide_device/tables")
         if (root / "transfer").exists():
             from transfer_evidence import reproduce
 

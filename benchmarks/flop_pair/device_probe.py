@@ -29,7 +29,7 @@ def measured(args, receipt, timeout=120):
     return worker(args, receipt, timeout, script=HERE / "device_worker.py")
 
 
-def run(home, ref, mode):
+def run(home, ref, mode, worker_call=measured):
     spot, _ = reference(ref, DEV)
     chosen = profile(FIXED)
     dest = home / mode
@@ -48,7 +48,7 @@ def run(home, ref, mode):
         cap=CAP,
         timeout=180,
         cancel=home / "STOP",
-        call_worker=measured,
+        call_worker=worker_call,
     )
     validate(dest, spot, chosen, sched, exploratory=True)
     flow = {}
@@ -120,7 +120,7 @@ def previous(old, raw):
     print("Previous complete probes agree. Rejected in-process DRAM samples excluded.")
 
 
-def derive(raw, out, baseline):
+def derive(raw, out, baseline, *, backend_hash=None):
     index = read(raw / "index.json")
     check(
         index
@@ -140,7 +140,8 @@ def derive(raw, out, baseline):
         check(
             item["label"] == mode
             and item["flow"]["passed"]
-            and r["buildSha256"] == identity(baseline["buildSha256"], mode)
+            and r["buildSha256"]
+            == identity(backend_hash or baseline["buildSha256"], mode)
             and r["inputSha256"] == baseline["inputSha256"]
             and r["algorithm"] == baseline["algorithm"]
             and r["device"]["name"] == baseline["device"]["name"]
