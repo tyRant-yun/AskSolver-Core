@@ -1,0 +1,59 @@
+{
+  "tests": [
+    {
+      "seat": 0,
+      "hero": 730,
+      "opponent": 1004,
+      "rows": 1176,
+      "matched_floats": 858480,
+      "cpu_values": 154,
+      "sha256": "e7338920712667186a090deb95a2c60d3b0378113884dae80f18b5cd927144a4"
+    },
+    {
+      "seat": 1,
+      "hero": 1004,
+      "opponent": 730,
+      "rows": 1176,
+      "matched_floats": 1180704,
+      "cpu_values": 154,
+      "sha256": "25f84b1ba83703b335a44e5b55a58c8d4139035147e14c5758fc640f8128a8d9"
+    }
+  ],
+  "library": {
+    "ptx": "c90feb61f420b9cbc82835942aeb4c88f3d9f60abe8b4f96cadde1c0574869bc",
+    "source": "e7d4be3a69b3a900663c56d7d026b41a4797a920e766f17af4c7e908b43097b4",
+    "host": [
+      {
+        "board": "8h7d2c",
+        "widths": [
+          730,
+          1004
+        ],
+        "original": 74906496,
+        "packed": 37951872
+      },
+      {
+        "board": "Ks9s4h",
+        "widths": [
+          724,
+          982
+        ],
+        "original": 73721088,
+        "packed": 37359168
+      },
+      {
+        "board": "QsJhTd",
+        "widths": [
+          726,
+          962
+        ],
+        "original": 72959040,
+        "packed": 36978144
+      }
+    ],
+    "wrapper": "580bd18e6e99740e754f30a716433c2a8c098139b54104f4c7f988cef6bf9876",
+    "emit": "20f3dbb8439af47444f2e440c18e4bf78a871022a5d820193ff28680df7368b2",
+    "differential": "e09f4554d8699da5f564ed0fd8a475c62320a07db2e0e3bb3c0214f0706dadd2"
+  },
+  "seconds": 3.3221617999988666
+}
