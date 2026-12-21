@@ -15,6 +15,8 @@ from union import evaluate_common, widen
 from compile import DLL
 from recommend import open_prices
 from query import policy_path
+from bounds import Opponent, branch, enumerate_menus
+from evaluate import top_policy
 from menus import write
 
 
@@ -172,6 +174,35 @@ class Protocol(unittest.TestCase):
                         sum(x["frequency_pct"] for x in r["options"]["actions"]), 100
                     )
                     self.assertGreaterEqual(r["options"]["missing_bb"], 0)
+            # Assemble the same BB policy by replaying each independent
+            # donor at the first donor's root, without a merged game.
+            reference = None
+            for i, (path, tree) in enumerate(zip(paths, trees, strict=True)):
+                with path.open("rb") as src:
+                    pol = top_policy(tree, np.fromfile(src, "<f4", count=tree.units[0]))
+                    if i == 0:
+                        reference = Opponent("fixed", pol[0], 0.0, {}, {})
+                    native = Game(build_input(spot, profile(pairs[i])))
+                    q, cost = branch(native, tree, src, pol, reference.root, 2, True)
+                    if i == 0:
+                        reference.lead = cost
+                    for size, values in q.items():
+                        reference.price.setdefault(size, values)
+            self.assertAlmostEqual(
+                reference.value(prices), results[0][0]["upper"], places=10
+            )
+            for pair, row in zip(pairs, results[0], strict=True):
+                self.assertAlmostEqual(
+                    reference.value(pair), row["options"]["pair_br"], places=10
+                )
+            records = enumerate_menus(
+                [reference], dict(zip(pairs, narrow, strict=True)), prices
+            )
+            for m in pairs:
+                self.assertLessEqual(records[m]["floor"], records[m]["upper"] + 1e-10)
+                self.assertLessEqual(
+                    records[(m[1],)]["upper"], records[m]["upper"] + 1e-10
+                )
             for a, b in zip(*results, strict=True):
                 for key in ("sb_ev", "sb_br", "bb_ev", "bb_br"):
                     self.assertAlmostEqual(a[key], b[key], places=10)

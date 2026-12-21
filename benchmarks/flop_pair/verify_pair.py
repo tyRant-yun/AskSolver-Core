@@ -5,6 +5,7 @@ best response itself requires the original private RLP and the FP64 judge.
 """
 
 import argparse
+from hashlib import sha256
 from functools import lru_cache
 import json
 from math import isclose
@@ -31,7 +32,18 @@ from menus import build_input, parse_board
 from telemetry import confirm
 from evaluate import resident
 from seal import verify as verify_seal
-from evidence import safe_json
+from evidence import safe_json, source_manifest
+from runner import fingerprint
+
+
+@lru_cache(1)
+def sizing_sources():
+    return fingerprint()
+
+
+def original_digest(d):
+    text = json.dumps(d, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+    return sha256(text.encode("utf-8")).hexdigest()
 
 
 def close(x, y, eps=1e-9):
@@ -131,6 +143,7 @@ def job(root, j, cfg, board):
     verify_seal(j["banks"], s)
     check(
         s["ok"]
+        and s["sources"] == sizing_sources()
         and s["exploratory"] == trial
         and s["board"] == parse_board(board)
         and not s["scan"]
@@ -153,6 +166,12 @@ def job(root, j, cfg, board):
         and (trial or a["half_pct"] <= cfg["maxAcceptableHalfPct"]),
         "job contract",
     )
+    if phase == "holdback":
+        check(
+            j["done"]["sha"] == original_digest(v)
+            and j["done"]["seconds"] >= v["wall_s"],
+            "unsealed holdback",
+        )
     close(v["score"], score(r["schedule"]["curve"]))
     check(
         f["passed"]
@@ -319,6 +338,7 @@ def replay(board, path, cfg, partial=False):
         and admission["ok"]
         == (cmp["shape"]["admissionBytes"] <= admission["availableBytes"])
         and done["ok"]
+        and done["comparison"] == original_digest(cmp)
         and done["settings"] == PIN
         and cmp["seconds"] <= done["common_s"] <= cfg["commonSeconds"]
         and cmp["manifests"]
@@ -372,6 +392,14 @@ def verify(root, boards=(DEV, HOLDOUT), partial=False):
             and b["receipt"]["fp32TableBytes"] == a["receipt"]["fp32TableBytes"],
             "calibration",
         )
+    snapshot = read(root / "runtime.json")
+    program = snapshot["measured"]
+    check(
+        program == source_manifest(program["dll"])
+        and snapshot["same_device"]
+        and snapshot["response"] == digest(HERE.parent / "sizing" / "response.cpp"),
+        "worker/FP64 source drift",
+    )
     results = {}
     for b in boards:
         c, j = replay(b, root / b, cfg, partial)
@@ -386,8 +414,8 @@ def verify(root, boards=(DEV, HOLDOUT), partial=False):
         )
         results[b] = (c, j)
     check(
-        len({v["result"]["build"] for _, j in results.values() for v in j.values()})
-        == 1,
+        {v["result"]["build"] for _, j in results.values() for v in j.values()}
+        == {program["worker"]},
         "cross-board build",
     )
     return results

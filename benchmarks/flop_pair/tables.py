@@ -125,6 +125,15 @@ def derive(data, out):
                     )
                     / MIB,
                     resident_samples=v["coverage"]["active"],
+                    max_sample_gap_ms=v["coverage"]["maxIntervalUS"] / 1000,
+                    nonlocal_growth_MiB=(
+                        r["memory"]["nonlocal_peak"] - r["memory"]["nonlocal_base"]
+                    )
+                    / MIB,
+                    solver_init_s=r["gpu"]["init_s"],
+                    upload_bytes=r["gpu"]["h2d"],
+                    readback_bytes=r["readbackBytes"],
+                    archive_bytes=q["status"]["archiveBytes"],
                     peak_C=r["memory"]["peak_temp"],
                     rounds=v["ticks"][-1],
                     stop=v["stop"],
@@ -210,6 +219,11 @@ def derive(data, out):
                     "seal_flow_s",
                 )
                 totals = {a: fsum(x[a] for x in items) for a in parts}
+                totals["solver_init_s"] = fsum(
+                    x["receipt"]["gpu"]["init_s"]
+                    for label, x in jobs.items()
+                    if label.startswith(k + "/") and x["result"]["phase"] == field
+                )
                 elapsed = arm[field + "_s"]
                 residual = elapsed - sum(totals.values())
                 check(residual > -0.001, "wall ledger")

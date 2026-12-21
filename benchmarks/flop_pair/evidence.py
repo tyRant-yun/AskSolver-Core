@@ -1,6 +1,7 @@
 """Export explicitly scoped non-identifying measurements. Private files stay local."""
 
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -20,7 +21,7 @@ from measure import (
 )
 from run import pool
 from spot import BASE, CAP, FIXED, REFERENCE, describe, reference
-from menus import build_input
+from menus import WORKER, build_input
 from spot import profile
 from telemetry import confirm
 from evaluate import resident
@@ -72,6 +73,60 @@ def safe_json(row):
     text = json.dumps(row, allow_nan=False, ensure_ascii=False, separators=(",", ":"))
     check(not PRIVATE.search(text), "private field")
     return text
+
+
+def source_manifest(measured_dll):
+    """Reproduce worker.build_hash() from tracked files and the measured DLL hash."""
+    names = (
+        "worker",
+        "driver",
+        "game",
+        "training",
+        "discount",
+        "monitor",
+        "audit",
+        "build",
+        "reader",
+    )
+    paths = [WORKER / (n + ".py") for n in names] + list(
+        (WORKER / "kernels").glob("*.ptx")
+    )
+    # The worker sorts full paths. The private target directory follows cuda/.
+    tracked = {p.relative_to(WORKER).as_posix(): digest(p) for p in sorted(paths)}
+    h = sha256()
+    for name, key in [*tracked.items(), ("resident.dll", measured_dll)]:
+        h.update(Path(name).name.encode() + b"\0" + bytes.fromhex(key))
+    return dict(
+        worker=h.hexdigest(),
+        sources=tracked,
+        dll=measured_dll,
+        native=digest(WORKER / "native.cpp"),
+    )
+
+
+def stamp(out, build):
+    from build import DLL
+    from compile import DLL as judge, STAMP, SRC
+    import numpy as np
+
+    info = source_manifest(digest(DLL))
+    check(
+        info["worker"] == build
+        and DLL.with_suffix(".sha256").read_text().split()
+        == [info["native"], info["dll"]],
+        "live worker differs from original",
+    )
+    check(STAMP.read_text().split() == [digest(SRC), digest(judge)], "judge stamp")
+    write(
+        out / "runtime.json",
+        dict(
+            measured=info,
+            response=digest(SRC),
+            response_dll=digest(judge),
+            numpy=np.__version__,
+            same_device=True,
+        ),
+    )
 
 
 def receipt(raw):
@@ -216,6 +271,7 @@ def export(home, out, source, board, partial=False):
     )
     safe_json(data)
     write(out / "control.json", data)
+    return next(iter(devices))
 
 
 def seal(root):
@@ -239,6 +295,9 @@ if __name__ == "__main__":
     a.out.mkdir(parents=True, exist_ok=False)
     if a.pilot:
         calibration(a.pilot, a.out / "pilot")
-    for board in [a.board] if a.board else (DEV, HOLDOUT):
-        export(a.home, a.out / board, a.source, board, a.partial)
+    boards = [a.board] if a.board else (DEV, HOLDOUT)
+    ids = {export(a.home, a.out / b, a.source, b, a.partial) for b in boards}
+    check(len(ids) == 1, "device changed across boards")
+    signed = read(a.home / boards[0] / "fixed" / "final" / "result.json")
+    stamp(a.out, signed["build"])
     seal(a.out)
