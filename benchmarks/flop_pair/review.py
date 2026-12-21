@@ -256,6 +256,10 @@ def main(root, capacity=False, headroom=False):
 
             baseline = pairs[DEV][1]["fixed/final"]["receipt"]
             diagnostics(root / "device/evidence", out / "device", baseline)
+            if (root / "device/previous").exists():
+                from device_probe import previous
+
+                previous(root / "device/previous", root / "device/evidence")
             equal_trees(out / "device", root / "device/tables")
         if (root / "transfer").exists():
             from transfer_evidence import reproduce

@@ -1,0 +1,44 @@
+{
+  "activity": {
+    "trained": 12,
+    "discarded": 2,
+    "measured": 10,
+    "kernels_per_round": 5523,
+    "showdowns_per_round": 559776,
+    "graph_ms": 536.8612706,
+    "kernel_ms": 535.2391981,
+    "gap_ms": 1.6220725,
+    "summed_ms": 535.4655139,
+    "overlap_ms": 0.2263158,
+    "p50_kernel_ms": 529.8323035,
+    "busy_pct": 99.6978600266346,
+    "showdown_ms": 301.3635821,
+    "showdown_pct": 56.28067060846811,
+    "eval_kernels": 8080,
+    "eval_span_ms": 809.859864,
+    "eval_busy_ms": 777.1168769999999
+  },
+  "copies": {
+    "h2d_activities": 1198,
+    "h2d_timed": 1198,
+    "h2d_measured_bytes": 104982636,
+    "h2d_worker_bytes": 104982636,
+    "h2d_busy_ms": 9.782081,
+    "d2h_activities": 55,
+    "d2h_timed": 55,
+    "d2h_measured_bytes": 2015386588,
+    "d2h_worker_bytes": 2015386588,
+    "d2h_busy_ms": 178.469405
+  },
+  "PM": {
+    "raw_samples": 3280,
+    "excluded_boundary_samples": 2,
+    "samples": 3278,
+    "sampled_s": 6.555945661,
+    "coverage_pct": 100.0,
+    "read_bytes": 428540133120,
+    "write_bytes": 534045649024,
+    "GB_s": 146.82638202299768,
+    "p50_GB_s": 145.9918969311239
+  }
+}

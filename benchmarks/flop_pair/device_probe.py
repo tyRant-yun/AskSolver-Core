@@ -78,11 +78,46 @@ def export(home, out):
         write(out / (mode + ".json"), item)
         for name in FILES[mode]:
             src = folder / (name + ".csv")
-            with src.open("rb") as srcfp, (out / (name + ".csv.gz")).open("xb") as dst:
+            # The job label "dram" already names its residency trace.
+            output = "dram-counters" if name == "dram" else name
+            with (
+                src.open("rb") as srcfp,
+                (out / (output + ".csv.gz")).open("xb") as dst,
+            ):
                 with gzip.GzipFile(filename="", mode="wb", mtime=0, fileobj=dst) as fp:
                     shutil.copyfileobj(srcfp, fp)
     check(len(devices) == 1, "mixed GPU probes")
     write(out / "index.json", {p.name: digest(p) for p in sorted(out.iterdir())})
+
+
+def previous(old, raw):
+    """Historical diagnostic only. The interrupted DRAM trace is never scored."""
+    rejected = read(old / "rejected-receipt.json")
+    check(
+        not rejected["ok"]
+        and rejected["code"] == "rejected"
+        and "WDDM residency" in rejected["message"],
+        "missing profiler rejection",
+    )
+    for mode in ("events", "kernels"):
+        first = read(old / (mode + ".json"))
+        current = read(raw / (mode + ".json"))
+        safe_json(first)
+        check_receipt(old, first)
+        verify_banks(first["banks"], first["status"])
+        check(
+            first["flow"]["passed"]
+            and first["banks"]["strategySha256"] == current["banks"]["strategySha256"]
+            and first["receipt"]["inputSha256"] == current["receipt"]["inputSha256"]
+            and first["receipt"]["buildSha256"] != current["receipt"]["buildSha256"],
+            "previous diagnostic mismatch",
+        )
+        if mode == "kernels":
+            window, _ = activities(
+                old / "activity.csv.gz", first["timeline"], discard=2
+            )
+            check(window == read(old / "window.json"), "previous CUPTI window")
+    print("Previous complete probes agree. Rejected in-process DRAM samples excluded.")
 
 
 def derive(raw, out, baseline):
@@ -136,7 +171,7 @@ def derive(raw, out, baseline):
             probe["copies"] = transfers(raw / "transfers.csv.gz", r)
             table(out / "kernels.csv", detail)
         elif mode == "dram":
-            probe["PM"] = bandwidth(raw / "dram.csv.gz")
+            probe["PM"] = bandwidth(raw / "dram-counters.csv.gz")
             check(
                 0.95 < probe["PM"]["sampled_s"] / t["seconds"]["training"] < 1.05,
                 "PM coverage vs training",

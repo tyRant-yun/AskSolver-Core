@@ -1,0 +1,19 @@
+{
+  "trained": 12,
+  "discarded": 2,
+  "measured": 10,
+  "kernels_per_round": 5523,
+  "showdowns_per_round": 559776,
+  "graph_ms": 457.9035811,
+  "kernel_ms": 456.7142123,
+  "gap_ms": 1.1893688,
+  "summed_ms": 456.959705,
+  "overlap_ms": 0.2454927,
+  "p50_kernel_ms": 457.06503649999996,
+  "busy_pct": 99.74025780773698,
+  "showdown_ms": 256.4463816,
+  "showdown_pct": 56.12013024211839,
+  "eval_kernels": 8080,
+  "eval_span_ms": 725.514315,
+  "eval_busy_ms": 707.0118
+}

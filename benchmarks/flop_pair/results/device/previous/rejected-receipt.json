@@ -1,0 +1,6 @@
+{
+  "protocol": "riverline-cuda-worker/1",
+  "ok": false,
+  "code": "rejected",
+  "message": "('WDDM residency', 4549586944, 85987328, 4309146048, 77594624)"
+}

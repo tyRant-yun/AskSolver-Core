@@ -5,6 +5,7 @@ import ctypes as C
 from hashlib import sha256
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -25,9 +26,16 @@ def identity(base, mode):
     return h.hexdigest()
 
 
-def install_pm(training, path):
+def counter(path):
+    """Observe device-wide DRAM bytes. Never create a solver in this process."""
+    sys.path.insert(0, str(PROF))
     from activity import TOOLS, BIN
 
+    if path.exists():
+        raise FileExistsError(path)
+    drv = C.WinDLL("nvcuda.dll")
+    if drv.cuInit(0):
+        raise RuntimeError("CUDA driver initialization for PM sampling")
     with os.add_dll_directory(str(BIN)):
         lib = C.WinDLL(str(TOOLS / "bandwidth.dll"))
     lib.pm_stop.argtypes = [C.c_wchar_p]
@@ -39,26 +47,46 @@ def install_pm(training, path):
         if err:
             raise RuntimeError(f"CUPTI {name}: {err} at {lib.pm_error_line()}")
 
+    call("pm_setup")
+    try:
+        call("pm_start")
+        try:
+            print("sampling", flush=True)
+            if sys.stdin.readline().strip() != "stop":
+                raise RuntimeError("counter interrupted")
+        finally:
+            call("pm_stop", str(path))
+    finally:
+        call("pm_close")
+
+
+def install_pm(training, path):
+    # The 8 MiB CUPTI hardware buffer counts as nonlocal memory on WDDM.
+    # Run it in its own process. Do not change the worker's memory baseline.
     original = training.Solver._advance
 
     def sample(solver, until):
-        # A single advance. PM setup and decode are outside Timeline.training.
         if solver.rounds or path.exists() or until != MODES["dram"]:
             raise ValueError("one uninterrupted sample required")
-        call("pm_setup")
-        try:
-            call("pm_start")
+        args = [sys.executable, "-B", __file__, "counter", str(path)]
+        with subprocess.Popen(
+            args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+        ) as p:
+            if p.stdout.readline().strip() != "sampling":
+                raise RuntimeError("PM sampling did not start")
             try:
                 return original(solver, until)
             finally:
-                call("pm_stop", str(path))
-        finally:
-            call("pm_close")
+                p.communicate("stop\n")
+                if p.returncode:
+                    raise RuntimeError(f"CUPTI PM sampling failed ({p.returncode})")
 
     training.Solver._advance = sample
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "counter":
+        return counter(Path(sys.argv[2]))
     sys.path[:0] = [str(HERE.parents[1] / "cuda/worker"), str(PROF)]
     import worker
 
