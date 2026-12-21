@@ -226,7 +226,7 @@ def summarize(rows, measured, prices, main, all_prices):
             u = rows[tuple(sorted((*menu, a)))]["upper"]
             adds.append(dict(cbb=a, value_gain_max=max(0.0, u - v["lower"])))
         result["arms"][label] = dict(
-            pair=menu,
+            pair=list(menu),
             trained_upper=v["upper"],
             tightened_upper=rows[menu]["upper"],
             floor=v["lower"],

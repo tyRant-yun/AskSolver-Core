@@ -20,7 +20,7 @@ from transfer import verify_spec, TRANSFER
 from tables import comparison, diagnostic, horizons, shorter
 from fast import protocol as fast_settings, score_short
 from query import policy_path
-from bounds import Opponent, branch, enumerate_menus
+from bounds import Opponent, branch, enumerate_menus, summarize
 from evaluate import top_policy
 from menus import write
 
@@ -39,6 +39,18 @@ def tiny():
 
 
 class Protocol(unittest.TestCase):
+    def test_finite_summary_roundtrip(self):
+        prices = [110, 190, 280]
+        opp = Opponent(
+            "BB", np.ones(1), 0.0, {a: np.array([a / 1000]) for a in (0, *prices)}, {}
+        )
+        measured = {(110, 190): dict(lower=0.18, upper=0.19)}
+        menus = enumerate_menus([opp], measured, prices)
+        report = summarize(menus, measured, prices, dict(arm=(110, 190)), {"BB": 0.28})
+        self.assertEqual(report, json.loads(json.dumps(report)))
+        self.assertAlmostEqual(report["arms"]["arm"]["keep_at_least"][1], 0.07)
+        self.assertAlmostEqual(report["arms"]["arm"]["third_at_most"], 0.1)
+
     def test_wide_integer_packing(self):
         from wide_worker import pack
         from wide import report
