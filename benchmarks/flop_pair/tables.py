@@ -272,6 +272,50 @@ def horizons(rows, board, jobs, armset):
         )
 
 
+def proposals(board, by_arm, fixed, deep):
+    """Retrospective: how good were the probes AFTER the shared design?
+    Bound the value of a uniform, publicly revealed choice. This is distinct
+    from choosing the best, concealing the menu, or pooling the actions.
+    """
+    from search import PREFIX, TRIALS
+
+    stats = {}
+    for name, trials in by_arm.items():
+        xs = trials[PREFIX:]
+        n = len(xs)
+        check(n == TRIALS - PREFIX > 0, "unmatched proposal count")
+        ys = [deep[tuple(x["pair"])] for x in xs]
+        inferior = [y["upper"] < fixed["lower"] - EPS for y in ys]
+        stats[name] = dict(
+            board=board,
+            arm=name,
+            proposals=n,
+            above_fixed_L=sum(y["lower"] > fixed["lower"] + EPS for y in ys),
+            above_fixed_v=sum(y["lower"] > fixed["upper"] + EPS for y in ys),
+            below_fixed_v=sum(inferior),
+            screen_jobs_s=fsum(x["wall_s"] for x in xs),
+            screen_below_fixed_v_s=fsum(
+                x["wall_s"] for x, bad in zip(xs, inferior, strict=True) if bad
+            ),
+            mean_nodes=fsum(x["shape"]["nodes"] for x in xs) / n,
+            mean_L=fsum(y["lower"] for y in ys) / n,
+            mean_U=fsum(y["upper"] for y in ys) / n,
+            best_L=max(y["lower"] for y in ys),
+        )
+    base = stats["locked"]
+    for name, row in stats.items():
+        yield dict(
+            **row,
+            vs_locked_mean_L=row["mean_L"] - base["mean_L"],
+            vs_locked_mean_v_min=row["mean_L"] - base["mean_U"]
+            if name != "locked"
+            else 0,
+            vs_locked_mean_v_max=row["mean_U"] - base["mean_L"]
+            if name != "locked"
+            else 0,
+        )
+
+
 def derive(data, out):
     rows = {
         k: []
@@ -288,6 +332,7 @@ def derive(data, out):
             "openings",
             "posthoc",
             "decomposition",
+            "proposals",
             "shorter",
             "horizons",
             "audit_cutoffs",
@@ -533,6 +578,9 @@ def derive(data, out):
         horizons(rows, board, jobs, armset)
         if not c["missing"]:
             rows["decomposition"].extend(decomposition(board, per_arm, armset, audited))
+            rows["proposals"].extend(
+                proposals(board, per_arm, armset["fixed"], audited)
+            )
             for arm, trials in per_arm.items():
                 rows["shorter"].extend(shorter(c, jobs, audited, arm, trials))
         for k, other in [
