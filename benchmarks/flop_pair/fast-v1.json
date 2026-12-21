@@ -1,0 +1,19 @@
+{
+  "format": "riverline-hu-flop-pair-shorter/1",
+  "parent": "777a14adde54d8b296b0ff26d1bbb4a81c7fa959cca2ee829b34a5a459ad4c9a",
+  "board": "QsJhTd",
+  "screen": [
+    32,
+    48,
+    64
+  ],
+  "score": "(sb_ev48+sb_ev64)/2",
+  "screenSeconds": 600,
+  "minimumFreeMinutes": 37,
+  "order": [
+    "fixed",
+    "transfer",
+    "adaptive",
+    "short"
+  ]
+}

@@ -107,6 +107,74 @@ def decomposition(board, by_arm, picked, deep):
     return out
 
 
+def shorter(c, jobs, full, arm, trials):
+    """Only replay decisions for which the actual past is observed."""
+    board = c["board"]
+    final = jobs[arm + "/final"]["result"]
+    actual = c["completed"]["charges_s"][arm]
+    variants = (
+        [(n, 128) for n in range(5, 9)]
+        if arm == "adaptive"
+        else [(8, t) for t in (64, 96, 128)]
+    )
+    for n, tick in variants:
+        active = trials[:n]
+        removed = trials[n:]
+        saved_jobs = fsum(x["wall_s"] for x in removed)
+        saved_training = fsum(x["train_s"] for x in removed)
+        saved_steps = 0.0
+        ranks = []
+        for i, x in enumerate(active, 1):
+            if tick == 128:
+                ranks.append(x["score"])
+                continue
+            curve = jobs[f"{arm}/probe-{i:02}"]["receipt"]["schedule"]["curve"]
+            point = next(item for item in curve if item["rounds"] == tick)
+            delta = x["train_s"] - point["train_s"]
+            saved_training += delta
+            saved_steps += delta + fsum(
+                item["eval_s"] for item in curve if item["rounds"] > tick
+            )
+            ranks.append(point["sb_ev"])
+        j = max(range(n), key=ranks.__getitem__)
+        selected = (
+            final
+            if active[j]["pair"] == final["pair"]
+            else full[tuple(active[j]["pair"])]
+        )
+        delta = selected["wall_s"] - final["wall_s"]
+        projected = actual - saved_jobs - saved_steps + delta
+        unchanged = n == 8 and tick == 128
+        check(
+            not unchanged
+            or (abs(projected - actual) < 1e-7 and selected["pair"] == final["pair"]),
+            "uncut cost",
+        )
+        yield dict(
+            board=board,
+            arm=arm,
+            trials=n,
+            screen_rounds=tick,
+            final_rounds=640,
+            score_rule="avg96_128" if tick == 128 else f"EV{tick}",
+            step=j + 1,
+            picked=prices(selected["pair"]),
+            measured_uncut_s=actual,
+            omitted_jobs_s=saved_jobs,
+            omitted_late_steps_s=saved_steps,
+            train_saved_in_screen_s=saved_training,
+            new_validation_delta_s=delta,
+            estimated_total_s=projected,
+            estimated_saved_s=actual - projected,
+            saved_pct=100 * (1 - projected / actual),
+            process_peak_MiB=max(q["local_peak"] for q in [*active, selected]) / MIB,
+            L=selected["lower"],
+            U=selected["upper"],
+            ev=selected["ev"]["sb_ev"],
+            **comparison(selected, final),
+        )
+
+
 def scores(probe, deep):
     curves = {r["rounds"]: r for r in deep["receipt"]["schedule"]["curve"]}
     return {
@@ -131,6 +199,7 @@ def derive(data, out):
             "openings",
             "posthoc",
             "decomposition",
+            "shorter",
             "cost",
         )
     }
@@ -372,6 +441,8 @@ def derive(data, out):
                     )
         if not c["missing"]:
             rows["decomposition"].extend(decomposition(board, per_arm, armset, audited))
+            for arm, trials in per_arm.items():
+                rows["shorter"].extend(shorter(c, jobs, audited, arm, trials))
         for k, other in [
             ("adaptive", "locked"),
             ("adaptive", "fixed"),

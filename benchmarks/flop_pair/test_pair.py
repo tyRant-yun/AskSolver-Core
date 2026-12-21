@@ -17,7 +17,8 @@ from union import evaluate_common, widen
 from compile import DLL
 from recommend import open_prices
 from transfer import verify_spec, TRANSFER
-from tables import comparison, diagnostic
+from tables import comparison, diagnostic, shorter
+from fast import protocol as fast_settings, score_short
 from query import policy_path
 from bounds import Opponent, branch, enumerate_menus
 from evaluate import top_policy
@@ -120,6 +121,36 @@ class Protocol(unittest.TestCase):
         self.assertAlmostEqual(a["regret_min"], 0.02)
         self.assertAlmostEqual(a["regret_max"], 0.09)
         self.assertEqual(comparison(y, y)["order"], "identical")
+
+    def test_causal_prefix_and_halved_schedule(self):
+        _, d = fast_settings()
+        points = [
+            dict(rounds=t, sb_ev=x)
+            for t, x in zip(d["screen"], (-10, 2, 4), strict=True)
+        ]
+        self.assertEqual(score_short(points), 3)
+        with self.assertRaises(ValueError):
+            score_short(points[1:])
+        c = dict(board=DEV, completed=dict(charges_s=dict(adaptive=120)))
+        trials = [
+            dict(pair=list(m), score=float(i), wall_s=10, train_s=8, local_peak=100)
+            for i, m in enumerate(design())
+        ]
+        deep = {
+            tuple(x["pair"]): dict(
+                x,
+                wall_s=40,
+                ev=dict(sb_ev=x["score"]),
+                lower=x["score"] - 1,
+                upper=x["score"] + 1,
+            )
+            for x in trials
+        }
+        jobs = {"adaptive/final": dict(result=deep[design()[-1]])}
+        replay = list(shorter(c, jobs, deep, "adaptive", trials))
+        self.assertEqual([x["step"] for x in replay], [5, 6, 7, 8])
+        self.assertEqual([x["estimated_saved_s"] for x in replay], [30, 20, 10, 0])
+        self.assertEqual([x["security_diff"] for x in replay], [-3, -2, -1, 0])
 
     def test_editable_pair(self):
         for pair in (FIXED, (118, 379), (100, 750)):

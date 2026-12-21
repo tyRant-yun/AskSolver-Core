@@ -168,8 +168,34 @@ def finite(root, b, c, jobs):
     print(b, len(rows), "finite menu bounds checked")
 
 
+def activity(root, pairs):
+    d = root / "activity"
+    meta = read(d / "sample.json")
+    rows = d / "activity.csv"
+    with rows.open(encoding="utf8") as fp:
+        records = list(csv.DictReader(fp))
+    j = pairs[meta["board"]][1]["audit/" + meta["job"]]["result"]
+    check(
+        meta["input"] == j["input"]
+        and meta["sha256"] == digest(rows)
+        and len(records) == meta["samples"] == meta["requested"] == 90
+        and float(records[-1]["offset_s"]) < meta["seconds"] < j["train_s"],
+        "activity window",
+    )
+    check(
+        all(
+            0 <= float(q[f]) <= 100
+            for f in ("gpu_pct", "memory_active_pct")
+            for q in records
+        ),
+        "utilization units",
+    )
+    print("Post-selection utilization samples", len(records))
+
+
 def main(root):
     pairs = verify(root / "evidence")
+    activity(root, pairs)
     temp = ROOT / "target"
     temp.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=temp) as folder:
@@ -186,6 +212,13 @@ def main(root):
 
             reproduce(root / "evidence", root / "transfer/evidence", out / "transfer")
             equal_trees(out / "transfer", root / "transfer/tables")
+        if (root / "fast").exists():
+            from fast_evidence import derive as short_report
+
+            short_report(
+                root / "fast/evidence", root / "transfer/evidence", out / "fast"
+            )
+            equal_trees(out / "fast", root / "fast/tables")
     print(
         "Report tables, sample profiles, SVGs, branch probabilities and bounds agree."
     )
