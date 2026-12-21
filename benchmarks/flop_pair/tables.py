@@ -62,6 +62,51 @@ def diagnostic(items, picked, full):
     )
 
 
+def decomposition(board, by_arm, picked, deep):
+    """Separate the best strategy actually reached from the short-run ranking."""
+    out = []
+    for name, trials in by_arm.items():
+        ranked = sorted(trials, key=lambda x: -x["score"])
+        whole = [deep[tuple(item["pair"])] for item in ranked]
+        best = max(whole, key=lambda r: r["lower"])
+        current = picked[name]
+        check(ranked[0]["pair"] == current["pair"], "retrospective pick changed")
+        winner = max(whole[:2], key=lambda r: r["lower"])
+        out.append(
+            dict(
+                board=board,
+                arm=name,
+                chosen=prices(current["pair"]),
+                chosen_L=current["lower"],
+                best_in_pool=prices(best["pair"]),
+                pool_L=best["lower"],
+                pool_U=max(x["upper"] for x in whole),
+                first_rank_of_best=next(
+                    i + 1
+                    for i, x in enumerate(whole)
+                    if x["lower"] >= best["lower"] - EPS
+                ),
+                ranking_cost=best["lower"] - current["lower"],
+                second=prices(whole[1]["pair"]),
+                second_extra_s=whole[1]["wall_s"],
+                best_of_two=prices(winner["pair"]),
+                best_of_two_L=winner["lower"],
+                remaining_cost_if_two=best["lower"] - winner["lower"],
+                signed_bias_min=ranked[0]["score"] - current["upper"],
+                signed_bias_max=ranked[0]["score"] - current["lower"],
+                count_above_U=sum(
+                    p["score"] > q["upper"] + EPS
+                    for p, q in zip(ranked, whole, strict=True)
+                ),
+                count_below_L=sum(
+                    p["score"] < q["lower"] - EPS
+                    for p, q in zip(ranked, whole, strict=True)
+                ),
+            )
+        )
+    return out
+
+
 def scores(probe, deep):
     curves = {r["rounds"]: r for r in deep["receipt"]["schedule"]["curve"]}
     return {
@@ -85,6 +130,7 @@ def derive(data, out):
             "common",
             "openings",
             "posthoc",
+            "decomposition",
             "cost",
         )
     }
@@ -161,6 +207,7 @@ def derive(data, out):
             )
             for p in r["schedule"]["curve"]:
                 rows["curves"].append(dict(**key, **p))
+        per_arm = {}
         for i, k in enumerate(ARMS):
             v = armset[k]
             pair = tuple(v["pair"])
@@ -269,6 +316,7 @@ def derive(data, out):
             if k == "fixed":
                 continue
             trials = shots[:-1]
+            per_arm[k] = trials
             rank = sorted(range(len(trials)), key=lambda j: -trials[j]["score"])
             for j, x in enumerate(trials):
                 m = tuple(x["pair"])
@@ -322,6 +370,8 @@ def derive(data, out):
                             pair_count=len(pairs),
                         )
                     )
+        if not c["missing"]:
+            rows["decomposition"].extend(decomposition(board, per_arm, armset, audited))
         for k, other in [
             ("adaptive", "locked"),
             ("adaptive", "fixed"),
@@ -355,6 +405,8 @@ def derive(data, out):
                         k for k, x in armset.items() if x["pair"] == list(m)
                     ),
                     score=v["score"],
+                    score_minus_U=v["score"] - v["upper"],
+                    score_minus_L=v["score"] - v["lower"],
                     ev=v["ev"]["sb_ev"],
                     L=v["lower"],
                     U=v["upper"],
