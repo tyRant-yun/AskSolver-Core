@@ -1,0 +1,369 @@
+"""Derive decision, cost, rank, and minimax tables from verified receipts."""
+
+import argparse
+from itertools import combinations
+from math import fsum
+from pathlib import Path
+
+from verify_pair import verify
+from measure import ARMS, DEV, HOLDOUT, check
+from spot import pct, profile
+from game import MIB
+from menus import table, write
+
+EPS = 1e-7
+
+
+def prices(pair):
+    return "+".join(map(pct, pair))
+
+
+def comparison(x, y):
+    # x relative to y in bb/hand. Both games have the same centering constant.
+    same = x["pair"] == y["pair"]
+    low = 0.0 if same else x["lower"] - y["upper"]
+    high = 0.0 if same else x["upper"] - y["lower"]
+    return dict(
+        ev_diff=x["ev"]["sb_ev"] - y["ev"]["sb_ev"],
+        security_diff=x["lower"] - y["lower"],
+        delta_min=low,
+        delta_max=high,
+        order="identical"
+        if same
+        else "higher"
+        if low > EPS
+        else "lower"
+        if high < -EPS
+        else "overlap",
+    )
+
+
+def diagnostic(items, picked, full):
+    contestants = [full[tuple(y["pair"])] for y in items if tuple(y["pair"]) in full]
+    anchor = full[picked]
+    best = max(contestants, key=lambda y: y["lower"])
+    highest = max(contestants, key=lambda y: y["ev"]["sb_ev"])
+    others = [y for y in contestants if tuple(y["pair"]) != picked]
+    return dict(
+        tested=len(items),
+        checked=len(contestants),
+        selected=prices(picked),
+        best_floor=prices(best["pair"]),
+        best_ev=prices(highest["pair"]),
+        measured_floor_loss=best["lower"] - anchor["lower"],
+        measured_ev_loss=highest["ev"]["sb_ev"] - anchor["ev"]["sb_ev"],
+        regret_min=max(0.0, best["lower"] - anchor["upper"]),
+        regret_max=max([0.0] + [y["upper"] - anchor["lower"] for y in others]),
+        proven_better=len([y for y in others if y["lower"] > anchor["upper"] + EPS]),
+        proven_worse=len([y for y in others if y["upper"] < anchor["lower"] - EPS]),
+        measured_floor_rank=1 + sum(y["lower"] > anchor["lower"] + EPS for y in others),
+        measured_ev_rank=1
+        + sum(y["ev"]["sb_ev"] > anchor["ev"]["sb_ev"] + EPS for y in others),
+    )
+
+
+def scores(probe, deep):
+    curves = {r["rounds"]: r for r in deep["receipt"]["schedule"]["curve"]}
+    return {
+        **{f"EV{t}": curves[t]["sb_ev"] for t in (64, 96, 128, 192, 256, 384, 512)},
+        "avg96_128": probe["score"],
+        **{f"floor{t}": -curves[t]["bb_br"] for t in (96, 128, 256, 384, 512)},
+    }
+
+
+def derive(data, out):
+    rows = {
+        k: []
+        for k in (
+            "jobs",
+            "curves",
+            "routes",
+            "steps",
+            "audit",
+            "misses",
+            "comparisons",
+            "common",
+            "openings",
+            "posthoc",
+            "cost",
+        )
+    }
+    out.mkdir(exist_ok=False, parents=True)
+    examples = out / "examples"
+    examples.mkdir()
+    for board, (c, jobs) in data.items():
+        done = c["completed"]
+        common = c["common"]
+        armset = {k: jobs[k + "/final"]["result"] for k in ARMS}
+        full = {
+            tuple(v["result"]["pair"]): v
+            for v in jobs.values()
+            if v["result"]["phase"] != "screen"
+        }
+        audited = {k: v["result"] for k, v in full.items()}
+        for label, q in jobs.items():
+            r = q["receipt"]
+            v = q["result"]
+            shape = v["shape"]
+            key = dict(
+                board=board,
+                label=label,
+                menu=prices(v["pair"]),
+                small=v["pair"][0],
+                large=v["pair"][1],
+            )
+            rows["jobs"].append(
+                dict(
+                    **key,
+                    nodes=shape["nodes"],
+                    cells=shape["cells"],
+                    plan_MiB=shape["admissionBytes"] / MIB,
+                    local_MiB=v["local_peak"] / MIB,
+                    device_MiB=v["device_peak"] / MIB,
+                    reserve_min_MiB=(
+                        r["memory"]["open_free"] - r["memory"]["peak_increase"]
+                    )
+                    / MIB,
+                    resident_samples=v["coverage"]["active"],
+                    peak_C=r["memory"]["peak_temp"],
+                    rounds=v["ticks"][-1],
+                    stop=v["stop"],
+                    **v["ev"],
+                    floor=v["lower"],
+                    **{
+                        k: v[k]
+                        for k in (
+                            "score",
+                            "flow_error",
+                            "pre_s",
+                            "subprocess_s",
+                            "train_s",
+                            "checkpoint_s",
+                            "validation_s",
+                            "fp64_s",
+                            "seal_flow_s",
+                            "wall_s",
+                            "strategy",
+                            "input",
+                            "build",
+                        )
+                    },
+                )
+            )
+            for p in r["schedule"]["curve"]:
+                rows["curves"].append(dict(**key, **p))
+        for i, k in enumerate(ARMS):
+            v = armset[k]
+            pair = tuple(v["pair"])
+            write(examples / f"{board}-{k}.profile.json", profile(pair))
+            arm = c["control"][k]["arm"]
+            union = common["results"][i]
+            shots = [q["result"] for a, q in jobs.items() if a.startswith(k + "/")]
+            cond = jobs[k + "/final"]["flow"]["flop"]
+            ip = next(n for n in cond if n["node"] == 1)
+            rows["routes"].append(
+                dict(
+                    board=board,
+                    arm=k,
+                    menu=prices(pair),
+                    small=pair[0],
+                    large=pair[1],
+                    nodes=v["shape"]["nodes"],
+                    cells=v["shape"]["cells"],
+                    trials=len(shots) - 1,
+                    screen_s=arm["screen_s"],
+                    validation_s=arm["validation_s"],
+                    launch_exit_s=done["arms_s"][k]
+                    - arm["screen_s"]
+                    - arm["validation_s"],
+                    common_s=done["common_s"],
+                    charged_s=done["charges_s"][k],
+                    own_ev=v["ev"]["sb_ev"],
+                    bb_br=v["ev"]["bb_br"],
+                    sb_br=v["upper"],
+                    L=v["lower"],
+                    U=v["upper"],
+                    half_pct=v["ev"]["half_pct"],
+                    ip_check_pct=100 * ip["children"][0] / ip["probability"],
+                    bb_check_pct=100 * ip["probability"],
+                    common_ev=union["sb_ev"],
+                    common_ip_br=union["upper"],
+                    common_half_pct=union["half_pct"],
+                    common_status=common["admission"],
+                    common_nodes=common["shape"]["nodes"],
+                    common_plan_MiB=common["shape"]["admissionBytes"] / MIB,
+                    last_local_MiB=v["local_peak"] / MIB,
+                    local_MiB=max(x["local_peak"] for x in shots) / MIB,
+                    device_MiB=max(x["device_peak"] for x in shots) / MIB,
+                )
+            )
+            for field in ("screen", "validation"):
+                items = [q for q in shots if q["phase"] == field]
+                if not items:
+                    continue
+                parts = (
+                    "pre_s",
+                    "train_s",
+                    "checkpoint_s",
+                    "validation_s",
+                    "fp64_s",
+                    "seal_flow_s",
+                )
+                totals = {a: fsum(x[a] for x in items) for a in parts}
+                elapsed = arm[field + "_s"]
+                residual = elapsed - sum(totals.values())
+                check(residual > -0.001, "wall ledger")
+                rows["cost"].append(
+                    dict(
+                        board=board,
+                        arm=k,
+                        stage=field,
+                        jobs=len(items),
+                        rounds=sum(x["ticks"][-1] for x in items),
+                        **totals,
+                        other_setup_export_s=residual,
+                        elapsed_s=elapsed,
+                    )
+                )
+            options = union["options"]
+            for slot in options["actions"]:
+                rows["openings"].append(
+                    dict(
+                        board=board,
+                        arm=k,
+                        menu=prices(pair),
+                        **slot,
+                        mix_tv=options["mix_tv"],
+                        joint_missing_bb=options["missing_bb"],
+                    )
+                )
+            for candidate in options["extra"] or [dict(cbb=None, gain_bb=0.0)]:
+                rows["common"].append(
+                    dict(
+                        board=board,
+                        arm=k,
+                        pair=prices(pair),
+                        completed_bb_ip_ev=union["sb_ev"],
+                        security=union["lower"],
+                        restricted_br_fixed_bb=options["pair_br"],
+                        wide_br=options["all_br"],
+                        all_missing_bb=options["missing_bb"],
+                        one_extra_cbb=candidate["cbb"],
+                        one_extra_bb=candidate["gain_bb"],
+                    )
+                )
+            if k == "fixed":
+                continue
+            trials = shots[:-1]
+            rank = sorted(range(len(trials)), key=lambda j: -trials[j]["score"])
+            for j, x in enumerate(trials):
+                m = tuple(x["pair"])
+                deep = audited.get(m)
+                how = c["control"][k]["proposals"][j]["how"]
+                rows["steps"].append(
+                    dict(
+                        board=board,
+                        arm=k,
+                        step=j + 1,
+                        rule=how["rule"],
+                        menu=prices(m),
+                        small=m[0],
+                        large=m[1],
+                        score=x["score"],
+                        rank=rank.index(j) + 1,
+                        selected=m == pair,
+                        predict=how.get("raw_prediction_bb"),
+                        novelty=how.get("novelty"),
+                        trial_s=x["wall_s"],
+                        nodes=x["shape"]["nodes"],
+                        local_MiB=x["local_peak"] / MIB,
+                        pressure=x["ev"]["half_pct"],
+                        ev640=deep["ev"]["sb_ev"] if deep else None,
+                        L=deep["lower"] if deep else None,
+                        U=deep["upper"] if deep else None,
+                    )
+                )
+            rows["misses"].append(
+                dict(board=board, arm=k, **diagnostic(trials, pair, audited))
+            )
+            if all(tuple(x["pair"]) in full for x in trials):
+                tests = [scores(x, full[tuple(x["pair"])]) for x in trials]
+                for key in tests[0]:
+                    sorted_ids = sorted(
+                        range(len(trials)), key=lambda j: -tests[j][key]
+                    )
+                    alt = tuple(trials[sorted_ids[0]]["pair"])
+                    quality = [audited[tuple(x["pair"])]["lower"] for x in trials]
+                    pairs = list(combinations(sorted_ids, 2))
+                    rows["posthoc"].append(
+                        dict(
+                            board=board,
+                            arm=k,
+                            prefix=key,
+                            chosen=prices(alt),
+                            loss_floor=max(quality) - audited[alt]["lower"],
+                            rank_reversals=sum(
+                                quality[a] < quality[b] for a, b in pairs
+                            ),
+                            pair_count=len(pairs),
+                        )
+                    )
+        for k, other in [
+            ("adaptive", "locked"),
+            ("adaptive", "fixed"),
+            ("locked", "fixed"),
+        ]:
+            rows["comparisons"].append(
+                dict(
+                    board=board,
+                    a=k,
+                    b=other,
+                    **comparison(armset[k], armset[other]),
+                    seconds_diff=done["charges_s"][k] - done["charges_s"][other],
+                )
+            )
+        for m, v in sorted(audited.items()):
+            q = full[m]
+            rows["audit"].append(
+                dict(
+                    board=board,
+                    menu=prices(m),
+                    small=m[0],
+                    large=m[1],
+                    available_in=",".join(
+                        k
+                        for k in ARMS[1:]
+                        if any(
+                            s["pair"] == list(m) for s in c["control"][k]["proposals"]
+                        )
+                    ),
+                    selected_by=",".join(
+                        k for k, x in armset.items() if x["pair"] == list(m)
+                    ),
+                    score=v["score"],
+                    ev=v["ev"]["sb_ev"],
+                    L=v["lower"],
+                    U=v["upper"],
+                    half_pct=v["ev"]["half_pct"],
+                    job=q["label"],
+                    wall_s=v["wall_s"],
+                    audit_including_archive_s=q.get("done", {}).get("seconds", 0),
+                    **comparison(v, armset["fixed"]),
+                )
+            )
+    for k, values in rows.items():
+        if values:
+            table(out / (k + ".csv"), values)
+    return rows
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("evidence", type=Path)
+    p.add_argument("out", type=Path)
+    p.add_argument("--board", choices=[DEV, HOLDOUT])
+    p.add_argument("--partial", action="store_true")
+    a = p.parse_args()
+    derive(
+        verify(a.evidence, [a.board] if a.board else (DEV, HOLDOUT), a.partial), a.out
+    )

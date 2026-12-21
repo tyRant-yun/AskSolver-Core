@@ -14,7 +14,7 @@ from flow import checked
 
 def old_worker(directory):
     """Export only tracked upstream worker files into new private target scratch."""
-    tree = directory / "baseline"
+    tree = directory.resolve() / "baseline"
     tree.mkdir()
     entries = subprocess.check_output(
         ["git", "ls-tree", "-r", "--name-only", BASE, "--", "cuda/worker"],
