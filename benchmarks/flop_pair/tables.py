@@ -283,6 +283,7 @@ def derive(data, out):
             "audit",
             "misses",
             "comparisons",
+            "partners",
             "common",
             "openings",
             "posthoc",
@@ -546,6 +547,26 @@ def derive(data, out):
                     b=other,
                     **comparison(armset[k], armset[other]),
                     seconds_diff=done["charges_s"][k] - done["charges_s"][other],
+                )
+            )
+        for left, right in combinations(sorted(audited), 2):
+            shared = set(left).intersection(right)
+            if not shared:
+                continue
+            base, alt = audited[left], audited[right]
+            rows["partners"].append(
+                dict(
+                    board=board,
+                    held_cbb=next(iter(shared)),
+                    before_cbb=next(iter(set(left) - shared)),
+                    after_cbb=next(iter(set(right) - shared)),
+                    before_L=base["lower"],
+                    before_U=base["upper"],
+                    after_L=alt["lower"],
+                    after_U=alt["upper"],
+                    before_nodes=base["shape"]["nodes"],
+                    after_nodes=alt["shape"]["nodes"],
+                    **comparison(alt, base),
                 )
             )
         for m, v in sorted(audited.items()):

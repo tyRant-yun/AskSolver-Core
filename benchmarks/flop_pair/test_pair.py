@@ -127,6 +127,12 @@ class Protocol(unittest.TestCase):
                 responses = [3 * k] + ([2750] if k >= 500 else [])
                 self.assertEqual(g.targets(0, 0, 500, k, k, False), responses)
                 self.assertEqual(g.cap(500 + 2 * k), 2750 - k)
+                answer = g.targets(0, 1, 500, 3 * k, 2 * k, True)
+                self.assertEqual(answer, [2750] if k >= 167 else [])
+                pot, cap = 500 + 6 * k, 2750 - 3 * k
+                turn = g.targets(1, 0, pot, 0, 100, False)
+                self.assertEqual(cap in turn, k >= 167)
+                self.assertEqual(turn == [cap], k >= 317)
         self.assertEqual(observed, set(range(100, 751)))
 
     def test_locked_design_feedback_and_joint_score(self):

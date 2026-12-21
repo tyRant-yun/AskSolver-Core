@@ -207,6 +207,24 @@ def main(root):
         for b in (DEV, HOLDOUT):
             explanations(root, b, *pairs[b])
             finite(root, b, *pairs[b])
+            from walk import check_walk
+
+            log = read(root / "walk" / (b + ".json"))
+            safe_json(log)
+            check(log["board"] == b, "walk board")
+            check_walk(log, pairs[b][1]["adaptive/final"]["result"])
+            exp = read(root / "explain" / (b + ".json"))["arms"]["adaptive"]
+            for action in exp["branches"]:
+                token = str(action["cbb"]) if action["cbb"] else "x"
+                close(
+                    action["pct"], 100 * log["nodes"]["x"]["frequencies"][token], 1e-7
+                )
+        if (root / "device").exists():
+            from device_probe import derive as diagnostics
+
+            baseline = pairs[DEV][1]["fixed/final"]["receipt"]
+            diagnostics(root / "device/evidence", out / "device", baseline)
+            equal_trees(out / "device", root / "device/tables")
         if (root / "transfer").exists():
             from transfer_evidence import reproduce
 
