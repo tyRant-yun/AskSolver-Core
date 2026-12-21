@@ -277,8 +277,13 @@ class Tree:
         self.groups = 49
         self.nodes = len(self.trunk) + self.groups * len(self.group)
         self.ntrunk = len(self.trunk)
-        # Four disjoint trunk roots, then one reused descendant arena.
+        # Four trunk lanes of stride M*T, followed by one reused descendant
+        # arena. Put the narrow seat last in each pair: the last live word
+        # ends at (3*M+m)*T, exactly what the padding below protects.
+        self.reach_lanes = (0, 1) if widths[0] >= widths[1] else (1, 0)
         self.pad = (3 * self.ntrunk * max(widths) + min(widths) - 1) // min(widths)
+        end = (3 * max(widths) + min(widths)) * self.ntrunk
+        check((self.ntrunk + self.pad) * min(widths) >= end, "reach alias")
         self.n += self.pad
         self.slots = [0, 0]
         self.dec = []

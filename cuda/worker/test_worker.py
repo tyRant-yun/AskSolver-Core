@@ -105,6 +105,20 @@ def oracle(test, spec, t):
 
 
 class Rules(unittest.TestCase):
+    def test_turn_arena_cannot_overwrite_either_trunk(self):
+        # For each role, the trunk is live while the first turn group writes.
+        for widths in ([730, 1004], [1004, 730], [5, 5], [1, 1176], [1176, 1]):
+            g = Game(tiny())
+            g.widths = widths  # shape-only census, no hand maps
+            tree = Tree(g)
+            stride = tree.ntrunk * max(widths)
+            starts = [(i + role) * stride for role in (0, 2) for i in tree.reach_lanes]
+            self.assertEqual(len(set(starts)), 4)
+            end = max(x + tree.ntrunk * w for x, w in zip(starts, widths * 2))
+            for start, w in zip(starts, widths * 2):
+                self.assertGreaterEqual(start + (tree.ntrunk + tree.pad) * w, end)
+                self.assertLessEqual(start + tree.n * w, tree.reach_words)
+
     def test_public_trees(self):
         for spec, count in [(tiny(), 2348076), (public(), 2628007)]:
             g = Game(spec)
@@ -315,6 +329,36 @@ class Hardware(unittest.TestCase):
             for x, y in zip(bank[offset:offset+2], avg[s], strict=True):
                 self.assertAlmostEqual(x, y, delta=1e-4)
         self.invoke([*CMD, "open", self.out, "--manifest", result["manifestSha256"]], True)
+
+    def test_wider_ip_average_conserves_own_reach(self):
+        spec = tiny()
+        spec.update(
+            pot=500, stack=2750,
+            streetMenus=menus([[("50%", "3x"), ("33%,75%", "3x")],
+                               [("75%", "3x")] * 2, [("100%", "3x")] * 2]),
+        )
+        spec["ranges"][1].update({"ThJh": 0.7, "KsJd": 1.0})
+        self.spec.write_text(json.dumps(spec))
+        self.invoke([*self.cmd, "--dcfr", "--rounds", "12"], True)
+        tree = Tree(Game(spec))
+        with self.out.open("rb") as fp:
+            bank = array("f", fp.read(4 * tree.units[0]))
+        total = sum((t / 12)**2 for t in range(1, 13))
+
+        def visit(i, reach):
+            n = tree.trunk[i]
+            if n.kind != "d":
+                return
+            w = tree.widths[n.seat]
+            rows = [bank[n.offset+k*w:n.offset+(k+1)*w] for k in range(len(n.edges))]
+            for row, expected in zip(zip(*rows), reach[n.seat], strict=True):
+                self.assertAlmostEqual(sum(row), expected, delta=1e-4)
+            for (_, child), row in zip(n.edges, rows, strict=True):
+                nxt = reach.copy()
+                nxt[n.seat] = row
+                visit(child, nxt)
+
+        visit(0, [[total]*w for w in tree.widths])
 
     def test_full_width_counter_and_exact_checkdown(self):
         # No optional bets, stack too deep for automatic JAM. Every live

@@ -1,5 +1,11 @@
 # riverline-cuda-worker/1
 
+## 到达权重布局勘误
+
+IP 组合数多于 OOP 时，旧布局的第一个转牌缓冲区可能覆盖仍需读取的翻牌自身到达权重。现在每组先排较宽一席，逻辑座位、分配总量、CLI、档案布局和策略语义保持不变。构建摘要会改变。旧档仍可读取，但若 IP 更宽，应核查累计策略的逐手流量守恒并重训受影响的结果。浮点复算与已导出策略的 EV 一致，单独这一点无法发现训练时的重叠。
+
+设翻牌节点数为 T，手牌最大和最小宽度分别为 M、m。四个前缀各保留 MT 个位置，最后一个活跃前缀到 (3M+m)T 为止。第一个分组最早从 (T+⌈3MT/m⌉)m 开始，因而不会覆盖活跃前缀。角色交替只切换指针。
+
 ## 与 Poker Coach 的边界
 
 对照 Poker Coach main `cced6cc` 的 `contracts/solver/{engine,general-postflop,study-bundle,gpu-execution}.ts`、`runtime/engines/{cuda-worker,independent-input}.ts` 和 `src/modules/analysis/real-domain.ts`。这是独立的 HU 翻牌起算、无抽水、无锁定、等有效后手、每街至多一次普通加注的 CFR+ profile。产品须显式选择此规则，旧 DCFR worker、schema 8/9 的规则和现有存档保持原义。不要把 worker 接入自动 CPU 回退入口，也不要把新算法标为 `gpu-cuda-dcfr`。
