@@ -1,12 +1,14 @@
 """CPU-only contract tests, including a literal merged-tree FP64 cross-check."""
 
+from copy import deepcopy
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 import numpy as np
 
-from spot import CAP, FIXED, check, describe, game, pct, profile, reference
+from spot import CAP, DEV, HERE, FIXED, check, describe, game, pct, profile, reference
 from game import Tree, Game
 from menus import build_input
 from measure import settings
@@ -55,6 +57,21 @@ class Protocol(unittest.TestCase):
                 pct(v)
         self.assertLess(small["admissionBytes"], CAP)
         self.assertEqual(profile([165, 375])["streetMenus"]["flop"][0]["bet"], "50%")
+
+    def test_every_price_hits_tree_and_fixed_response_rule(self):
+        # 326 pair requests cover every individual cbb crossing both cliffs.
+        observed = set()
+        for a in range(100, 426):
+            b = min(a + 326, 750)
+            g = Game(build_input(tiny(), profile([a, b])))
+            legal = g.targets(0, 1, 500, 0, 100, False)
+            self.assertEqual(legal, [a, b])
+            observed.update(legal)
+            for k in legal:
+                responses = [3 * k] + ([2750] if k >= 500 else [])
+                self.assertEqual(g.targets(0, 0, 500, k, k, False), responses)
+                self.assertEqual(g.cap(500 + 2 * k), 2750 - k)
+        self.assertEqual(observed, set(range(100, 751)))
 
     def test_locked_design_feedback_and_joint_score(self):
         self.assertEqual([list(x) for x in design()], settings()["design"])
@@ -138,6 +155,38 @@ class Protocol(unittest.TestCase):
             dest.write_bytes(b"fail size")
             with self.assertRaises(ValueError):
                 policy_path(src, d / "other")
+
+    @unittest.skipUnless(
+        (HERE / "results/evidence/8h7d2c/jobs.jsonl").exists(),
+        "measured receipts required",
+    )
+    def test_mutated_receipts_rejected(self):
+        from verify_pair import job
+
+        folder = HERE / "results/evidence" / DEV
+        with (folder / "jobs.jsonl").open(encoding="utf8") as fp:
+            original = json.loads(fp.readline())
+        cfg = settings()
+        job(folder, original, cfg, DEV)
+        for fields, bad in [
+            (("result", "shape", "prices", 0), 166),
+            (("result", "lower"), 0.5),
+            (("receipt", "algorithm"), "other"),
+            (("receipt", "memory", "nonlocal_base"), -1),
+            (("flow", "flop", 1, "mean_actual"), 1),
+            (("result", "score"), -1),
+            (("banks", "banks", 31), "a" * 64),
+            (("status", "board", 0), "Qh"),
+            (("receipt", "schedule", "targetHalfPct"), 0.05),
+        ]:
+            with self.subTest(fields=fields):
+                trial = deepcopy(original)
+                cursor = trial
+                for key in fields[:-1]:
+                    cursor = cursor[key]
+                cursor[fields[-1]] = bad
+                with self.assertRaises(ValueError):
+                    job(folder, trial, cfg, DEV)
 
     def test_source_must_be_pinned(self):
         with self.assertRaises(ValueError):

@@ -5,7 +5,7 @@ import json
 import argparse
 from pathlib import Path
 
-from spot import check, digest, read
+from spot import check, digest, read, BEHIND, POT, profile
 from inspect_policy import summarize
 from reader import metadata
 from seal import verify
@@ -49,7 +49,10 @@ def verified(folder, archive=None):
     with policy_path(folder, archive).open("rb") as fp:
         g, t, m = metadata(fp, result["manifest"])
         check(
-            m["inputSha256"] == result["input"] and m["buildSha256"] == result["build"],
+            (g.pot, g.stack, g.minimum) == (POT, BEHIND, 100)
+            and g.spec["streetMenus"] == profile(result["pair"])["streetMenus"]
+            and m["inputSha256"] == result["input"]
+            and m["buildSha256"] == result["build"],
             "archived job identity",
         )
         ip = t.trunk[dict(t.trunk[0].edges)[0]]
