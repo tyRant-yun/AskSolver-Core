@@ -1,0 +1,143 @@
+"""CPU-only contract tests, including a literal merged-tree FP64 cross-check."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+import numpy as np
+
+from spot import CAP, FIXED, check, describe, game, pct, profile, reference
+from game import Tree, Game
+from menus import build_input
+from measure import settings
+from search import choose, design, domain, propose, score, TRIALS
+from union import evaluate_common, widen
+from compile import DLL
+
+
+def tiny():
+    return dict(
+        board=["8h", "7d", "2c"],
+        pot=500,
+        stack=2750,
+        minBet=100,
+        ranges=[
+            {"KdAc": 0.25, "3d4d": 1},
+            {"AhJs": 1, "5c6c": 0.3, "4d3d": 0.1, "ThJh": 0.7, "KsJd": 1},
+        ],
+    )
+
+
+class Protocol(unittest.TestCase):
+    def test_cbb_ingress_and_cliff(self):
+        spot = tiny()
+        small = describe(spot, [101, 499])
+        big = describe(spot, [101, 500])
+        self.assertEqual(small["pct"], ["20.2%", "99.8%"])
+        self.assertEqual(small["replies"]["499"], [-2, -1, 1497])
+        self.assertEqual(big["replies"]["500"], [-2, -1, 1500, 2750])
+        a, b = game(spot, [147, 468])
+        self.assertEqual(a.widths, [2, 5])
+        self.assertEqual(b.ntrunk, len(b.trunk))
+        self.assertEqual(
+            [p for _, p, line in b.frontier if line == (0, 147, 147)], [794]
+        )
+        self.assertEqual(a.cap(794), 2603)
+        for v in (0, 93, 165.0, True, 2750):
+            with self.assertRaises(ValueError):
+                pct(v)
+        self.assertLess(small["admissionBytes"], CAP)
+        self.assertEqual(profile([165, 375])["streetMenus"]["flop"][0]["bet"], "50%")
+
+    def test_locked_design_feedback_and_joint_score(self):
+        self.assertEqual([list(x) for x in design()], settings()["design"])
+        self.assertEqual(len(domain()[0]), 174936)
+        tests = []
+        for k in (0, 1):
+            h = []
+            for i in range(TRIALS):
+                b, d = propose("adaptive", h)
+                if i < 4:
+                    self.assertEqual(b, propose("locked", h)[0])
+                elif i == 4:
+                    self.assertFalse(set(b) & set(sum(design(), ())))
+                    tests.append(b)
+                h.append(dict(pair=list(b), score=float(i == k)))
+            self.assertEqual(choose(h), design()[k])
+        self.assertNotEqual(*tests)
+        self.assertEqual(
+            score([dict(sb_ev=1, rounds=96), dict(sb_ev=2, rounds=128)]), 1.5
+        )
+        with self.assertRaises(ValueError):
+            choose(h[:-1])
+
+    def test_source_must_be_pinned(self):
+        with self.assertRaises(ValueError):
+            reference(Path(__file__), "8h7d2c")
+
+    def test_empty_row_zero_extension(self):
+        src = SimpleNamespace(offset=0, edges=[(0, 1), (165, 2), (375, 3)])
+        dst = SimpleNamespace(
+            offset=0, edges=[(0, 1), (111, 5), (165, 2), (375, 3), (410, 4)]
+        )
+        x = np.array([1, 0, 2, 0, 3, 0], dtype=float)
+        y = np.ones(10)
+        widen(y, x, src, dst, 2)
+        self.assertEqual(y.tolist(), [1, 1, 0, 0, 2, 1, 3, 1, 0, 0])
+
+    @unittest.skipUnless(DLL.is_file(), "compile sizing FP64 evaluator first")
+    def test_joint_tree_against_independent_narrow_best_responses(self):
+        # Random asymmetric policies on every physical hand and legal turn/river.
+        # Includes overlapping prices and a 3x/jam boundary. No equilibrium needed.
+        spot = tiny()
+        pairs = [FIXED, (114, 375), (190, 500)]
+        rng = np.random.default_rng(248)
+        with TemporaryDirectory() as tmp:
+            paths = []
+            trees = []
+            narrow = []
+            for j, pair in enumerate(pairs):
+                g, t = game(spot, pair)
+                t.layouts(g.masks, g.cards)
+                path = Path(tmp) / f"raw{j}"
+                data = rng.random(t.state // 8, dtype=np.float32)
+                data.tofile(path)
+                paths.append(path)
+                trees.append(t)
+                with path.open("rb") as fp:
+                    (own,) = evaluate_common(g, t, [fp], [t], [pair], 2, True)
+                narrow.append(own)
+            prices = sorted(set(sum(pairs, ())))
+            g = Game(build_input(spot, profile(prices)))
+            t = Tree(g)
+            t.layouts(g.masks, g.cards)
+            results = []
+            for direct in (True, False):
+                with (
+                    paths[0].open("rb") as f,
+                    paths[1].open("rb") as h,
+                    paths[2].open("rb") as m,
+                ):
+                    results.append(
+                        evaluate_common(g, t, [f, h, m], trees, pairs, 2, direct)
+                    )
+            for ret in results:
+                self.assertAlmostEqual(ret[0]["sb_ev"], narrow[0]["sb_ev"], places=10)
+                self.assertAlmostEqual(
+                    ret[0]["options"]["pair_br"], narrow[0]["sb_br"], places=10
+                )
+                for r, s in zip(ret, narrow, strict=True):
+                    check(r["half_pct"] >= 0, "bad joint BR")
+                    self.assertAlmostEqual(r["lower"], s["lower"], places=10)
+                    self.assertAlmostEqual(r["upper"], ret[0]["upper"], places=10)
+                    self.assertAlmostEqual(
+                        sum(x["frequency_pct"] for x in r["options"]["actions"]), 100
+                    )
+                    self.assertGreaterEqual(r["options"]["missing_bb"], 0)
+            for a, b in zip(*results, strict=True):
+                for key in ("sb_ev", "sb_br", "bb_ev", "bb_br"):
+                    self.assertAlmostEqual(a[key], b[key], places=10)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
