@@ -1,0 +1,2 @@
+board,tested,checked,selected,best_floor,best_ev,measured_floor_loss,measured_ev_loss,regret_min,regret_max,proven_better,proven_worse,measured_floor_rank,measured_ev_rank
+QsJhTd,8,2,42.2%+70.4%,33%+75%,42.2%+70.4%,3.559159471866469e-05,0.0,0.0,0.0016217010175072488,0,0,2,1

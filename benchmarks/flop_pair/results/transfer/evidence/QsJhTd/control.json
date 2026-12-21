@@ -1,0 +1,416 @@
+{
+  "parent": "53f5fed2be2cf7296193f52bf503c8abbc297a36ecee8e8cb2960579e1fb8dd0",
+  "run": {
+    "shape": {
+      "prices": [
+        127,
+        165,
+        211,
+        352,
+        363,
+        375
+      ],
+      "pct": [
+        "25.4%",
+        "33%",
+        "42.2%",
+        "70.4%",
+        "72.6%",
+        "75%"
+      ],
+      "replies": {
+        "127": [
+          -2,
+          -1,
+          381
+        ],
+        "165": [
+          -2,
+          -1,
+          495
+        ],
+        "211": [
+          -2,
+          -1,
+          633
+        ],
+        "352": [
+          -2,
+          -1,
+          1056
+        ],
+        "363": [
+          -2,
+          -1,
+          1089
+        ],
+        "375": [
+          -2,
+          -1,
+          1125
+        ]
+      },
+      "seats": [
+        "OOP",
+        "IP"
+      ],
+      "hands": [
+        726,
+        962
+      ],
+      "joint": 345681.24359558,
+      "nodes": 1500146,
+      "cells": 988337994,
+      "turnCells": 10283786,
+      "riverCells": 978054208,
+      "estimated": 8318570552,
+      "admissionBytes": 8721223736
+    },
+    "results": [
+      {
+        "pair": [
+          165,
+          375
+        ],
+        "sb_ev": 0.6012338831767259,
+        "bb_ev": -0.6012338831767259,
+        "bb_br": -0.6004271939772023,
+        "sb_br": 0.6063468551081831,
+        "ip_gain": 0.005112971931457211,
+        "bb_gain": 0.0008066891995235359,
+        "half_pct": 0.05919661130980747,
+        "lower": 0.6004271939772023,
+        "upper": 0.6063468551081831,
+        "options": {
+          "check_mass": 0.9999021782284196,
+          "actions": [
+            {
+              "cbb": 0,
+              "frequency_pct": 46.99662329401486,
+              "strict_best_pct": 43.84734831288882,
+              "unique_bb": 0.0031183619151827014
+            },
+            {
+              "cbb": 165,
+              "frequency_pct": 0.45889575932721144,
+              "strict_best_pct": 16.12287211915501,
+              "unique_bb": 4.891287127295676e-05
+            },
+            {
+              "cbb": 375,
+              "frequency_pct": 52.54448094665794,
+              "strict_best_pct": 40.02977956795618,
+              "unique_bb": 0.008108507445335675
+            }
+          ],
+          "mix_tv": 0.5059907824391133,
+          "extra": [
+            {
+              "cbb": 127,
+              "gain_bb": 0.0003282986648531764
+            },
+            {
+              "cbb": 211,
+              "gain_bb": 0.003542356245581382
+            },
+            {
+              "cbb": 352,
+              "gain_bb": 0.0037592873630208083
+            },
+            {
+              "cbb": 363,
+              "gain_bb": 0.00117674028783666
+            }
+          ],
+          "pair_br": 0.6020133033999909,
+          "all_br": 0.6063468551081831,
+          "missing_bb": 0.004333551708192166
+        }
+      },
+      {
+        "pair": [
+          127,
+          363
+        ],
+        "sb_ev": 0.6013747733312115,
+        "bb_ev": -0.6013747733312111,
+        "bb_br": -0.6006592579736287,
+        "sb_br": 0.6063468551081831,
+        "ip_gain": 0.004972081776971615,
+        "bb_gain": 0.000715515357582408,
+        "half_pct": 0.05687597134554356,
+        "lower": 0.6006592579736287,
+        "upper": 0.6063468551081831,
+        "options": {
+          "check_mass": 0.9999021782284196,
+          "actions": [
+            {
+              "cbb": 0,
+              "frequency_pct": 46.73067030331683,
+              "strict_best_pct": 49.87090231882188,
+              "unique_bb": 0.0037208715524600397
+            },
+            {
+              "cbb": 127,
+              "frequency_pct": 0.17560376345382447,
+              "strict_best_pct": 9.115876551825904,
+              "unique_bb": 7.393281988695039e-05
+            },
+            {
+              "cbb": 363,
+              "frequency_pct": 53.09372593322937,
+              "strict_best_pct": 41.013221129352225,
+              "unique_bb": 0.012045359320805733
+            }
+          ],
+          "mix_tv": 0.5052787535321481,
+          "extra": [
+            {
+              "cbb": 165,
+              "gain_bb": 2.9710008120776595e-05
+            },
+            {
+              "cbb": 211,
+              "gain_bb": 0.0025614288184878215
+            },
+            {
+              "cbb": 352,
+              "gain_bb": 0.0027891744346075476
+            },
+            {
+              "cbb": 375,
+              "gain_bb": 0.0005774811073554157
+            }
+          ],
+          "pair_br": 0.6026637278179008,
+          "all_br": 0.6063468551081831,
+          "missing_bb": 0.00368312729028237
+        }
+      },
+      {
+        "pair": [
+          211,
+          352
+        ],
+        "sb_ev": 0.6014020316374968,
+        "bb_ev": -0.6014020316374966,
+        "bb_br": -0.6003916023824837,
+        "sb_br": 0.6063468551081831,
+        "ip_gain": 0.004944823470686255,
+        "bb_gain": 0.0010104292550129346,
+        "half_pct": 0.05955252725699411,
+        "lower": 0.6003916023824837,
+        "upper": 0.6063468551081831,
+        "options": {
+          "check_mass": 0.9999021782284196,
+          "actions": [
+            {
+              "cbb": 0,
+              "frequency_pct": 45.47498205650467,
+              "strict_best_pct": 49.0537866635161,
+              "unique_bb": 0.005434611321851035
+            },
+            {
+              "cbb": 211,
+              "frequency_pct": 4.569533590679222,
+              "strict_best_pct": 7.741358164783968,
+              "unique_bb": 0.0003649555466471923
+            },
+            {
+              "cbb": 352,
+              "frequency_pct": 49.955484352816114,
+              "strict_best_pct": 43.20485517169994,
+              "unique_bb": 0.001911842304484417
+            }
+          ],
+          "mix_tv": 0.4691640761529102,
+          "extra": [
+            {
+              "cbb": 127,
+              "gain_bb": 0.000252505425755189
+            },
+            {
+              "cbb": 165,
+              "gain_bb": 0.000183501564864766
+            },
+            {
+              "cbb": 363,
+              "gain_bb": 0.0011603203103394506
+            },
+            {
+              "cbb": 375,
+              "gain_bb": 0.0015136873190013077
+            }
+          ],
+          "pair_br": 0.6045977646822936,
+          "all_br": 0.6063468551081831,
+          "missing_bb": 0.0017490904258895248
+        }
+      }
+    ],
+    "common_s": 20.564485400000194,
+    "charges_s": {
+      "fixed": 356.1488879999997,
+      "transfer": 365.16637790000095,
+      "adaptive": 925.3006874000002
+    },
+    "manifests": [
+      "a3d4471e8218cdbc7eba930cd41e91a4b4e01fbd0f7ab59615b99fbf88bb0fae",
+      "7374649f467a1bee3960ba8a3b43317becdc43ee69271fc7fa9e3e63911b859f",
+      "5f72e095f6d163f58c9cbec90c772793f6356d97330b01becabc6c82b9bd9716"
+    ],
+    "board": "QsJhTd",
+    "settings": "c8a7937e7578db26e840a62cca09ff80100658c32ef2bace44418f9f01b7bbac",
+    "clock": {
+      "fixed": {
+        "origin": "P1-T",
+        "job": "QsJhTd/fixed/final",
+        "seconds": 335.5844025999995
+      },
+      "transfer": {
+        "origin": "P1-T",
+        "job": "QsJhTd/transfer/final",
+        "seconds": 344.60189250000076
+      },
+      "adaptive": {
+        "origin": "P1-T",
+        "job": "QsJhTd/adaptive/final",
+        "seconds": 904.736202
+      }
+    },
+    "incremental_s": 1605.5220651
+  },
+  "preflight": {
+    "protocol": "riverline-cuda-worker/1",
+    "inputSha256": "51d0f325510736bd6173e56b68a2c03cce5132f39e85f57e4f43100e04fd2622",
+    "publicNodes": 1500146,
+    "handCounts": [
+      726,
+      962
+    ],
+    "fp32TableBytes": 7906703952,
+    "scratchBytes": 286751668,
+    "staticBytes": 73006728,
+    "mapBytes": 12739608,
+    "descriptorBytes": 39368596,
+    "estimatedGpuBufferBytes": 8318570552,
+    "runtimeMarginBytes": 402653184,
+    "reserveBytes": 536870912,
+    "limitBytes": 6442450944,
+    "availableBytes": 6166896640,
+    "ok": false,
+    "code": "gpu-out-of-memory",
+    "device": {
+      "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "driverApi": 13020,
+      "cudaFreeBytes": 7451181056,
+      "nvmlFreeBytes": 6703767552
+    }
+  },
+  "proposals": [
+    {
+      "pair": [
+        165,
+        375
+      ],
+      "how": {
+        "rule": "shared"
+      }
+    },
+    {
+      "pair": [
+        470,
+        645
+      ],
+      "how": {
+        "rule": "shared"
+      }
+    },
+    {
+      "pair": [
+        127,
+        231
+      ],
+      "how": {
+        "rule": "shared"
+      }
+    },
+    {
+      "pair": [
+        125,
+        594
+      ],
+      "how": {
+        "rule": "shared"
+      }
+    },
+    {
+      "pair": [
+        211,
+        320
+      ],
+      "how": {
+        "rule": "feedback",
+        "bonus": 1.1,
+        "raw_prediction_bb": 0.6020372143182483,
+        "novelty": 0.6323824544837777,
+        "score_mean_bb": 0.5903780054963509,
+        "score_sd_bb": 0.010211696524953245,
+        "closest_log_distance": 0.29262363495934757,
+        "domain_points": 174936,
+        "eligible_points": 156591
+      }
+    },
+    {
+      "pair": [
+        181,
+        329
+      ],
+      "how": {
+        "rule": "feedback",
+        "bonus": 0.8,
+        "raw_prediction_bb": 0.6039833837541606,
+        "novelty": 0.27693408868226066,
+        "score_mean_bb": 0.5929858180676494,
+        "score_sd_bb": 0.01051787727453987,
+        "closest_log_distance": 0.15584914259467209,
+        "domain_points": 174936,
+        "eligible_points": 162733
+      }
+    },
+    {
+      "pair": [
+        194,
+        357
+      ],
+      "how": {
+        "rule": "feedback",
+        "bonus": 0.55,
+        "raw_prediction_bb": 0.6037442791797408,
+        "novelty": 0.2494324024641972,
+        "score_mean_bb": 0.5947620214454371,
+        "score_sd_bb": 0.010390505802489066,
+        "closest_log_distance": 0.10715533957628505,
+        "domain_points": 174936,
+        "eligible_points": 161448
+      }
+    },
+    {
+      "pair": [
+        211,
+        352
+      ],
+      "how": {
+        "rule": "feedback",
+        "bonus": 0.35,
+        "raw_prediction_bb": 0.6039140886110905,
+        "novelty": 0.23536288241168807,
+        "score_mean_bb": 0.5962233401346541,
+        "score_sd_bb": 0.010264116843717822,
+        "closest_log_distance": 0.08517590983885703,
+        "domain_points": 174936,
+        "eligible_points": 160381
+      }
+    }
+  ]
+}
