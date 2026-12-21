@@ -1,0 +1,11 @@
+{
+  "activity.csv.gz": "c930a03b5a8e0492a04c7c60ca904e7f1482bc8d69c674c21eab79bba742cc35",
+  "dram-counters.csv.gz": "ac3379f8ce74478f5d446ba4cf2a4249cbc160308610846fc149567458b17564",
+  "dram.csv.gz": "edbc64f08078f6d1d1e48359dad25184284a28c815079ccb315a79263e33cc0a",
+  "dram.json": "2f19ad9c12d5d1f4b842a58eeaecd4e8ebed8087d10efcd09cca48d163fe0aab",
+  "events.csv.gz": "d5ba192428f9288678c9f3fb58416bd6aadd2e76a3c4088ab5d0e3988400437e",
+  "events.json": "f7a63a8b769565cda189af5aff18a1cb115bfd691c6e11614ee84fb4f6a9880b",
+  "kernels.csv.gz": "01d9c0532acad596affa1c225f2d40191c855dfbd4bd894960a9d61ef1b0e606",
+  "kernels.json": "d73ed9a485b0cc92831376f3f6acdf37552db1dbc53cb5bff09f5a344d33e3eb",
+  "transfers.csv.gz": "73c1f1822d5c8b29e3334caf49daf9f3b1818be5f06b4e1769dbf42548044ea0"
+}
