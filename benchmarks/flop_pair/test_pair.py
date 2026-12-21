@@ -39,6 +39,28 @@ def tiny():
 
 
 class Protocol(unittest.TestCase):
+    def test_strict_reproduction_separates_build_and_results(self):
+        from repeat import compare
+
+        root = HERE / "results/evidence" / DEV
+        with (root / "jobs.jsonl").open(encoding="utf8") as source:
+            anchor = json.loads(next(source))
+        new = deepcopy(anchor)
+        new["result"]["build"] = "different DLL"
+        new["result"]["wall_s"] += 1
+        self.assertEqual(compare(new, anchor)["matched_banks"], 50)
+        for item, key, value in (
+            (new["result"], "input", "not the same challenge"),
+            (new["banks"]["banks"], 0, "altered"),
+            (new["receipt"]["schedule"]["curve"][1], "sb_br", 97),
+            (new["result"]["ev"], "bb_ev", 42),
+        ):
+            previous = item[key]
+            item[key] = value
+            with self.assertRaises(ValueError):
+                compare(new, anchor)
+            item[key] = previous
+
     def test_planning_caps_are_inclusive(self):
         from capacity import budgets
         from game import MIB

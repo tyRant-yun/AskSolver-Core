@@ -50,6 +50,17 @@ python -B "$p/query.py" target/p1-manual/final --line x,127,c,Qh,x,x,Jc
 
 也可用 `--spot my-spot.json` 替换 `--reference $ref --board 8h7d2c`。输入必须恰有 board、pot、stack、minBet、ranges 五项。board 为三张牌的字符串数组，pot、stack、minBet 在 P1 中分别固定为 500、2750、100 cbb。ranges 为两个已过滤公共牌的实体手牌映射，先 BB 后 SB，键如 `AhAd`，权重为 0 到 1 的数值。完整匹配及隐私责任由本机用户掌握。自备输入不计入本次 benchmark。
 
+### 复核换机后的单牌输出
+
+若按上面的命令完成开发牌自动寻价或自选其中一个入围菜单，可从同一仓库根执行下面的只读比较。两条命令各自独立。也适用于同样流程生成的 K 高面入围解。
+
+```powershell
+python -B "$p/repeat.py" target/p1-auto
+python -B "$p/repeat.py" target/p1-manual
+```
+
+[repeat.py](repeat.py) 只在求解成功后读取本机作业与原 P1 证据。它依次重放本地提案与提名、复核本地准入和常驻轨迹，按字节比较实际输入，逐个比较策略分组摘要、GPU 检查点的两席 EV / 最佳回应及最终 FP64 结果。它重新读取最终策略全文，每份已释放的试算只能比对提交时的摘要。发现路径须匹配原八步反馈路线。直接求解须匹配本牌一份入围解。返回双方的 worker 构建指纹，允许独立编译后 DLL 指纹变化。不同设备、编译器或数值路径可能导致精确复核失败，这时保留第一处差异，不能将新结果冒充原数据。这里不交叉比较两台机器的用时，不影响求解和入围。
+
 ## 复跑完整研究
 
 ```powershell
