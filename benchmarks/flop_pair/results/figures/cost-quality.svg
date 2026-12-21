@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 874" width="1480" height="874" role="img">
+<title>同预算下的总耗时与可保证收益</title><desc>左侧计入试算、640 轮重训和共同复验。右侧为各受限博弈的值区间，横轴相对该牌面固定组的根 EV，单位为千分之一 bb。</desc>
+<rect x="0.00" y="0.00" width="1480.00" height="874.00" fill="#FFFFFF"/>
+<text x="44.00" y="48.00" font-size="30" fill="#142F3B" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">同预算下的总耗时与可保证收益</text>
+<text x="44.00" y="84.00" font-size="18" fill="#496471" font-weight="normal" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">左侧计入试算、640 轮重训和共同复验。右侧为各受限博弈的值区间，横轴相对该牌面固定组的根 EV，单位为千分之一 bb。</text>
+<line x1="44.00" y1="109.00" x2="1436.00" y2="109.00" stroke="#DBE5E7" stroke-width="1.5"/>
+<rect x="964.00" y="33.00" width="25.00" height="13.00" fill="#ACC3C9"/>
+<text x="996.00" y="46.00" font-size="17" fill="#496471" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">初筛</text>
+<rect x="1101.00" y="33.00" width="25.00" height="13.00" fill="#007F70"/>
+<text x="1133.00" y="46.00" font-size="17" fill="#496471" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">三街重训</text>
+<rect x="1238.00" y="33.00" width="25.00" height="13.00" fill="#D69451"/>
+<text x="1270.00" y="46.00" font-size="17" fill="#496471" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">共同复验</text>
+<text x="44.00" y="149.00" font-size="18" fill="#496471" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">路线与入围价</text>
+<text x="329.00" y="149.00" font-size="18" fill="#496471" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">墙钟秒数</text>
+<text x="923.00" y="149.00" font-size="18" fill="#496471" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">下界      ● 根 EV      上界</text>
+<text x="1425.00" y="149.00" font-size="18" fill="#496471" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">保证值 / bb</text>
+<rect x="42.00" y="170.00" width="1396.00" height="38.00" fill="#EEF5F5"/>
+<text x="54.00" y="196.00" font-size="20" fill="#142F3B" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">开发牌    8h 7d 2c</text>
+<text x="1426.00" y="196.00" font-size="17" fill="#142F3B" font-weight="normal" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">固定组 EV   0.482052 bb</text>
+<line x1="329.00" y1="228.00" x2="329.00" y2="398.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="329.00" y="425.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">0</text>
+<line x1="898.00" y1="228.00" x2="898.00" y2="398.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="898.00" y="425.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">-6</text>
+<line x1="426.25" y1="228.00" x2="426.25" y2="398.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="426.25" y="425.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">300</text>
+<line x1="979.50" y1="228.00" x2="979.50" y2="398.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="979.50" y="425.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">-3</text>
+<line x1="523.50" y1="228.00" x2="523.50" y2="398.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="523.50" y="425.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">600</text>
+<line x1="1061.00" y1="228.00" x2="1061.00" y2="398.00" stroke="#697F8A" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="1061.00" y="425.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">0</text>
+<line x1="620.75" y1="228.00" x2="620.75" y2="398.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="620.75" y="425.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">900</text>
+<line x1="1142.50" y1="228.00" x2="1142.50" y2="398.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="1142.50" y="425.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">3</text>
+<line x1="718.00" y1="228.00" x2="718.00" y2="398.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="718.00" y="425.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">1200</text>
+<line x1="1224.00" y1="228.00" x2="1224.00" y2="398.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="1224.00" y="425.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">6</text>
+<text x="46.00" y="255.00" font-size="18" fill="#697F8A" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">固定</text>
+<text x="159.00" y="255.00" font-size="17" fill="#142F3B" font-weight="normal" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">33% + 75%</text>
+<rect x="329.00" y="240.00" width="0.00" height="18.00" fill="#ACC3C9"/>
+<rect x="329.00" y="240.00" width="111.52" height="18.00" fill="#007F70"/>
+<rect x="440.52" y="240.00" width="6.31" height="18.00" fill="#D69451"/>
+<text x="802.00" y="255.00" font-size="18" fill="#142F3B" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">363.5</text>
+<line x1="1032.36" y1="249.00" x2="1091.97" y2="249.00" stroke="#697F8A" stroke-width="4"/>
+<line x1="1032.36" y1="241.00" x2="1032.36" y2="257.00" stroke="#697F8A" stroke-width="2.5"/>
+<line x1="1091.97" y1="241.00" x2="1091.97" y2="257.00" stroke="#697F8A" stroke-width="2.5"/>
+<circle cx="1061.00" cy="249.00" r="7" fill="#697F8A" stroke="#FFFFFF" stroke-width="1.7"/>
+<text x="1422.00" y="255.00" font-size="18" fill="#142F3B" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">0.480998</text>
+<text x="46.00" y="316.00" font-size="18" fill="#3F61B0" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">预排搜索</text>
+<text x="159.00" y="316.00" font-size="17" fill="#142F3B" font-weight="normal" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">23.4% + 73.2%</text>
+<rect x="329.00" y="301.00" width="219.04" height="18.00" fill="#ACC3C9"/>
+<rect x="548.04" y="301.00" width="115.11" height="18.00" fill="#007F70"/>
+<rect x="663.15" y="301.00" width="6.31" height="18.00" fill="#D69451"/>
+<text x="802.00" y="316.00" font-size="18" fill="#142F3B" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">1050.3</text>
+<line x1="1069.48" y1="310.00" x2="1172.07" y2="310.00" stroke="#3F61B0" stroke-width="4"/>
+<line x1="1069.48" y1="302.00" x2="1069.48" y2="318.00" stroke="#3F61B0" stroke-width="2.5"/>
+<line x1="1172.07" y1="302.00" x2="1172.07" y2="318.00" stroke="#3F61B0" stroke-width="2.5"/>
+<circle cx="1120.50" cy="310.00" r="7" fill="#3F61B0" stroke="#FFFFFF" stroke-width="1.7"/>
+<text x="1422.00" y="316.00" font-size="18" fill="#142F3B" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">0.482364</text>
+<text x="46.00" y="377.00" font-size="18" fill="#007F70" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">反馈搜索</text>
+<text x="159.00" y="377.00" font-size="17" fill="#142F3B" font-weight="normal" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">25.4% + 72.6%</text>
+<rect x="329.00" y="362.00" width="216.48" height="18.00" fill="#ACC3C9"/>
+<rect x="545.48" y="362.00" width="106.85" height="18.00" fill="#007F70"/>
+<rect x="652.32" y="362.00" width="6.31" height="18.00" fill="#D69451"/>
+<text x="802.00" y="377.00" font-size="18" fill="#142F3B" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">1016.8</text>
+<line x1="1056.39" y1="371.00" x2="1209.61" y2="371.00" stroke="#007F70" stroke-width="4"/>
+<line x1="1056.39" y1="363.00" x2="1056.39" y2="379.00" stroke="#007F70" stroke-width="2.5"/>
+<line x1="1209.61" y1="363.00" x2="1209.61" y2="379.00" stroke="#007F70" stroke-width="2.5"/>
+<circle cx="1127.26" cy="371.00" r="7" fill="#007F70" stroke="#FFFFFF" stroke-width="1.7"/>
+<text x="1422.00" y="377.00" font-size="18" fill="#142F3B" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">0.481883</text>
+<rect x="42.00" y="473.00" width="1396.00" height="38.00" fill="#EEF5F5"/>
+<text x="54.00" y="499.00" font-size="20" fill="#142F3B" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">留出牌    Ks 9s 4h</text>
+<text x="1426.00" y="499.00" font-size="17" fill="#142F3B" font-weight="normal" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">固定组 EV   0.447367 bb</text>
+<line x1="329.00" y1="531.00" x2="329.00" y2="701.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="329.00" y="728.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">0</text>
+<line x1="898.00" y1="531.00" x2="898.00" y2="701.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="898.00" y="728.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">-3</text>
+<line x1="426.25" y1="531.00" x2="426.25" y2="701.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="426.25" y="728.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">300</text>
+<line x1="979.50" y1="531.00" x2="979.50" y2="701.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="979.50" y="728.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">-1.5</text>
+<line x1="523.50" y1="531.00" x2="523.50" y2="701.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="523.50" y="728.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">600</text>
+<line x1="1061.00" y1="531.00" x2="1061.00" y2="701.00" stroke="#697F8A" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="1061.00" y="728.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">0</text>
+<line x1="620.75" y1="531.00" x2="620.75" y2="701.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="620.75" y="728.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">900</text>
+<line x1="1142.50" y1="531.00" x2="1142.50" y2="701.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="1142.50" y="728.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">1.5</text>
+<line x1="718.00" y1="531.00" x2="718.00" y2="701.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="718.00" y="728.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">1200</text>
+<line x1="1224.00" y1="531.00" x2="1224.00" y2="701.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="1224.00" y="728.00" font-size="15" fill="#496471" font-weight="normal" text-anchor="middle" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">3</text>
+<text x="46.00" y="558.00" font-size="18" fill="#697F8A" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">固定</text>
+<text x="159.00" y="558.00" font-size="17" fill="#142F3B" font-weight="normal" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">33% + 75%</text>
+<rect x="329.00" y="543.00" width="0.00" height="18.00" fill="#ACC3C9"/>
+<rect x="329.00" y="543.00" width="96.97" height="18.00" fill="#007F70"/>
+<rect x="425.97" y="543.00" width="6.27" height="18.00" fill="#D69451"/>
+<text x="802.00" y="558.00" font-size="18" fill="#142F3B" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">318.5</text>
+<line x1="959.92" y1="552.00" x2="1156.56" y2="552.00" stroke="#697F8A" stroke-width="4"/>
+<line x1="959.92" y1="544.00" x2="959.92" y2="560.00" stroke="#697F8A" stroke-width="2.5"/>
+<line x1="1156.56" y1="544.00" x2="1156.56" y2="560.00" stroke="#697F8A" stroke-width="2.5"/>
+<circle cx="1061.00" cy="552.00" r="7" fill="#697F8A" stroke="#FFFFFF" stroke-width="1.7"/>
+<text x="1422.00" y="558.00" font-size="18" fill="#142F3B" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">0.445507</text>
+<text x="46.00" y="619.00" font-size="18" fill="#3F61B0" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">预排搜索</text>
+<text x="159.00" y="619.00" font-size="17" fill="#142F3B" font-weight="normal" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">23.4% + 73.2%</text>
+<rect x="329.00" y="604.00" width="196.24" height="18.00" fill="#ACC3C9"/>
+<rect x="525.24" y="604.00" width="112.91" height="18.00" fill="#007F70"/>
+<rect x="638.15" y="604.00" width="6.27" height="18.00" fill="#D69451"/>
+<text x="802.00" y="619.00" font-size="18" fill="#142F3B" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">973.0</text>
+<line x1="910.77" y1="613.00" x2="1049.19" y2="613.00" stroke="#3F61B0" stroke-width="4"/>
+<line x1="910.77" y1="605.00" x2="910.77" y2="621.00" stroke="#3F61B0" stroke-width="2.5"/>
+<line x1="1049.19" y1="605.00" x2="1049.19" y2="621.00" stroke="#3F61B0" stroke-width="2.5"/>
+<circle cx="982.12" cy="613.00" r="7" fill="#3F61B0" stroke="#FFFFFF" stroke-width="1.7"/>
+<text x="1422.00" y="619.00" font-size="18" fill="#142F3B" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">0.444602</text>
+<text x="46.00" y="680.00" font-size="18" fill="#007F70" font-weight="bold" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">反馈搜索</text>
+<text x="159.00" y="680.00" font-size="17" fill="#142F3B" font-weight="normal" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">23.4% + 35.4%</text>
+<rect x="329.00" y="665.00" width="209.49" height="18.00" fill="#ACC3C9"/>
+<rect x="538.49" y="665.00" width="125.19" height="18.00" fill="#007F70"/>
+<rect x="663.68" y="665.00" width="6.27" height="18.00" fill="#D69451"/>
+<text x="802.00" y="680.00" font-size="18" fill="#142F3B" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">1051.8</text>
+<line x1="979.70" y1="674.00" x2="1146.54" y2="674.00" stroke="#007F70" stroke-width="4"/>
+<line x1="979.70" y1="666.00" x2="979.70" y2="682.00" stroke="#007F70" stroke-width="2.5"/>
+<line x1="1146.54" y1="666.00" x2="1146.54" y2="682.00" stroke="#007F70" stroke-width="2.5"/>
+<circle cx="1066.09" cy="674.00" r="7" fill="#007F70" stroke="#FFFFFF" stroke-width="1.7"/>
+<text x="1422.00" y="680.00" font-size="18" fill="#142F3B" font-weight="bold" text-anchor="end" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">0.445871</text>
+<line x1="44.00" y1="771.00" x2="1434.00" y2="771.00" stroke="#DBE5E7" stroke-width="1"/>
+<text x="44.00" y="808.00" font-size="18" fill="#496471" font-weight="normal" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">下界等于 IP 已训练策略在联合树中面对 BB 最佳回应的收益。上界来自受限树内 IP 对重训 BB 的最佳回应。</text>
+<text x="44.00" y="841.00" font-size="18" fill="#496471" font-weight="normal" text-anchor="start" font-family="Microsoft YaHei, DengXian, Noto Sans CJK SC, sans-serif">区间重叠时无法判定受限均衡价值的高低。每张牌的横轴单独定标。仅在同一牌面内比较。</text>
+</svg>

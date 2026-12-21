@@ -1,0 +1,35 @@
+{
+  "kind": "hu-general-postflop/8",
+  "streetMenus": {
+    "flop": [
+      {
+        "bet": "50%",
+        "raise": "3x"
+      },
+      {
+        "bet": "33%,75%",
+        "raise": "3x"
+      }
+    ],
+    "turn": [
+      {
+        "bet": "75%",
+        "raise": "3x"
+      },
+      {
+        "bet": "75%",
+        "raise": "3x"
+      }
+    ],
+    "river": [
+      {
+        "bet": "100%",
+        "raise": "3x"
+      },
+      {
+        "bet": "100%",
+        "raise": "3x"
+      }
+    ]
+  }
+}

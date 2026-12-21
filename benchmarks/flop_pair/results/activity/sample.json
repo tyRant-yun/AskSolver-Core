@@ -1,0 +1,20 @@
+{
+  "input": "1fdf0838074be4c3f786d3cf1d29e10f71c4163d702a0d85b49d8f1e4ecd8a80",
+  "samples": 90,
+  "seconds": 89.60748810000041,
+  "requested": 90,
+  "query": [
+    "utilization.gpu",
+    "utilization.memory",
+    "power.draw",
+    "clocks.current.sm",
+    "clocks.current.memory",
+    "temperature.gpu",
+    "memory.used"
+  ],
+  "cadence_s": 1,
+  "sha256": "9bf7b6b71d398de1bc4762b7c15c966fcc721b6c806bc8c843419530f5da28e0",
+  "job": "102-386",
+  "board": "8h7d2c",
+  "scope": "device-wide post-selection spot sample"
+}
