@@ -13,7 +13,7 @@ from menus import build_input, parse_board, table, write
 from search import LOW, HIGH, domain, design
 
 
-def capacity(board, widths, depth):
+def lattice(board, widths, depth):
     stub = dict(
         board=parse_board(board),
         pot=POT,
@@ -68,7 +68,7 @@ def capacity(board, widths, depth):
             "non-separable shape, redo explicit plans",
         )
     i, j = int(np.argmin(total)), int(np.argmax(total))
-    return dict(
+    note = dict(
         board=board,
         depth=depth,
         hands=list(widths),
@@ -84,6 +84,11 @@ def capacity(board, widths, depth):
         distinct_limits=len(set(total)),
         anchor_checks=25,
     )
+    return note, total
+
+
+def capacity(board, widths, depth):
+    return lattice(board, widths, depth)[0]
 
 
 def snapshot(board, widths):
@@ -125,9 +130,107 @@ def derive(evidence, out):
     table(out / "depth.csv", locked)
 
 
+def scenarios(evidence, out):
+    """Full budget histogram, not an execution or a device-specific prediction."""
+    from menus import read
+
+    out.mkdir(exist_ok=False, parents=True)
+    counts, summary = [], []
+    for b in (DEV, HOLDOUT):
+        widths = read(evidence / b / "control.json")["preflight"]["handCounts"]
+        locked = list(snapshot(b, widths))
+        for depth in (30, 40, 100):
+            note, sizes_by_pair = lattice(b, widths, depth)
+            thresholds, freq = np.unique(sizes_by_pair, return_counts=True)
+            note["all_pairs_cap_MiB"] = (note["max_bytes"] + MIB - 1) // MIB
+            note["thresholds"] = [
+                [int(limit), int(n)] for limit, n in zip(thresholds, freq, strict=True)
+            ]
+            pairs = domain()[0]
+            for r in (v for v in locked if v["depth"] == depth):
+                i = np.flatnonzero(np.all(pairs == (r["small"], r["large"]), axis=1))
+                check(
+                    len(i) == 1 and int(sizes_by_pair[i[0]]) == r["estimate_MiB"] * MIB,
+                    "locked capacity mismatch",
+                )
+            print(
+                b,
+                depth,
+                "bb, all pairs need a cap of at least",
+                note["all_pairs_cap_MiB"],
+                "MiB",
+                flush=True,
+            )
+            counts.append(note)
+            summary.extend(budgets(note))
+    write(out / "thresholds.json", counts)
+    table(out / "budgets.csv", summary)
+
+
+def budgets(note):
+    """Independent of disk layout and machine. Budget already excludes other users."""
+    sizes = note["thresholds"]
+    check(
+        all(
+            type(k) is int and type(n) is int and k >= RUNTIME and n > 0
+            for k, n in sizes
+        )
+        and [k for k, _ in sizes] == sorted({k for k, _ in sizes})
+        and sizes[0][0] == note["min_bytes"]
+        and sizes[-1][0] == note["max_bytes"]
+        and sum(n for _, n in sizes) == note["pairs"] == len(domain()[0])
+        and len(sizes) == note["distinct_limits"]
+        and note["within_cap"] == sum(n for k, n in sizes if k <= CAP)
+        and note["all_pairs_cap_MiB"] == (note["max_bytes"] + MIB - 1) // MIB,
+        "capacity thresholds",
+    )
+    for cap in (6144, 8192, 9216, 10240, 11264):
+        passing = sum(n for k, n in sizes if k <= cap * MIB)
+        yield dict(
+            board=note["board"],
+            depth_bb=note["depth"],
+            budget_MiB=cap,
+            estimated_fit=passing,
+            rejected=note["pairs"] - passing,
+            domain=note["pairs"],
+            min_MiB=note["min_bytes"] / MIB,
+            max_MiB=note["max_bytes"] / MIB,
+            all_pairs_cap_MiB=note["all_pairs_cap_MiB"],
+        )
+
+
+def check_scenarios(root, out):
+    """Recheck budget arithmetic without regenerating the full lattice."""
+    from menus import read
+
+    source = root / "planning"
+    records = read(source / "thresholds.json")
+    check(
+        [(v["board"], v["depth"]) for v in records]
+        == [(b, d) for b in (DEV, HOLDOUT) for d in (30, 40, 100)],
+        "missing depths",
+    )
+    anchors = read(root / "capacity/domain.json")
+    for r in records:
+        expected = next(a for a in anchors if a["board"] == r["board"])
+        check(
+            r["hands"] == expected["hands"]
+            and (r["depth"] != 30 or all(r[k] == v for k, v in expected.items())),
+            "capacity changed",
+        )
+    table(out, [v for r in records for v in budgets(r)])
+    check(out.read_bytes() == (source / "budgets.csv").read_bytes(), "budget table")
+    print("Six fixed-width planning histograms checked")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("evidence", type=Path)
     p.add_argument("out", type=Path)
+    p.add_argument(
+        "--headroom",
+        action="store_true",
+        help="full 30, 40 and 100 bb capacity thresholds, no solves",
+    )
     a = p.parse_args()
-    derive(a.evidence, a.out)
+    (scenarios if a.headroom else derive)(a.evidence, a.out)

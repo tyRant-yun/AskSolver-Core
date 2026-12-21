@@ -194,7 +194,7 @@ def activity(root, pairs):
     print("Post-selection utilization samples", len(records))
 
 
-def main(root, capacity=False):
+def main(root, capacity=False, headroom=False):
     if root.resolve() == (HERE / "results").resolve():
         measurements = read(HERE / "results-index.json")
         check(inventory(root) == measurements, "missing or modified P1 data")
@@ -211,6 +211,15 @@ def main(root, capacity=False):
             census(root / "evidence", out / "capacity")
             equal_trees(out / "capacity", root / "capacity")
             print("Both price lattices and stack-depth comparisons match")
+        if (root / "planning").exists():
+            from capacity import check_scenarios, scenarios
+
+            check_scenarios(root, out / "budgets.csv")
+            if headroom:
+                scenarios(root / "evidence", out / "planning")
+                equal_trees(out / "planning", root / "planning")
+        elif headroom:
+            raise ValueError("planning data missing")
         derive(pairs, out / "tables")
         figures(out / "tables", out / "figures")
         for name in ("tables", "figures"):
@@ -281,5 +290,8 @@ if __name__ == "__main__":
     p.add_argument(
         "--capacity", action="store_true", help="regenerate the full lattice"
     )
+    p.add_argument(
+        "--headroom", action="store_true", help="rebuild all six memory histograms"
+    )
     args = p.parse_args()
-    main(args.results, args.capacity)
+    main(args.results, args.capacity, args.headroom)

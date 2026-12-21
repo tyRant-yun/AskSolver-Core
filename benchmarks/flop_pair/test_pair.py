@@ -39,6 +39,30 @@ def tiny():
 
 
 class Protocol(unittest.TestCase):
+    def test_planning_caps_are_inclusive(self):
+        from capacity import budgets
+        from game import MIB
+
+        total = len(domain()[0])
+        note = dict(
+            board=DEV,
+            depth=40,
+            min_bytes=CAP,
+            max_bytes=9216 * MIB + 1,
+            all_pairs_cap_MiB=9217,
+            pairs=total,
+            within_cap=1,
+            distinct_limits=3,
+            thresholds=[[CAP, 1], [9216 * MIB, 5], [9216 * MIB + 1, total - 6]],
+        )
+        self.assertEqual(
+            [r["estimated_fit"] for r in budgets(note)], [1, 1, 6, total, total]
+        )
+        with self.assertRaises(ValueError):
+            list(budgets(dict(note, all_pairs_cap_MiB=9216)))
+        with self.assertRaises(ValueError):
+            list(budgets(dict(note, thresholds=note["thresholds"][::-1])))
+
     def test_matched_response_split(self):
         from response_shift import split
 
