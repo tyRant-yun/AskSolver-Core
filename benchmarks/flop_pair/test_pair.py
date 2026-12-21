@@ -301,6 +301,30 @@ class Protocol(unittest.TestCase):
             [x["estimated_saved_s"] for x in both], [36, 18, 30, 20, 10, 0]
         )
 
+    def test_prefix_does_not_see_late_scores(self):
+        from prefix import decision, STEPS
+
+        history = []
+        for i in range(TRIALS):
+            pair, _ = propose("adaptive", history)
+            history.append(
+                dict(input=i, phase="screen", score=float(i), pair=list(pair))
+            )
+        requests = []
+
+        def get(i):
+            requests.append(i)
+            self.assertLessEqual(i, STEPS)
+            return history[i - 1]
+
+        result = decision(get)
+        self.assertEqual(requests, list(range(1, 7)))
+        self.assertEqual((result["step"], result["input"]), (6, 5))
+        self.assertNotEqual(result["pair"], history[7]["pair"])
+        history[5]["pair"] = history[7]["pair"]
+        with self.assertRaises(ValueError):
+            decision(get)
+
     def test_editable_pair(self):
         for pair in (FIXED, (118, 379), (100, 750)):
             self.assertEqual(open_prices(tiny(), profile(pair)), pair)

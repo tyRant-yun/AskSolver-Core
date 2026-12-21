@@ -260,6 +260,16 @@ def main(root, capacity=False):
                 root / "fast/evidence", root / "transfer/evidence", out / "fast"
             )
             equal_trees(out / "fast", root / "fast/tables")
+        if (root / "prefix").exists():
+            from prefix import derive as prefix_report
+
+            prefix_report(
+                root / "prefix/evidence",
+                root / "transfer/evidence",
+                root / "fast/evidence",
+                out / "prefix",
+            )
+            equal_trees(out / "prefix", root / "prefix/tables")
     print(
         "Report tables, sample profiles, SVGs, branch probabilities and bounds agree."
     )
