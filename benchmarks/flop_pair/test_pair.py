@@ -13,6 +13,9 @@ from measure import settings
 from search import choose, design, domain, propose, score, TRIALS
 from union import evaluate_common, widen
 from compile import DLL
+from recommend import open_prices
+from query import policy_path
+from menus import write
 
 
 def tiny():
@@ -70,6 +73,41 @@ class Protocol(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             choose(h[:-1])
+
+    def test_editable_pair(self):
+        for pair in (FIXED, (118, 379), (100, 750)):
+            self.assertEqual(open_prices(tiny(), profile(pair)), pair)
+        changed = profile(FIXED)
+        for bet in ("33.01%,75%", "33%,33.2%", "33%,33%", "19%,80%", "33%,151%"):
+            changed["streetMenus"]["flop"][1]["bet"] = bet
+            with self.assertRaises(ValueError):
+                open_prices(tiny(), changed)
+        changed = profile(FIXED)
+        changed["streetMenus"]["turn"][1]["bet"] = "80%"
+        with self.assertRaises(ValueError):
+            open_prices(tiny(), changed)
+        with self.assertRaises(ValueError):
+            open_prices(dict(tiny(), stack=3750), profile(FIXED))
+
+    def test_relocated_policy(self):
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            src = d / "board/audit/100-200"
+            dest = d / "other/board/100-200/policy.rlp"
+            src.mkdir(parents=True)
+            dest.parent.mkdir(parents=True)
+            dest.write_bytes(b"test")
+            self.assertEqual(policy_path(src), src / "policy.rlp")
+            write(
+                src / "external.json",
+                dict(relative="board/100-200/policy.rlp", bytes=4),
+            )
+            with self.assertRaises(ValueError):
+                policy_path(src)
+            self.assertEqual(policy_path(src, d / "other"), dest.resolve())
+            dest.write_bytes(b"fail size")
+            with self.assertRaises(ValueError):
+                policy_path(src, d / "other")
 
     def test_source_must_be_pinned(self):
         with self.assertRaises(ValueError):
