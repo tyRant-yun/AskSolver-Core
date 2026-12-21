@@ -266,6 +266,21 @@ class Protocol(unittest.TestCase):
         self.assertEqual([x["step"] for x in replay], [5, 6, 7, 8])
         self.assertEqual([x["estimated_saved_s"] for x in replay], [30, 20, 10, 0])
         self.assertEqual([x["security_diff"] for x in replay], [-3, -2, -1, 0])
+        c["completed"]["charges_s"]["locked"] = 120
+        jobs["locked/final"] = jobs["adaptive/final"]
+        for i in range(8):
+            curve = [
+                dict(rounds=r, sb_ev=v, eval_s=0.25, train_s=r / 16)
+                for r, v in zip((64, 96, 128), (-i, 1 - i, i), strict=True)
+            ]
+            jobs[f"locked/probe-{i + 1:02}"] = dict(
+                receipt=dict(schedule=dict(curve=curve))
+            )
+        both = list(shorter(c, jobs, deep, "locked", trials))
+        self.assertEqual([x["step"] for x in both], [1, 1, 5, 6, 7, 8])
+        self.assertEqual(
+            [x["estimated_saved_s"] for x in both], [36, 18, 30, 20, 10, 0]
+        )
 
     def test_editable_pair(self):
         for pair in (FIXED, (118, 379), (100, 750)):

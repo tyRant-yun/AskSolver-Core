@@ -112,18 +112,22 @@ def snapshot(board, widths):
             )
 
 
+def derive(evidence, out):
+    from menus import read
+
+    out.mkdir(exist_ok=False, parents=True)
+    census, locked = [], []
+    for b in (DEV, HOLDOUT):
+        widths = read(evidence / b / "control.json")["preflight"]["handCounts"]
+        census.append(capacity(b, widths, 30))
+        locked.extend(snapshot(b, widths))
+    write(out / "domain.json", census)
+    table(out / "depth.csv", locked)
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("evidence", type=Path)
     p.add_argument("out", type=Path)
     a = p.parse_args()
-    from menus import read
-
-    a.out.mkdir(exist_ok=False, parents=True)
-    census, locked = [], []
-    for b in (DEV, HOLDOUT):
-        widths = read(a.evidence / b / "control.json")["preflight"]["handCounts"]
-        census.append(capacity(b, widths, 30))
-        locked.extend(snapshot(b, widths))
-    write(a.out / "domain.json", census)
-    table(a.out / "depth.csv", locked)
+    derive(a.evidence, a.out)

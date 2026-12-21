@@ -112,11 +112,11 @@ def shorter(c, jobs, full, arm, trials):
     board = c["board"]
     final = jobs[arm + "/final"]["result"]
     actual = c["completed"]["charges_s"][arm]
-    variants = (
-        [(n, 128) for n in range(5, 9)]
-        if arm == "adaptive"
-        else [(8, t) for t in (64, 96, 128)]
-    )
+    # For either search, a shorter list uses its exact measured prefix. Only
+    # locked has a fixed proposal path under changed per-probe stopping times.
+    variants = [(n, 128) for n in range(5, 9)]
+    if arm == "locked":
+        variants = [(8, 64), (8, 96), *variants]
     for n, tick in variants:
         active = trials[:n]
         removed = trials[n:]

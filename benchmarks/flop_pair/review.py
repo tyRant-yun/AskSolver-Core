@@ -17,14 +17,15 @@ from tables import derive
 from verify_pair import verify, close, original_digest
 
 
-def equal_trees(actual, expected):
-    def inventory(root):
-        return {
-            p.relative_to(root).as_posix(): digest(p)
-            for p in root.rglob("*")
-            if p.is_file()
-        }
+def inventory(root):
+    return {
+        p.relative_to(root).as_posix(): digest(p)
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
 
+
+def equal_trees(actual, expected):
     check(
         inventory(actual) == inventory(expected),
         f"derived output changed in {expected.name}",
@@ -193,13 +194,23 @@ def activity(root, pairs):
     print("Post-selection utilization samples", len(records))
 
 
-def main(root):
+def main(root, capacity=False):
+    if root.resolve() == (HERE / "results").resolve():
+        measurements = read(HERE / "results-index.json")
+        check(inventory(root) == measurements, "missing or modified P1 data")
+        print("Checked", len(measurements), "measured and derived files")
     pairs = verify(root / "evidence")
     activity(root, pairs)
     temp = ROOT / "target"
     temp.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=temp) as folder:
         out = Path(folder)
+        if capacity:
+            from capacity import derive as census
+
+            census(root / "evidence", out / "capacity")
+            equal_trees(out / "capacity", root / "capacity")
+            print("Both price lattices and stack-depth comparisons match")
         derive(pairs, out / "tables")
         figures(out / "tables", out / "figures")
         for name in ("tables", "figures"):
@@ -251,4 +262,8 @@ def main(root):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("results", nargs="?", type=Path, default=HERE / "results")
-    main(p.parse_args().results)
+    p.add_argument(
+        "--capacity", action="store_true", help="regenerate the full lattice"
+    )
+    args = p.parse_args()
+    main(args.results, args.capacity)
