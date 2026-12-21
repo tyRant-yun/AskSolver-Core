@@ -39,6 +39,25 @@ def tiny():
 
 
 class Protocol(unittest.TestCase):
+    def test_matched_response_split(self):
+        from response_shift import split
+
+        old = np.array([0.5, 0.5, 0.0])
+        new = np.array([0.3, 0.0, 0.7])
+        a = np.array([[1.0, 0.5, 0.2], [0.0, 0.5, 0.8]])
+        b = np.array([[0.0, 0.3, 0.6], [1.0, 0.7, 0.4]])
+        r = split(old, new, a, b)
+        self.assertAlmostEqual(r["reach_overlap"], 0.3)
+        self.assertAlmostEqual(r["policy_tv_on_overlap"], 1)
+        np.testing.assert_allclose(r["shared_change"], [-0.3, 0.3])
+        np.testing.assert_allclose(r["residual_change"], [-0.03, 0.03])
+        # Changing a policy on hands with zero reach cannot affect either term.
+        a[:, 2], b[:, 1] = [0, 1], [1, 0]
+        self.assertEqual(split(old, new, a, b), r)
+        self.assertEqual(split(old, new, a, a)["policy_tv_on_overlap"], 0)
+        with self.assertRaises(ValueError):
+            split(old, np.array([0.0, 0.0, 1.0]), a, b)
+
     def test_finite_summary_roundtrip(self):
         prices = [110, 190, 280]
         opp = Opponent(

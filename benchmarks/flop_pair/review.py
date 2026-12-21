@@ -218,7 +218,13 @@ def main(root, capacity=False):
         for b in (DEV, HOLDOUT):
             explanations(root, b, *pairs[b])
             finite(root, b, *pairs[b])
+            from response_shift import check_shifts
             from walk import check_walk
+
+            shifts = read(root / "responses" / (b + ".json"))
+            safe_json(shifts)
+            check(shifts["board"] == b, "response board")
+            check_shifts(shifts, pairs[b][1])
 
             log = read(root / "walk" / (b + ".json"))
             safe_json(log)
