@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文** · [项目首页](../README.zh-CN.md)
 
+[P1 · 翻牌首注双金额](flop_pair/README.md)研究按牌面重新寻找 IP 两个下注额的成本与价值，复核两条搜索实际试过的每个金额对。
+
 ## 发布三街基准
 
 [ART8](art8/README.zh-CN.md) 收录 ART/GTO 八组公开配置、含抽水的最佳回应验算、显存容量和求解达标时间。

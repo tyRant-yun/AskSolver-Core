@@ -1,0 +1,113 @@
+{
+  "format": "riverline-hu-flop-pair/1",
+  "base": "377620f2346d80ac23d9602029615b931db2d5dd",
+  "role": "SB/IP after BB check",
+  "source": "e27c7dff45c60195c7bd6c5336c4bebac012f571bf81c7003e09773cae26fa0c",
+  "game": {
+    "pot": 500,
+    "minBet": 100,
+    "stack": 2750,
+    "rake": 0,
+    "BB": "50%",
+    "turn": "75%",
+    "river": "100%",
+    "raise": "3x",
+    "autoJam": "2*remaining<=3*matched",
+    "unit": "cbb"
+  },
+  "development": "8h7d2c",
+  "holdout": "Ks9s4h",
+  "order": {
+    "8h7d2c": [
+      "fixed",
+      "locked",
+      "adaptive"
+    ],
+    "Ks9s4h": [
+      "fixed",
+      "adaptive",
+      "locked"
+    ]
+  },
+  "fixed": [
+    165,
+    375
+  ],
+  "design": [
+    [
+      165,
+      375
+    ],
+    [
+      470,
+      645
+    ],
+    [
+      127,
+      231
+    ],
+    [
+      125,
+      594
+    ],
+    [
+      199,
+      603
+    ],
+    [
+      317,
+      564
+    ],
+    [
+      245,
+      383
+    ],
+    [
+      117,
+      366
+    ]
+  ],
+  "domain": [
+    100,
+    750,
+    60
+  ],
+  "prefix": 4,
+  "feedback": {
+    "length": 0.58,
+    "nugget": 0.06,
+    "exclude": 0.085,
+    "bonus": [
+      1.1,
+      0.8,
+      0.55,
+      0.35
+    ]
+  },
+  "screen": [
+    64,
+    96,
+    128
+  ],
+  "validation": [
+    64,
+    96,
+    128,
+    192,
+    256,
+    384,
+    512,
+    640
+  ],
+  "score": "(sb_ev96+sb_ev128)/2",
+  "maxAcceptableHalfPct": 0.5,
+  "algorithm": "alternating-dcfr-1.5-0-2-f32/1",
+  "capMiB": 6144,
+  "screenSeconds": 900,
+  "validationSeconds": 560,
+  "commonSeconds": 180,
+  "budgetSeconds": 1640,
+  "rejectedAudit": "all distinct excluded pairs, no feedback",
+  "common": "fixed BB prehistory and first owner by fixed, locked, adaptive at each price",
+  "workers": 4
+}

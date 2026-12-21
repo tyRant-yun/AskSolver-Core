@@ -1,0 +1,453 @@
+{
+  "board": "8h7d2c",
+  "anchor": "fb14244ec8b64e6257e493e526e79e5988b49f2b25c9ef28978fca803949afcd",
+  "arms": {
+    "fixed": {
+      "check_probability": 0.9695643207020455,
+      "groups": [
+        {
+          "group": "two_pair_plus",
+          "pct_of_reach": 2.241441148805845,
+          "action_pct": [
+            0.5978700902317792,
+            78.0895205892529,
+            21.312609320515296
+          ]
+        },
+        {
+          "group": "top_or_overpair",
+          "pct_of_reach": 15.68980305410432,
+          "action_pct": [
+            16.621570019440483,
+            26.310971488531905,
+            57.06745849202762
+          ]
+        },
+        {
+          "group": "other_pair",
+          "pct_of_reach": 17.507998570058565,
+          "action_pct": [
+            70.26046394247494,
+            22.062645140275748,
+            7.676890917249321
+          ]
+        },
+        {
+          "group": "unpaired_four_flush_or_straight_draw",
+          "pct_of_reach": 14.400228422314754,
+          "action_pct": [
+            47.965586945390555,
+            27.813106816446385,
+            24.221306238163056
+          ]
+        },
+        {
+          "group": "unpaired_other",
+          "pct_of_reach": 50.160528804716506,
+          "action_pct": [
+            52.892551485471316,
+            22.536541229466703,
+            24.57090728506199
+          ]
+        }
+      ],
+      "branches": [
+        {
+          "cbb": 0,
+          "pct": 48.36083113679372,
+          "used": true,
+          "composition_pct": {
+            "two_pair_plus": 0.027710247950354407,
+            "top_or_overpair": 5.392569853015064,
+            "other_pair": 25.436289520272673,
+            "unpaired_four_flush_or_straight_draw": 14.282538000024466,
+            "unpaired_other": 54.860892378737425
+          }
+        },
+        {
+          "cbb": 165,
+          "pct": 25.050797019145623,
+          "used": true,
+          "composition_pct": {
+            "two_pair_plus": 6.987125583489413,
+            "top_or_overpair": 16.47907491732568,
+            "other_pair": 15.419579635427958,
+            "unpaired_four_flush_or_straight_draw": 15.988117702800633,
+            "unpaired_other": 45.12610216095633
+          },
+          "responses": [
+            {
+              "action": "fold",
+              "to_cbb": null,
+              "pct": 30.224927023473928
+            },
+            {
+              "action": "call",
+              "to_cbb": null,
+              "pct": 45.00348002311604,
+              "pot_cbb": 830,
+              "remaining_cbb": 2585,
+              "tv_after_call_vs_before_bet": [
+                0.37381688841681904,
+                0.3662561610339645
+              ]
+            },
+            {
+              "action": "raise",
+              "to_cbb": 495,
+              "pct": 24.77159295341003
+            }
+          ],
+          "unique_bb": 0.0004628123927653073,
+          "single_upper_bb": 0.4827294297120989,
+          "strict_best_pct": 46.726147369367396,
+          "value_floor_bb": 0.0
+        },
+        {
+          "cbb": 375,
+          "pct": 26.58837184406065,
+          "used": true,
+          "composition_pct": {
+            "two_pair_plus": 1.796686152864118,
+            "top_or_overpair": 33.67551762061719,
+            "other_pair": 5.055104388865418,
+            "unpaired_four_flush_or_straight_draw": 13.118228696440434,
+            "unpaired_other": 46.35446314121285
+          },
+          "responses": [
+            {
+              "action": "fold",
+              "to_cbb": null,
+              "pct": 44.0655420602449
+            },
+            {
+              "action": "call",
+              "to_cbb": null,
+              "pct": 48.16750482397664,
+              "pot_cbb": 1250,
+              "remaining_cbb": 2375,
+              "tv_after_call_vs_before_bet": [
+                0.47023591051799957,
+                0.46308089475333475
+              ]
+            },
+            {
+              "action": "raise",
+              "to_cbb": 1125,
+              "pct": 7.766953115778445
+            }
+          ],
+          "unique_bb": 0.003919229361433434,
+          "single_upper_bb": 0.4792730127434308,
+          "strict_best_pct": 19.69981575137773,
+          "value_floor_bb": 0.001724945078477369
+        }
+      ],
+      "manifest": "51d7397831b27422ab8c52aee788278da1b5dc850287c0afc0c012292b94f5a4",
+      "pair": [
+        165,
+        375
+      ],
+      "mix_tv": 0.6062843846383613,
+      "seconds": 5.294838099999652
+    },
+    "locked": {
+      "check_probability": 0.9747379739659393,
+      "groups": [
+        {
+          "group": "two_pair_plus",
+          "pct_of_reach": 2.2410154216603644,
+          "action_pct": [
+            0.04490508516392931,
+            73.31903758187607,
+            26.636057332959993
+          ]
+        },
+        {
+          "group": "top_or_overpair",
+          "pct_of_reach": 15.687394393648463,
+          "action_pct": [
+            15.736035601992644,
+            22.39078172731494,
+            61.873182670692415
+          ]
+        },
+        {
+          "group": "other_pair",
+          "pct_of_reach": 17.50833387556397,
+          "action_pct": [
+            62.98698972915798,
+            27.957703873429338,
+            9.055306397412672
+          ]
+        },
+        {
+          "group": "unpaired_four_flush_or_straight_draw",
+          "pct_of_reach": 14.399400661892033,
+          "action_pct": [
+            41.26916517919504,
+            31.892555215537058,
+            26.838279605267893
+          ]
+        },
+        {
+          "group": "unpaired_other",
+          "pct_of_reach": 50.16385564723515,
+          "action_pct": [
+            49.18695687862414,
+            23.80615058593772,
+            27.006892535438134
+          ]
+        }
+      ],
+      "branches": [
+        {
+          "cbb": 0,
+          "pct": 44.11413924647246,
+          "used": true,
+          "composition_pct": {
+            "two_pair_plus": 0.0022811957817217214,
+            "top_or_overpair": 5.59587925544057,
+            "other_pair": 24.998725234857677,
+            "unpaired_four_flush_or_straight_draw": 13.470765939166577,
+            "unpaired_other": 55.93234837475345
+          }
+        },
+        {
+          "cbb": 117,
+          "pct": 26.58496913660271,
+          "used": true,
+          "composition_pct": {
+            "two_pair_plus": 6.180526036272736,
+            "top_or_overpair": 13.212466861767945,
+            "other_pair": 18.412389771640004,
+            "unpaired_four_flush_or_straight_draw": 17.274185210459795,
+            "unpaired_other": 44.92043211985952
+          },
+          "responses": [
+            {
+              "action": "fold",
+              "to_cbb": null,
+              "pct": 20.324563600782895
+            },
+            {
+              "action": "call",
+              "to_cbb": null,
+              "pct": 55.272124425816976,
+              "pot_cbb": 734,
+              "remaining_cbb": 2633,
+              "tv_after_call_vs_before_bet": [
+                0.2785789644173001,
+                0.3211854949293155
+              ]
+            },
+            {
+              "action": "raise",
+              "to_cbb": 351,
+              "pct": 24.403311973400132
+            }
+          ],
+          "unique_bb": 0.001358105498281502,
+          "single_upper_bb": 0.48478252360569524,
+          "strict_best_pct": 52.28044856324598,
+          "value_floor_bb": 0.0
+        },
+        {
+          "cbb": 366,
+          "pct": 29.300891616924808,
+          "used": true,
+          "composition_pct": {
+            "two_pair_plus": 2.037201326014043,
+            "top_or_overpair": 33.12626221874941,
+            "other_pair": 5.410870420743561,
+            "unpaired_four_flush_or_straight_draw": 13.189193904560684,
+            "unpaired_other": 46.23647212993232
+          },
+          "responses": [
+            {
+              "action": "fold",
+              "to_cbb": null,
+              "pct": 42.87899263886516
+            },
+            {
+              "action": "call",
+              "to_cbb": null,
+              "pct": 49.52961962186385,
+              "pot_cbb": 1232,
+              "remaining_cbb": 2384,
+              "tv_after_call_vs_before_bet": [
+                0.4617112321087816,
+                0.4566023447002044
+              ]
+            },
+            {
+              "action": "raise",
+              "to_cbb": 1098,
+              "pct": 7.5913877392709885
+            }
+          ],
+          "unique_bb": 0.009046628068077898,
+          "single_upper_bb": 0.4770940010358989,
+          "strict_best_pct": 29.198933164447514,
+          "value_floor_bb": 0.005270485757827126
+        }
+      ],
+      "manifest": "2eef3e3ff4882d8d6322b17fcc94eaab0efeb6ea5b77f5e7e965dc0df6fc9761",
+      "pair": [
+        117,
+        366
+      ],
+      "mix_tv": 0.642918198589849,
+      "seconds": 5.802045499999622
+    },
+    "adaptive": {
+      "check_probability": 0.9725879009731444,
+      "groups": [
+        {
+          "group": "two_pair_plus",
+          "pct_of_reach": 2.2411517101425775,
+          "action_pct": [
+            0.14274144607066633,
+            77.21122718968539,
+            22.646031364243942
+          ]
+        },
+        {
+          "group": "top_or_overpair",
+          "pct_of_reach": 15.688484161355856,
+          "action_pct": [
+            15.675386488852714,
+            24.2709282617249,
+            60.05368524942239
+          ]
+        },
+        {
+          "group": "other_pair",
+          "pct_of_reach": 17.507971990284574,
+          "action_pct": [
+            63.65871574300456,
+            27.37004900681368,
+            8.971235250181781
+          ]
+        },
+        {
+          "group": "unpaired_four_flush_or_straight_draw",
+          "pct_of_reach": 14.399560935703773,
+          "action_pct": [
+            41.82681600659602,
+            32.11694374276518,
+            26.056240250638808
+          ]
+        },
+        {
+          "group": "unpaired_other",
+          "pct_of_reach": 50.16283120251321,
+          "action_pct": [
+            49.408429085684766,
+            24.472125282096986,
+            26.11944563221826
+          ]
+        }
+      ],
+      "branches": [
+        {
+          "cbb": 0,
+          "pct": 44.41532444095476,
+          "used": true,
+          "composition_pct": {
+            "two_pair_plus": 0.007202586944845507,
+            "top_or_overpair": 5.5368964596988315,
+            "other_pair": 25.093479023161525,
+            "unpaired_four_flush_or_straight_draw": 13.560359930143571,
+            "unpaired_other": 55.80206200005125
+          }
+        },
+        {
+          "cbb": 127,
+          "pct": 27.2307117704296,
+          "used": true,
+          "composition_pct": {
+            "two_pair_plus": 6.3546658389693835,
+            "top_or_overpair": 13.983258198522956,
+            "other_pair": 17.59755879405168,
+            "unpaired_four_flush_or_straight_draw": 16.983393324104107,
+            "unpaired_other": 45.081123844351865
+          },
+          "responses": [
+            {
+              "action": "fold",
+              "to_cbb": null,
+              "pct": 22.811295882691816
+            },
+            {
+              "action": "call",
+              "to_cbb": null,
+              "pct": 52.82041979403747,
+              "pot_cbb": 754,
+              "remaining_cbb": 2623,
+              "tv_after_call_vs_before_bet": [
+                0.29824505782665495,
+                0.31825617363622977
+              ]
+            },
+            {
+              "action": "raise",
+              "to_cbb": 381,
+              "pct": 24.368284323270714
+            }
+          ],
+          "unique_bb": 0.0020931048565855687,
+          "single_upper_bb": 0.4854293612411918,
+          "strict_best_pct": 69.65127271128436,
+          "value_floor_bb": 0.0
+        },
+        {
+          "cbb": 363,
+          "pct": 28.35396378861563,
+          "used": true,
+          "composition_pct": {
+            "two_pair_plus": 1.7899857775897845,
+            "top_or_overpair": 33.228203890310915,
+            "other_pair": 5.539547720714113,
+            "unpaired_four_flush_or_straight_draw": 13.232662002448361,
+            "unpaired_other": 46.20960060893681
+          },
+          "responses": [
+            {
+              "action": "fold",
+              "to_cbb": null,
+              "pct": 42.722552960946665
+            },
+            {
+              "action": "call",
+              "to_cbb": null,
+              "pct": 49.590023932303254,
+              "pot_cbb": 1226,
+              "remaining_cbb": 2387,
+              "tv_after_call_vs_before_bet": [
+                0.46096347128273807,
+                0.45150343637588575
+              ]
+            },
+            {
+              "action": "raise",
+              "to_cbb": 1089,
+              "pct": 7.6874231067500824
+            }
+          ],
+          "unique_bb": 0.007647751612995191,
+          "single_upper_bb": 0.4798747144847822,
+          "strict_best_pct": 21.82904100787483,
+          "value_floor_bb": 0.002008064551902833
+        }
+      ],
+      "manifest": "6c164676aee864043b5f489735ab2c4cf07e169e1280037334f2df4d9629ab08",
+      "pair": [
+        127,
+        363
+      ],
+      "mix_tv": 0.62015170095686,
+      "seconds": 5.743815699999686
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "seconds": {
+    "input": 0.0031976999998732936,
+    "tree": 0.01791400000001886,
+    "layouts": 0.4295275999993464,
+    "ranks": 0.24302419999912672,
+    "upload": 0.15316579998216184,
+    "engine": 0.01874409999982163,
+    "solver": 0.5143489999991289,
+    "arm": 0.3001908000005642,
+    "submit": 0.12220780000097875,
+    "wait": 0.8293499000010343,
+    "training": 0.9518026999994618
+  },
+  "calls": {
+    "input": 1,
+    "tree": 1,
+    "layouts": 1,
+    "ranks": 1,
+    "upload": 1198,
+    "engine": 1,
+    "solver": 1,
+    "arm": 1,
+    "submit": 2,
+    "wait": 1,
+    "training": 1
+  },
+  "graph": {
+    "nodes_per_round": 5523,
+    "graph_launches": 2,
+    "capture_ms": 15.480999998544576,
+    "instantiate_ms": 11.573999998290674
+  },
+  "frames": [
+    [
+      2.333524799998486,
+      2,
+      0.9517566000013176,
+      0.951479736328125,
+      0.12220780000097875,
+      0.8293499000010343
+    ]
+  ],
+  "frameColumns": "start_s rounds host_s stream_s launch_s sync_s",
+  "evaluation": [],
+  "evalColumns": "start_s rounds host_s stream_s kernels",
+  "nvml": [],
+  "nvmlColumns": "start_s gpu_pct memory_busy_pct sm_mhz mem_mhz power_w"
+}

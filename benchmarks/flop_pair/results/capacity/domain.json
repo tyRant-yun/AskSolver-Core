@@ -1,0 +1,52 @@
+[
+  {
+    "board": "8h7d2c",
+    "depth": 30,
+    "hands": [
+      730,
+      1004
+    ],
+    "pairs": 174936,
+    "within_cap": 174936,
+    "min_bytes": 3842372800,
+    "min_pair": [
+      317,
+      750
+    ],
+    "max_bytes": 5959449912,
+    "max_pair": [
+      100,
+      167
+    ],
+    "min_nodes": 606016,
+    "max_nodes": 951068,
+    "max_cells": 654777474,
+    "distinct_limits": 35,
+    "anchor_checks": 25
+  },
+  {
+    "board": "Ks9s4h",
+    "depth": 30,
+    "hands": [
+      724,
+      982
+    ],
+    "pairs": 174936,
+    "within_cap": 174936,
+    "min_bytes": 3786275424,
+    "min_pair": [
+      317,
+      750
+    ],
+    "max_bytes": 5868999768,
+    "max_pair": [
+      100,
+      167
+    ],
+    "min_nodes": 606016,
+    "max_nodes": 951068,
+    "max_cells": 644204366,
+    "distinct_limits": 35,
+    "anchor_checks": 25
+  }
+]

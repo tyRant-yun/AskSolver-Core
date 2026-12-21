@@ -1,0 +1,726 @@
+{
+  "label": "kernels",
+  "preflight": {
+    "protocol": "riverline-cuda-worker/1",
+    "inputSha256": "bfc4d6760525eab2258ba6fe9d196a31b774f5b58c821bfc3cb18a7af70046e4",
+    "publicNodes": 742916,
+    "handCounts": [
+      730,
+      1004
+    ],
+    "fp32TableBytes": 4030745424,
+    "scratchBytes": 173431860,
+    "staticBytes": 74955472,
+    "mapBytes": 10643780,
+    "descriptorBytes": 19370688,
+    "estimatedGpuBufferBytes": 4309147224,
+    "runtimeMarginBytes": 402653184,
+    "reserveBytes": 536870912,
+    "limitBytes": 6442450944,
+    "admission": "estimated",
+    "availableBytes": 6163812352,
+    "ok": true,
+    "device": {
+      "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "driverApi": 13020,
+      "cudaFreeBytes": 7451181056,
+      "nvmlFreeBytes": 6700683264
+    }
+  },
+  "receipt": {
+    "protocol": "riverline-cuda-worker/1",
+    "inputSha256": "bfc4d6760525eab2258ba6fe9d196a31b774f5b58c821bfc3cb18a7af70046e4",
+    "publicNodes": 742916,
+    "handCounts": [
+      730,
+      1004
+    ],
+    "fp32TableBytes": 4030745424,
+    "scratchBytes": 173431860,
+    "staticBytes": 74955472,
+    "mapBytes": 10643780,
+    "descriptorBytes": 19370688,
+    "estimatedGpuBufferBytes": 4309147224,
+    "runtimeMarginBytes": 402653184,
+    "reserveBytes": 536870912,
+    "limitBytes": 6442450944,
+    "ok": true,
+    "buildSha256": "44475c68c5291d351f96830899a18cb07a52b39154a2fc8d1d0c243013f1c823",
+    "algorithm": "alternating-dcfr-1.5-0-2-f32/1",
+    "schedule": {
+      "delay": 0,
+      "limit": 12,
+      "targetHalfPct": null,
+      "checkpoints": [
+        12
+      ],
+      "curve": [
+        {
+          "nodes": 742916,
+          "rounds": 12,
+          "bb_ev": -0.4668240248519752,
+          "sb_ev": 0.46682400047539657,
+          "bb_br": 0.7634421001973897,
+          "sb_br": 1.7249860057566948,
+          "half_pct": 24.884281059540843,
+          "state_bytes": 4030745424,
+          "arena_bytes": 173431860,
+          "owned": 4309146048,
+          "cuda_delta": 4450156544,
+          "h2d": 104982636,
+          "d2h": 13876,
+          "init_s": 0.534219099999973,
+          "train_s": 6.450281299999915,
+          "eval_s": 0.8101934999995137,
+          "wall_s": 8.25624069999867
+        }
+      ]
+    },
+    "gpu": {
+      "nodes": 742916,
+      "rounds": 12,
+      "bb_ev": -0.4668240248519752,
+      "sb_ev": 0.46682400047539657,
+      "bb_br": 0.7634421001973897,
+      "sb_br": 1.7249860057566948,
+      "half_pct": 24.884281059540843,
+      "state_bytes": 4030745424,
+      "arena_bytes": 173431860,
+      "owned": 4309146048,
+      "cuda_delta": 4450156544,
+      "h2d": 104982636,
+      "d2h": 13876,
+      "init_s": 0.534219099999973,
+      "train_s": 6.450281299999915,
+      "eval_s": 0.8101934999995137,
+      "wall_s": 8.25624069999867
+    },
+    "readbackBytes": 2015386588,
+    "memory": {
+      "open_free": 6703828992,
+      "peak_used": 6379245568,
+      "peak_increase": 4497334272,
+      "peak_temp": 63,
+      "samples": 191,
+      "available": 3909013504,
+      "commit": 5784371200,
+      "worker_peak_ws": 428851200,
+      "peak_commit": 4989902848,
+      "local_peak": 4560072704,
+      "local_floor": 4560072704,
+      "nonlocal_peak": 77594624,
+      "nonlocal_base": 77594624,
+      "resident_samples": 164
+    },
+    "contextVerified": true,
+    "traceSha256": "3c0ed154e5978edb019a1863c11e89a1685a99cef48664b76eefb78747c39498",
+    "validationSeconds": 2.231137499999022,
+    "policyValidated": true,
+    "stopReason": "iteration-limit",
+    "secondsThroughValidation": 14.403579299998455,
+    "manifestSha256": "54c965a14deff4e32693c5140a269a4bc20006232e2b76e8b9ad22cc8a916fe1",
+    "totalSeconds": 14.405127799998809,
+    "quality": "not-evaluated",
+    "device": {
+      "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "driverApi": 13020,
+      "cudaFreeBytes": 7428112384,
+      "nvmlFreeBytes": 6703828992
+    }
+  },
+  "trace": "kernels.csv.gz",
+  "coverage": {
+    "samples": 191,
+    "active": 164,
+    "maxIntervalUS": 70104
+  },
+  "audit": {
+    "bb_ev": -0.4668239557835897,
+    "sb_ev": 0.46682395578358954,
+    "bb_br": 0.7634421229725451,
+    "sb_br": 1.724986071093315,
+    "half_pct": 24.884281940658603,
+    "gpu_max_delta": 6.906838551090644e-08,
+    "zero_sum": 1.6653345369377348e-16,
+    "archive_bytes": 2015421492,
+    "audit_s": 4.127143900001101,
+    "prepare_s": 2.2942105000001902,
+    "threads": 4,
+    "direct": false,
+    "opening": []
+  },
+  "status": {
+    "ok": true,
+    "board": [
+      "8h",
+      "7d",
+      "2c"
+    ],
+    "schedule": [
+      "--dcfr",
+      "--rounds",
+      "12"
+    ],
+    "scan": false,
+    "exploratory": true,
+    "python": "3.14.3",
+    "sources": {
+      "adaptation.py": "e90d93319cfc0dd698c46b54bf2f33e0cc8d2ff421af734624cd528ececfceaf",
+      "amounts.py": "50c89cbec1c8ce094e5d5e85dbc2362176663eb8f084e601fac5bd5e1a9762be",
+      "cases.py": "e735c7cdeb1a708766a4355401c6b4a702e3309b393889efa3858976aa4dee89",
+      "compile.py": "aabb06bf86894b695b1b76098c84bc90ebada8df8c35ee47ccdecf39304a144d",
+      "complete.py": "30602e82da95113e08d5801e85bfca689bf4cd40f422af0e5982e27e8664d52d",
+      "evaluate.py": "d281ddfdcf88422120bc73bd2bd241bb22f14a7dba98d40c95ea75d695cdd4a7",
+      "inspect_policy.py": "ade08fadbbbed799358ca0c5f369e7c98d6443ab2ef581d129779d5f7283194b",
+      "menus.py": "3e39658853b1e8ea9ce50088619825dfa0108a30574974cce91188780b143afc",
+      "paired_policy.py": "f4b4efd1d72cb9a1cad99395f03849e70a5e34166355f53e3397471856e1566c",
+      "protocol.py": "bf932d556d484643e6f54b92fc8d0831ce4259cf24ef40361976a737211f53a4",
+      "ranges.py": "5bce7932a5f8260f5ae33a4abda2f7002940cd5f8b6775b685c3acf0f9241df9",
+      "response.cpp": "8aab32b1374224c47ec27317da1d620602708fd62b1c6af6798f025d2b572ef6",
+      "runner.py": "735224ecb6457e5d7dc3721d5cb605eae6a50c94c8bcef150f3242f67cca3d08",
+      "seal.py": "9a7578932bbc1c01f2f7a5eab613e56bc12b42426ca5381f6637fbc662d69daf",
+      "selection.py": "1b1226d299f04bec737136e546ef5293f676a1a1af5335a34e64d136b7632a15",
+      "telemetry.py": "d42bea7227c1f7dc0afb78c1d269ca25a71b665f183a2ab9323b0d7bc6ee4d1d",
+      "test_sizing.py": "4acac94c8c2cfb6f46d44c5ad302f4eea52a4baf2bb994e3343636ea8dda6211",
+      "usage.cpp": "20e057032dc0d06d93154c61f78688b0e8afd3272f8194034a407a36964e5856",
+      "usage.py": "1e1357fca507caeaf6d967b027091d0af78bc7dd67e9c0c927b595b7eba0245a",
+      "values.py": "0a029f0d4fb9a7175c2817b8155bdbdd55dd7b19493c1410cc4c123db8d698ef",
+      "verify.py": "51ecddf987c6a3820757b1a8848ed931d31c08a7fba1e2aa91bc6f1296103ce5"
+    },
+    "preflight_s": 0.44228860000112036,
+    "worker_s": 14.623341799999253,
+    "nodes": 742916,
+    "iterations": 12,
+    "stop": "iteration-limit",
+    "sameTreeHalfPct": 24.884281940658603,
+    "manifestSha256": "54c965a14deff4e32693c5140a269a4bc20006232e2b76e8b9ad22cc8a916fe1",
+    "localPeak": 4560072704,
+    "inputSha256": "bfc4d6760525eab2258ba6fe9d196a31b774f5b58c821bfc3cb18a7af70046e4",
+    "archiveBytes": 2015421492,
+    "end_to_end_s": 19.19603670000106
+  },
+  "flow": {
+    "rounds": 12,
+    "dcfr_weight": 4.513888888888889,
+    "nodes": [
+      10,
+      2548,
+      5978
+    ],
+    "hand_rows": [
+      8670,
+      2118948,
+      4765198
+    ],
+    "turn_banks": 49,
+    "river_samples_per_turn": 1,
+    "max_abs": [
+      8.299248293042183e-07,
+      1.1189840734004974e-06,
+      8.940696716308594e-07
+    ],
+    "max_relative": 2.478980101071871e-07,
+    "passed": true,
+    "ip_node": 1,
+    "flop": [
+      {
+        "node": 0,
+        "seat": 0,
+        "actions": [
+          0,
+          250
+        ],
+        "probability": 1.0,
+        "children": [
+          0.42690585285913035,
+          0.5730941471408696
+        ],
+        "mean_expected": 4.513888888888888,
+        "mean_actual": 4.513889053382286
+      },
+      {
+        "node": 1,
+        "seat": 1,
+        "actions": [
+          0,
+          165,
+          375
+        ],
+        "probability": 0.42690585285913035,
+        "children": [
+          0.18377914231885767,
+          0.10978959880673247,
+          0.13333711173354024
+        ],
+        "mean_expected": 4.5138888888888875,
+        "mean_actual": 4.513889069451888
+      },
+      {
+        "node": 3,
+        "seat": 0,
+        "actions": [
+          -2,
+          -1,
+          495
+        ],
+        "probability": 0.10978959880673247,
+        "children": [
+          0.03462285972918513,
+          0.019890112069211454,
+          0.05527662700833588
+        ],
+        "mean_expected": 1.9542379471945437,
+        "mean_actual": 1.9542379452065526
+      },
+      {
+        "node": 6,
+        "seat": 1,
+        "actions": [
+          -2,
+          -1
+        ],
+        "probability": 0.05527662700833588,
+        "children": [
+          0.018557889823527053,
+          0.036718737184808836
+        ],
+        "mean_expected": 1.1837443831020529,
+        "mean_actual": 1.183744378672241
+      },
+      {
+        "node": 9,
+        "seat": 0,
+        "actions": [
+          -2,
+          -1,
+          1125
+        ],
+        "probability": 0.13333711173354024,
+        "children": [
+          0.06747851097249774,
+          0.03320909336856943,
+          0.03264950739247308
+        ],
+        "mean_expected": 1.9542379471945437,
+        "mean_actual": 1.9542379458071282
+      },
+      {
+        "node": 12,
+        "seat": 1,
+        "actions": [
+          -2,
+          -1,
+          2750
+        ],
+        "probability": 0.03264950739247308,
+        "children": [
+          0.01670673718262743,
+          0.0015741651173690643,
+          0.01436860509247659
+        ],
+        "mean_expected": 1.4075719418219361,
+        "mean_actual": 1.4075719422676538
+      },
+      {
+        "node": 15,
+        "seat": 0,
+        "actions": [
+          -2,
+          -1
+        ],
+        "probability": 0.01436860509247659,
+        "children": [
+          0.002426787104813038,
+          0.011941817987663552
+        ],
+        "mean_expected": 0.4793400953498299,
+        "mean_actual": 0.47934009486766316
+      },
+      {
+        "node": 18,
+        "seat": 1,
+        "actions": [
+          -2,
+          -1,
+          750
+        ],
+        "probability": 0.5730941471408696,
+        "children": [
+          0.197797253771067,
+          0.11656233711125501,
+          0.2587345562585477
+        ],
+        "mean_expected": 4.5138888888888875,
+        "mean_actual": 4.513889052596247
+      },
+      {
+        "node": 21,
+        "seat": 0,
+        "actions": [
+          -2,
+          -1,
+          2750
+        ],
+        "probability": 0.2587345562585477,
+        "children": [
+          0.13748094891378296,
+          0.004340160200390185,
+          0.11691344714437452
+        ],
+        "mean_expected": 2.559651106187742,
+        "mean_actual": 2.559651114180212
+      },
+      {
+        "node": 24,
+        "seat": 1,
+        "actions": [
+          -2,
+          -1
+        ],
+        "probability": 0.11691344714437452,
+        "children": [
+          0.038847855642123924,
+          0.07806559150225058
+        ],
+        "mean_expected": 1.9851725162025466,
+        "mean_actual": 1.9851725210715827
+      }
+    ],
+    "seconds_with_rehash": 2.68661339999926
+  },
+  "banks": {
+    "format": "riverline-policy-digests/1",
+    "manifestSha256": "54c965a14deff4e32693c5140a269a4bc20006232e2b76e8b9ad22cc8a916fe1",
+    "inputSha256": "bfc4d6760525eab2258ba6fe9d196a31b774f5b58c821bfc3cb18a7af70046e4",
+    "bytes": 2015421492,
+    "strategySha256": "1518b3dcf24c4fb3d44f12d44277d948f992f9c2fb4e9e08a27a286fe4d3cd09",
+    "banks": [
+      "8793b23ecfa839c41a11149aaea265f322df616c864064632c9fec8e8bd30993",
+      "ff17566a4f7cfc140c6f95050a545f76ac131ed7da85ed5c56d184e9ab193c0d",
+      "d020b86ca1c0aca006e8e5a42e3709539606df60aa47cdf5d0cfcf4efbe30429",
+      "213e5939bfd5427defc90cce0c2ab2622c89f98aee11a65a1ca0bd8f06045568",
+      "9d8cd9efe3d924a8f8fd771c415775f3298ada05271c86ab2f1adf454a9612f8",
+      "d4776d9f261ee48a0434f9cd41bae4e0eb7b819820b5d9aca3d2a014980ff7eb",
+      "c7e99a9d39fe26e26dd5b15db7ec4273c7a2d1ff85f12843ddb705812ce3e444",
+      "6eea99383d137ea3d3715290d807b81aa92dcb11d194796655a6832c813810ac",
+      "ffe5d86ffc9ad3c50e577555c5effa2fbcf1d7ca612feefbbc81f88a6656c11f",
+      "34d501b2b3047a063ef69e5393cf7388054b9fa8dca1d8ddd3932422ec912b4c",
+      "0b2082297ca7265aa63225194cb7fb8e66eac6231e94d795fefa641b103aeee1",
+      "64b9ef4037fc595972b902a0b94bc5bd005a187b5fb769943288a758f1cc3e74",
+      "96636a967b8cc5ceb90fb3a9cc17d9255f5b1a39117a94f96167414b1a9928c2",
+      "98f9362a0c714701a2349b8eaedf4e51e2e41b637c251da0b7aa2e0bd216ac22",
+      "574110e26d5ae547a4051515748591c6f74042776a1827c1d94c280b72fbd923",
+      "e6d7c59b5a6e786f5c7953624225fe9282440c2bef84dbaca167c97fed30f3fa",
+      "62055f50d4255981a6c291d842522f84c6c681021d5bc52931382e5d4b4c0bed",
+      "f8397aa2b5e778da1903005b9a33b8e019aeb73a1f61aefd461a2607ecc273c0",
+      "1ed7520418a8d1b711a3453dd9e97e186486ed76ebcd0aec6d49ad2064821e5e",
+      "b6bdd883e20eaccd65bbf6f3ffcf04cbd0ca215d7ba94a9701b99a87a2c8d2c9",
+      "238161f420936bce95a4dd6c0d866df6cbc79bb4f5a2df742fe70b92405a48cd",
+      "01194ae416a84f01527e28500207cf8a1a08b4d1101ff6c092e7d212c57b5477",
+      "38b5f937f948c84fc1ec55afbb33f618bf90c6328f2f07beeb6758be0969af4d",
+      "0f3cf49c0d787732085817f4c258f9c6ff06d42cd8ea53961ef865169c6abe99",
+      "8dbe5c1ea7abe5ef8c9fab64c364269651019b537166d536c8187886c706cf98",
+      "53d62e3a71d0f3907a30f4fbf93dbe0f17d4a154710a0a530f0da502690b8c69",
+      "1abc84d66070ff9c688dd7599eefb91bde7d3d8bb9f206a835e78c26aaa55269",
+      "e6f086afd0f275b866f84fe704b1a6acbd47c77805058fd274e475ea4061735f",
+      "4b1515fa44d374947edc0824897bba16fa14bdb356521f7d0e6a8646b361e5de",
+      "b9a657cb886ca70ef282eb50110c51a994abfb84f8f60f594dfacc3c4b9cf486",
+      "3fafca6df9bbd0a4a693f3d994f1a3aa715cd329929275775539530fc27483dc",
+      "580bda75c49597039c20c62d61aa5265e23f0bb8af3c46a12ae658c2953ab5c6",
+      "f3dd1a42eae265d01c297d52a00b60485e3bb633b0311ffef7219686879997ae",
+      "828396af48d3683d7dcec8078c55b0be515204ac496b45999d8803d1b0d61561",
+      "d7018e5df2a1ff841d2ff0b498e97574b13fde8bbae5367c4b91063902077365",
+      "ec646634014edd62909a920a3ab8cb7749f831f9ee03feb29af64a00175314fb",
+      "bb05baebe653cd6c42867a2cd3d29423b3b346784fbbfffee5f34e26d983c71d",
+      "e34bbb001fd01aa19b534a2a110a9be1394991b3649c5c8491e5c37759bbca91",
+      "b82fbffc7dbacf90eca7a27a7cdbc655103fc426559a480902806a361bf67c1c",
+      "8c5a4f0d7341dff1bdf070d9bf7ba29d81f8372f9381e91d167aa96b0fc1e0b3",
+      "3ede43aa8351ba90e091f4819c656900ca0b590b3ec9ee81ca5d262b82782f50",
+      "8d8b3a9e595cdc8d50091ef8e0d9bc1b91bb0c618621984a4f166abe75582a84",
+      "ccd2a927a661fbab36e81884edf8afba0fc0126b2b0dafd8b8938154a788453a",
+      "228ec44e4e51032ab654946d74d7af4383ed040343144e4252833ca1a1f4bef9",
+      "4136aad1e8dc06bc5de3b95e5a54af2f756a0310d957e5b9776517d48cbae81c",
+      "ff11bfcc1194601d1842afa967f8e7f096aa04c31992090d73d162b08c9f5b71",
+      "d5f5f97be7e21297b4ecd00af901af581b54a0d79633843ffc987bf74f42a754",
+      "14a0d299c2aca7b7c9f32e8badb52949be60bbbf79c112f97cd230da1c7c7b60",
+      "f61e32bf2b57ebeb21f8d4b52994df02f6b2ff9fef6f9869ea1854d339b7552f",
+      "1b06f5721d8bc3ba1cac1739bd56ae48998060963f82d60c32c1997e9020d6ba"
+    ]
+  },
+  "timeline": {
+    "seconds": {
+      "input": 0.003366400000231806,
+      "tree": 0.019264500000645057,
+      "layouts": 0.4286705000013171,
+      "ranks": 0.2602884999996604,
+      "upload": 0.16637530001571577,
+      "engine": 0.022160599999551778,
+      "solver": 0.534659199998714,
+      "arm": 0.30031249999956344,
+      "submit": 0.3442521000015404,
+      "wait": 6.105195600001025,
+      "counter_read": 0.00010629999997036066,
+      "training": 6.45090319999872,
+      "eval_launch": 0.4086838999919564,
+      "eval_read": 0.3760507000006328,
+      "evaluation": 0.8103252000000793,
+      "read": 0.1878713000078278,
+      "export": 2.640399300000354,
+      "validation": 2.2283028999991075
+    },
+    "calls": {
+      "input": 1,
+      "tree": 1,
+      "layouts": 1,
+      "ranks": 1,
+      "upload": 1198,
+      "engine": 1,
+      "solver": 1,
+      "arm": 1,
+      "submit": 12,
+      "wait": 6,
+      "counter_read": 1,
+      "training": 1,
+      "eval_launch": 8080,
+      "eval_read": 4,
+      "evaluation": 1,
+      "read": 50,
+      "validation": 1
+    },
+    "graph": {
+      "nodes_per_round": 5523,
+      "graph_launches": 12,
+      "capture_ms": 16.53450000048906,
+      "instantiate_ms": 16.833699999551754
+    },
+    "frames": [
+      [
+        2.2384832999996434,
+        2,
+        1.081786299999294,
+        1.0815296630859375,
+        0.279439400001138,
+        0.8020522000006167
+      ],
+      [
+        3.3203487999999197,
+        2,
+        1.100169499999538,
+        1.1000921630859375,
+        0.011097900000095251,
+        1.08895289999964
+      ],
+      [
+        4.420594100000017,
+        2,
+        1.099736699999994,
+        1.099525634765625,
+        0.01055129999986093,
+        1.089091499999995
+      ],
+      [
+        5.520415599999978,
+        2,
+        1.0576268999993772,
+        1.0575601806640624,
+        0.015110599999388796,
+        1.0424205999988772
+      ],
+      [
+        6.578113699999449,
+        2,
+        1.0603040999994846,
+        1.0602298583984375,
+        0.01223050000044168,
+        1.0479764000010618
+      ],
+      [
+        7.638494999999239,
+        2,
+        1.0506361000007018,
+        1.050560546875,
+        0.015822400000615744,
+        1.0347020000008342
+      ]
+    ],
+    "frameColumns": "start_s rounds host_s stream_s launch_s sync_s",
+    "evaluation": [
+      [
+        8.689381399999547,
+        12,
+        0.8103102000004583,
+        0.8102338256835937,
+        8080
+      ]
+    ],
+    "evalColumns": "start_s rounds host_s stream_s kernels",
+    "nvml": [
+      [
+        2.4254698999993707,
+        8,
+        2,
+        2640,
+        8001,
+        17.947
+      ],
+      [
+        2.919445399998949,
+        100,
+        76,
+        2460,
+        8001,
+        60.986
+      ],
+      [
+        3.416394899999432,
+        100,
+        74,
+        2310,
+        8001,
+        60.862
+      ],
+      [
+        3.893340000000535,
+        100,
+        72,
+        2340,
+        8001,
+        59.418
+      ],
+      [
+        4.39212839999891,
+        99,
+        70,
+        2295,
+        8001,
+        61.215
+      ],
+      [
+        4.880230799999481,
+        99,
+        70,
+        2370,
+        8001,
+        61.374
+      ],
+      [
+        5.3635295999993104,
+        99,
+        70,
+        2310,
+        8001,
+        60.442
+      ],
+      [
+        5.853564600000027,
+        100,
+        72,
+        2400,
+        8001,
+        65.282
+      ],
+      [
+        6.340329599999677,
+        100,
+        75,
+        2550,
+        8001,
+        70.538
+      ],
+      [
+        6.83498519999921,
+        99,
+        75,
+        2520,
+        8001,
+        69.364
+      ],
+      [
+        7.332182099999045,
+        100,
+        76,
+        2505,
+        8001,
+        72.216
+      ],
+      [
+        7.826298799998767,
+        100,
+        77,
+        2490,
+        8001,
+        69.986
+      ],
+      [
+        8.312831199998982,
+        100,
+        77,
+        2565,
+        8001,
+        72.145
+      ],
+      [
+        8.805023699998856,
+        100,
+        78,
+        2625,
+        8001,
+        74.958
+      ],
+      [
+        9.286468199999945,
+        98,
+        71,
+        2625,
+        8001,
+        76.719
+      ],
+      [
+        9.7775958000002,
+        14,
+        2,
+        2625,
+        8001,
+        52.892
+      ],
+      [
+        10.26620340000045,
+        14,
+        2,
+        2625,
+        8001,
+        32.525
+      ],
+      [
+        10.760221499998806,
+        14,
+        2,
+        2625,
+        8001,
+        21.713
+      ],
+      [
+        11.245592699999179,
+        14,
+        2,
+        2625,
+        8001,
+        20.319
+      ],
+      [
+        11.75573869999971,
+        12,
+        1,
+        1245,
+        8001,
+        10.263
+      ]
+    ],
+    "nvmlColumns": "start_s gpu_pct memory_busy_pct sm_mhz mem_mhz power_w"
+  },
+  "libraries": {
+    "activity.dll": "3158accb089df84cde60465489578a39893bcf37b6050daba9153652998e128e",
+    "bandwidth.dll": "9e9da4c534f413a904b814a37a7e0b76f1491b83419157d0f4b317d6b15b1c79",
+    "nvidia/cuda_cupti/bin/cupti64_2025.2.1.dll": "be1ecb387e14c1c0515b3b162b44c89b480c9a12f16c60f7b82eb8b1ebc35e74"
+  }
+}

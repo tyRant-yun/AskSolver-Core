@@ -4,6 +4,41 @@
   "path_base": "repository_root",
   "experiments": [
     {
+      "id": "P1",
+      "status": "measured_exploratory",
+      "stage": "hu-flop-pair",
+      "report": "benchmarks/flop_pair/REPORT.zh-CN.md",
+      "runner": "benchmarks/flop_pair/run.py",
+      "data": [
+        "benchmarks/flop_pair/settings-v1.json",
+        "benchmarks/flop_pair/results/evidence/sha256.json",
+        "benchmarks/flop_pair/results/tables/routes.csv",
+        "benchmarks/flop_pair/results/tables/steps.csv",
+        "benchmarks/flop_pair/results/tables/misses.csv",
+        "benchmarks/flop_pair/results/tables/audit.csv",
+        "benchmarks/flop_pair/results/tables/common.csv",
+        "benchmarks/flop_pair/results/capacity/domain.json",
+        "benchmarks/flop_pair/results/planning/budgets.csv",
+        "benchmarks/flop_pair/results/tables/proposals.csv",
+        "benchmarks/flop_pair/results/tables/partners.csv",
+        "benchmarks/flop_pair/results/tables/cost.csv",
+        "benchmarks/flop_pair/results/transfer/tables/routes.csv",
+        "benchmarks/flop_pair/results/fast/tables/routes.csv",
+        "benchmarks/flop_pair/results/prefix/tables/routes.csv",
+        "benchmarks/flop_pair/results/device/tables/diagnostic.json",
+        "benchmarks/flop_pair/results/wide/tables/paired.csv",
+        "benchmarks/flop_pair/results/wide_device/tables/per_round.csv",
+        "benchmarks/flop_pair/results-index.json"
+      ],
+      "figures": [
+        "benchmarks/flop_pair/results/figures/trajectory.svg",
+        "benchmarks/flop_pair/results/figures/cost-quality.svg"
+      ],
+      "plotter": "benchmarks/flop_pair/charts.py",
+      "related": ["SRP-CAP"],
+      "reproduction": "public_offline_decision_cost_and_residency_replay_private_hu_source_for_resolve"
+    },
+    {
       "id": "ART8-G1",
       "status": "measured_exploratory",
       "stage": "gpu-art8",

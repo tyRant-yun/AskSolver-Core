@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Project home](../README.md)
 
+[P1 · Discovering two flop sizes](flop_pair/README.md) studies the cost of adapting IP's first bet to the board and audits all pairs the two search routes tried.
+
 ## Published three-street benchmark
 
 Use [ART8](art8/README.md) for the eight public ART/GTO configurations, raked best responses, GPU capacity and time to target.

@@ -1,0 +1,32 @@
+{
+  "measured": {
+    "worker": "e08cb9a0960628d1bb568441bc22b7f795d05e23dd043670d521f836011c666c",
+    "sources": {
+      "audit.py": "330ad2b2cecfbf4916308aa563fa66fd61e0569920c7308696428502f7b18576",
+      "build.py": "91d7e7f2e90b7fcff2ba95abb723c6261c4adb97905101dc708fb8bba43fb448",
+      "discount.py": "0eb3737393e6a410b4529cdf4c4c855e6e433b0396f64b4bcb29923d6fc99472",
+      "driver.py": "177378723bf7cab154bc80dca87400f512c37e4b4cff49751ce05b479e57d00b",
+      "game.py": "dc01acccbc3f720ab1586637853e9e5be415849fd2bd20cca15d1c3e8060b618",
+      "kernels/audit.ptx": "12e0764acdf6cdeee6c06ee07ef8e1e20f4c41d171681761e25abe6381e9beba",
+      "kernels/fold.ptx": "0838aec4a606d7389d62eaefbc6680e635d5eaeb42b1aed5acbf3310f9246414",
+      "kernels/packed.ptx": "4cf9ccb2cb9d616fe34a4cb47481a7bd2226df4ad09371a1c1e745aa7d81326d",
+      "kernels/propagate_w4.ptx": "616c823c28732d14c04ab2a82c32917fee183bfc0b22996147d34b4ba138cbda",
+      "kernels/resident-flop-fixed.ptx": "9c3e4c5b17029df6f546e252bbd2e852f99436d2be4c5ef1d6f0181c1455f4c9",
+      "kernels/resident-river-cfr-plus.ptx": "53c39d3c9c12aae19838492c2573f6b70226a3a6132a3ab9a7120a01947aa7ce",
+      "kernels/resident-river-traverse.ptx": "1f09ead60fd3888158f2d760223280f1a867eabb2db14fff4c84e062814691cc",
+      "kernels/resident-turn-traverse.ptx": "f145bf9f0fb440592cdcbcee2afba573fd43411578bb12570b9aa81a04ba809b",
+      "kernels/showdown.ptx": "1eafa78f94d86c074e9ef474b8d16d68f152a9813145d561dc3002d096e4a802",
+      "kernels/tile.ptx": "c92e34cab784f99478c8b55736dc517c5c4734c5010444b98eb55e47d5fbfe64",
+      "monitor.py": "b78efa7771424af28d49f231d44b78a58e254435aae7f17226b681b1578fc77f",
+      "reader.py": "d7879f659161c0f929cca79b2a6408b0fcbfcaea459a441c6e8fe356cdbf9851",
+      "training.py": "db14b5f8be6473aa9a41e157b32517ef302f0a1bc69af1a69ce8a306912557c3",
+      "worker.py": "da5140d9afc92d51a20d25b6603c5ce8d700c573d6f366af8189f1d9433900bc"
+    },
+    "dll": "edec0f4b7657173e3e020b0bdf911c90b058dddd3da527be48662015f8e60b08",
+    "native": "ddd040b671f7247755ec8970da95272dde0a1a06c196e698c1399c05b65e75d5"
+  },
+  "response": "8aab32b1374224c47ec27317da1d620602708fd62b1c6af6798f025d2b572ef6",
+  "response_dll": "f8d39865e281210306a6e4894a3409ea2ac7e93f2309f7e356334ba256e0279b",
+  "numpy": "2.4.4",
+  "same_device": true
+}

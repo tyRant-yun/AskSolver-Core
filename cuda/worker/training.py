@@ -189,7 +189,9 @@ class Solver:
         space = d.zeros(tree.reach_words)
         stride = 4 * max(e.widths) * tree.ntrunk
         for s, n in enumerate(e.widths):
-            x, y = ptr(space, s * stride), ptr(space, (s + 2) * stride)
+            # Physical lanes only. The lists below stay in logical seat order.
+            lane = tree.reach_lanes[s]
+            x, y = ptr(space, lane * stride), ptr(space, (lane + 2) * stride)
             d.write(F, x, weights[s])
             d.write(F, y, [1.0] * n)
             self.opp.append(x)

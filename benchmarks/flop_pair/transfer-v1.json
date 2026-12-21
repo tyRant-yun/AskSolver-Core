@@ -1,0 +1,20 @@
+{
+  "format": "riverline-hu-flop-pair-transfer/1",
+  "parent": "777a14adde54d8b296b0ff26d1bbb4a81c7fa959cca2ee829b34a5a459ad4c9a",
+  "discovery": "8h7d2c",
+  "frozen": [
+    127,
+    363
+  ],
+  "evaluation": [
+    "Ks9s4h",
+    "QsJhTd"
+  ],
+  "routes": [
+    "fixed",
+    "transfer",
+    "adaptive"
+  ],
+  "minimumMinutesForPrimary": 60,
+  "minimumMinutesForAudit": 65
+}
