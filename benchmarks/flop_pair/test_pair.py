@@ -39,6 +39,48 @@ def tiny():
 
 
 class Protocol(unittest.TestCase):
+    def test_wide_integer_packing(self):
+        from wide_worker import pack
+        from wide import report
+
+        n, h, v = 1176, 2, 3
+        cols = []
+        for a, b in ((h, v), (v, h)):
+            idx = np.arange(n * (3 * b + 53), dtype="<u4") % b
+            seg = np.zeros((n, 53, 2), dtype="<u4")
+            q = np.arange(n * 6 * a, dtype="<u4") % (3 * b + 53)
+            cols.append([idx.tobytes(), seg.tobytes(), q.tobytes()])
+        raw = SimpleNamespace(lookup=cols)
+        packed = pack((h, v), raw)
+        for pair, stored, a in zip(cols, packed.lookup, (h, v), strict=True):
+            iq, check, query = stored
+            self.assertEqual(np.frombuffer(iq, "<u2").astype("<u4").tobytes(), pair[0])
+            self.assertEqual(check, pair[1])
+            dst = np.frombuffer(query, "<u4").reshape(n, 3, a).transpose(0, 2, 1)
+            got = np.concatenate((dst & 65535, dst >> 16), axis=2)
+            self.assertEqual(got.tobytes(), pair[2])
+        with self.assertRaises(ValueError):
+            pack((1025, v), raw)
+        raw.lookup[0][0] = b"\xff\xff\xff\xff" + cols[0][0][4:]
+        with self.assertRaises(ValueError):
+            pack((h, v), raw)
+        # Never use the mean to override a slower adjacent training pair.
+        rows = [
+            dict(
+                run=k,
+                policy="one",
+                train_s=t,
+                wall_s=t + 1,
+                process_MiB=100,
+                device_MiB=200,
+            )
+            for k, t in zip(("A1", "B1", "B2", "A2"), (5, 1, 6, 5))
+        ]
+        self.assertFalse(report(rows)["short"]["all_training_faster"])
+        rows[2]["policy"] = "other"
+        with self.assertRaises(ValueError):
+            report(rows)
+
     def test_holdback_cutoffs_require_both_incumbents(self):
         def point(t, u):
             return dict(

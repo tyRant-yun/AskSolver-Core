@@ -219,6 +219,12 @@ def main(root):
                 close(
                     action["pct"], 100 * log["nodes"]["x"]["frequencies"][token], 1e-7
                 )
+        if (root / "wide").exists():
+            from wide import derive as paired
+
+            baseline = pairs[DEV][1]["fixed/final"]
+            paired(root / "wide/evidence", out / "wide", baseline)
+            equal_trees(out / "wide", root / "wide/tables")
         if (root / "device").exists():
             from device_probe import derive as diagnostics
 
