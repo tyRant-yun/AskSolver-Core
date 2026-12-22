@@ -29,7 +29,7 @@ SOURCES = ("study/archive.py", "study/audit_s3.py", "study/capacity.py", "study/
            "study/stream.py", "study/stream_eval.py", "study/stream_eval.cpp", "study/model.py",
            "study/stream_reader.py", "study/store.py", "study/rlp.py", "cuda/worker/game.py",
            "cuda/worker/native.cpp", "study/reports.py", "study/view.py", "study/inspection.py",
-           "study/analysis.py")
+           "study/analysis.py", "study/decoded.py", "study/cards.py")
 
 
 class Failure(Exception):
@@ -205,11 +205,17 @@ def plan(args, frame, folder, emit):
     result = capacity(tree, native, shutil.disk_usage(folder).free, args.archive_bytes, args.mode)
     result.update(startStreet=game.STREETS[len(g.board)-3], hands=g.widths,
                   activeThreads=1 if len(g.board) == 5 else args.threads)
-    result["library"] = args.budget.plan(args.output, args.mode, result["archiveEstimate"])
+    witness_bytes = sum(p.stat().st_size for p in folder.iterdir() if p.is_file())
+    budget = replace(args.budget, library_bytes=args.library_bytes + witness_bytes)
+    result["library"] = budget.plan(args.output, args.mode, result["archiveEstimate"])
+    result["library"]["libraryBytes"] -= witness_bytes
+    result["library"]["libraryLimitBytes"] = args.library_bytes
     if result["library"]["reasons"] and not result["blocked"]:
         result["blocked"].append("library")
         result.update(canComplete=False, canExport=False)
-    if max(tree.units) >= 1 << 28 or 4*tree.units[0] + 8*tree.ntrunk*sum(g.widths) + 4*tree.units[0] > 128*MIB:
+    front_raw = 8*(tree.units[0] + tree.ntrunk*sum(g.widths))
+    if (max(tree.units) >= 1 << 28 or front_raw > 128*MIB
+            or len(g.board) == 4 and 4*tree.units[1] > 128*MIB):
         result["blocked"].append("format")
         result.update(canComplete=False, canExport=False, canReopen=False)
     if native["admitted"] == "true":
@@ -254,6 +260,7 @@ def run(args, frame, emit):
 
         refresh("train")
         _, stats = worker(args, frame, folder, args.rounds, emit)
+        emit(stage="evaluate")
         if digest(folder / "topology.tsv") != quote["topologySha256"]:
             raise Failure("topology")
         if (folder / "policy.f32").stat().st_size != quote["spoolBytes"]:
@@ -275,6 +282,7 @@ def run(args, frame, emit):
         def verify(path, digest):
             emit(stage="verify")
             with compact.source(frame, folder, provenance) as inputs:
+                checks["provenance"] = inputs[2]["provenance"]
                 quality = audit_s3.audit_inputs(inputs, [(path, digest)],
                                                lambda group: emit(stage="replay", bank=group))
             ref = quality["source"]
@@ -300,7 +308,7 @@ def run(args, frame, emit):
             if any(word in str(exc) for word in ("capacity", "limit", "disk")):
                 raise Failure("storage-limit") from exc
             raise Failure("verification") from exc
-        receipt.update(checks, provenance=provenance)
+        receipt.update(checks)
         emit(stage="saved", result=receipt)
 
 

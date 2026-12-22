@@ -110,7 +110,7 @@ def source(frame, folder, provenance):
                     if data.shape != shape or not np.isfinite(data).all():
                         raise ValueError("invalid evaluation")
                 if group == 0 and not np.array_equal(top, strategy):
-                    raise ValueError("flop order mismatch")
+                    raise ValueError("root order mismatch")
                 yield group, values, strategy, actions
                 del data, values, strategy, actions
             fp.seek(0)
@@ -121,7 +121,7 @@ def source(frame, folder, provenance):
 
 def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None, progress=None,
                 preview=False, validate=None):
-    """Optional S3 bridge. The common writer owns quotas, codec and atomic publication."""
+    """Streaming S3 bridge. The common writer owns quotas, codec and atomic publication."""
     try:
         from .archive import save_banks
         from .capacity import FORMAT

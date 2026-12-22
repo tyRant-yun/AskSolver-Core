@@ -18,6 +18,11 @@ from .stream import _meta, _planes, _shapes
 def estimate(tree, mode):
     # Calibrated on physical (non-blocked) action cells. Advisory only.
     cells = tree.turn_cells + tree.river_cells
+    if tree.groups in (0, 48):
+        # Current layouts are identical in all modes. Estimate the lossless
+        # front plus shuffled river policies, with no on-disk value planes.
+        front = 8 * (tree.units[0] + tree.ntrunk * sum(tree.widths))
+        return (1 << 15) + front // 2 + int(1.25 * tree.river_cells)
     return (1 << 19) + int(cells * {"compact": 1.04, "standard": 1.65, "full": 3.3}[mode])
 
 
@@ -158,7 +163,7 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                 blocks = _encode(layout, group, replay, mode, values,
                                  policy.copy() if mode != "full" else policy, actions, errors, sink)
             else:
-                _check(np.array_equal(top, policy), "flop strategy mismatch")
+                _check(np.array_equal(top, policy), "initial strategy mismatch")
                 trunk_values = values.copy()
                 blocks = [_front(policy, values, actions)]
             for river, data in enumerate(blocks):
