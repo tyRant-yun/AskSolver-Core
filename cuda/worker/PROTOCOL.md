@@ -148,7 +148,14 @@ python -B -c "from study.stream_eval import _library; _library()"
 python -B cuda/worker/worker.py solve game.json study.rls --dcfr --turn-iso --e6m9 --g6 --fused-reach --fast-export --river-iso --frontier-batches --hand-iso --rounds 400 --checkpoints 64,100,125,150,175,200,225,250,275,300,325,350,375 --target-half-pct 0.5 --direct-full --full-workers 10 --full-limit-mib 12288
 ```
 
-- 仅 `solve` 接受 `--direct-full`。需要 `--dcfr --e6m9 --fast-export` 或 `--dcfr --auto-layout`。
+- `--auto-layout-v2` 是独立版本的自动布局选项，替换 `--auto-layout`。它在河牌共享可用时核算
+  私牌双表、到达工作区和额外映射，只有净节省为正才启用 `riverHandMapping`。
+  `layoutSelection.netBytesSaved` 为两种布局的缓冲计划之差。旧参数、布局重建和物理发牌不变。
+- `plan`、`preflight`、`solve` 均接受 `--direct-full`。需要 DCFR 和快速导出，可配合任一自动布局版本。
+  `fullPlan` 描述研究档估算、编码保留和每任务字节。预检同时检查编码器身份与系统提交余量。
+  输出卷和库限额由调用方按真实目标检查，求解器启动和写入时再次检查。
+  直写成功回执按训练及导出阶段分别报告 `residency`，两个阶段均受设备上限和非本地增长检查。
+  新档 provenance 附物理 quality 和 targetHalfPct，未指定目标时后者为空。
   其余手工优化开关仍按各自条件生效。需要 NumPy、Study 源码、可用的 Zstandard 和主机求值库。
   Full 的 3072 MiB 是建议目标，示例显式设置单档上限 12288 MiB。训练前和写档时检查估算及实际字节上限。
 - 默认在生成物理策略时校验值域并记录块摘要，不重新扫描文件。加 `--audit` 可在发布前回读目录和全部块。

@@ -27,6 +27,23 @@ def fixture():
 
 
 class LayoutTests(unittest.TestCase):
+    def test_auto_compact_accounts_for_actual_savings(self):
+        for shared in (True, False):
+            spec = fixture()
+            if not shared:
+                spec["ranges"][0]["AdKd"] = .600000001
+            g = Game(spec)
+            old = layout.prepare(g, Tree(g), True, True, auto_layout=True)
+            t = Tree(g)
+            train = layout.prepare(g, t, True, True, auto_layout=True, auto_compact=True)
+            info = layout.description(t, train, True, True)
+            self.assertEqual("riverHandMapping" in info, shared)
+            self.assertEqual(old.estimate - train.estimate, train.selection["netBytesSaved"])
+            self.assertEqual(old.estimate > train.estimate, shared)
+            layout.validate(g, Tree(g), dict(algorithm=e6m9.ALGORITHM, trainingLayout=info,
+                                            estimatedGpuBufferBytes=train.estimate,
+                                            gpu=dict(state_bytes=train.state)))
+
     def test_auto_layout_respects_weighted_symmetry(self):
         spec = fixture()
         for shared in (True, False):

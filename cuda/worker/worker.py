@@ -170,6 +170,9 @@ def _execute(args, cleanup, publication):
     game = Game(loads(raw.decode("utf-8")))
     t = Tree(game)
     cap = integer(args.cap, LIMIT)
+    if args.auto_layout_v2:
+        check(not args.auto_layout, "choose one automatic layout version")
+        args.auto_layout = True
     if args.auto_layout:
         check(args.dcfr and not any((args.g6, args.fused_reach, args.frontier_batches,
                                      args.river_iso, args.hand_iso, args.e6m9, args.fast_export, args.turn_iso)),
@@ -186,13 +189,31 @@ def _execute(args, cleanup, publication):
           "river sharing requires --turn-iso --fused-reach --fast-export")
     train = resident_layout.prepare(game, t, args.turn_iso, args.e6m9, args.frontier_batches,
                                     args.g6, args.fused_reach, args.river_iso, args.hand_iso,
-                                    auto_layout=args.auto_layout) if optimized else t
+                                    auto_layout=args.auto_layout, auto_compact=args.auto_layout_v2) if optimized else t
     summary = dict(inputSha256=sha256(raw).hexdigest(), **plan(game, train, cap))
     if optimized:
         summary["fp32TableBytes"] = t.state
         if args.fast_export:
             summary["policyExport"] = "physical-pipeline/1"
         summary["trainingLayout"] = resident_layout.description(t, train, args.turn_iso, args.e6m9)
+    if args.auto_layout_v2:
+        summary["layoutSelection"] = train.selection
+    direct = args.direct_full
+    if direct:
+        check(args.fast_export, "direct Full needs fast export")
+        sys.path.insert(0, str(HERE.parents[1]))
+        from study import direct_full
+        summary["policyExport"] = "gpu-direct-full/1"
+        summary["fullPlan"] = direct_full.requirements(t, train)
+        if args.cmd != "plan":
+            from monitor import memory
+            info = memory()
+            need = summary["fullPlan"]
+            check(need["taskBytes"] <= min(5632 << 20, info["commit"] - need["reserveBytes"]),
+                  "insufficient host commit for direct Full")
+            summary["hostAvailable"] = dict(commit=info["commit"], ram=info["available"])
+            if args.cmd == "preflight":
+                summary["encoderSha256"] = direct_full.encoder_identity()
     if args.cmd == "plan":
         return dict(**summary, admission="not-evaluated")
     from driver import BudgetedDriver
@@ -200,16 +221,13 @@ def _execute(args, cleanup, publication):
     from training import Engine, Solver
 
     if args.cmd == "solve":
-        direct = args.direct_full
         if direct:
             if args.full_workers is None:
                 args.full_workers = 10
             check(args.fast_export and 1 <= args.full_workers <= 16, "direct Full needs fast export and 1..16 workers")
             check(args.out.suffix == ".rls" and not args.out.exists(), "new .rls destination required")
-            sys.path.insert(0, str(HERE.parents[1]))
-            from study import direct_full
             direct_plan = direct_full.plan(args.out, t, args.full_limit_mib)
-            summary["policyExport"] = "gpu-direct-full/1"
+            summary["encoderSha256"] = direct_plan[2]
         else:
             check(args.full_limit_mib is None and args.full_workers is None, "Full options require --direct-full")
         schedule = checkpoint_schedule(args)
@@ -276,7 +294,10 @@ def _execute(args, cleanup, publication):
                 if direct:
                     if args.target_half_pct is not None:
                         check(reason == "gpu-checkpoint-target", "GPU quality target missed")
+                    m.await_sample()
                     solver.retain_averages()
+                    m.await_sample()
+                    export_owned = m.owned
                     study = direct_full.write(publication, args, direct_plan, game, t, train, ranks,
                                               solver, summary, record, poll)
                 else:
@@ -304,6 +325,8 @@ def _execute(args, cleanup, publication):
             finally:
                 m.owned = 0
     summary["memory"] = m.result()
+    if direct:
+        summary["residency"] = dict(training=m.phase(record["owned"]), export=m.phase(export_owned))
     summary["contextVerified"] = True
     if args.trace:
         with args.trace.open("xb") as log:
@@ -375,10 +398,11 @@ def main():
         p.add_argument("--g6", action="store_true", help="mixed training scan with FP64 retry")
         p.add_argument("--fused-reach", action="store_true", help="parent reach and fused DCFR update")
         p.add_argument("--e6m9", action="store_true", help="pack DCFR turn and river banks")
+        p.add_argument("--auto-layout-v2", action="store_true", help="select packed private hands and compact reach when smaller")
+        p.add_argument("--direct-full", action="store_true", help="plan or publish S3 Full without an RLP")
         if cmd == "solve":
             p.add_argument("out", type=Path)
             p.add_argument("--audit", action="store_true", help="reread all policy blocks before publication")
-            p.add_argument("--direct-full", action="store_true", help="publish S3 Full without an RLP")
             p.add_argument("--full-workers", type=int)
             p.add_argument("--full-limit-mib", type=int)
             p.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS)

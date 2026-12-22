@@ -18,12 +18,25 @@ from .stream import _meta
 from .stream_eval import _library
 
 
+def requirements(tree, train):
+    import e6m9
+    largest = max(e6m9.words(n)*4 for n, *_ in train.infos)
+    return dict(archiveBytes=estimate(tree, "full"),
+                reserveBytes=640*MIB + 4*largest,
+                taskBytes=largest + 8*tree.units[1] + 48*MIB)
+
+
 def plan(output, tree, limit):
     budget = Budget(study_bytes=None if limit is None else limit*MIB)
     size = estimate(tree, "full")
     status = budget.plan(output, "full", size)
     _check(not status["reasons"], ", ".join(status["reasons"]))
-    # Load the actual compression backend before starting a long solve.
+    return budget, size, encoder_identity()
+
+
+def encoder_identity():
+    # Resolve the actual compression backend before training, independently of
+    # the output volume (the input can live on a different drive).
     codec.pack(b"", level=1)
     library = _library()
     build = sha256()
@@ -31,7 +44,7 @@ def plan(output, tree, limit):
                  "archive.py", "capacity.py", "physical.py", "replay.py", "stream.py", "store.py"):
         build.update(sha256(Path(__file__).with_name(name).read_bytes()).digest())
     build.update(sha256(Path(library._name).read_bytes()).digest())
-    return budget, size, build.hexdigest()
+    return build.hexdigest()
 
 
 def _offsets(tree, encoder):
@@ -73,9 +86,9 @@ def write(publication, args, plan_info, game, tree, train, ranks, solver, summar
     index, pending = [], deque()
     # Include one packed copy, the dense rows and compressed output. Limit
     # to the host's available commit while CUDA tables remain resident.
-    largest = max(e6m9.words(n)*4 for n, *_ in train.infos)
-    allowance = min(5632*MIB, memory()["commit"] - 640*MIB - 4*largest)
-    task = largest + 8*encoder.length + 48*MIB
+    requirements_now = requirements(tree, train)
+    allowance = min(5632*MIB, memory()["commit"] - requirements_now["reserveBytes"])
+    task = requirements_now["taskBytes"]
     _check(allowance >= task, "insufficient host commit for direct Full")
     threads = min(args.full_workers, allowance//task)
 
@@ -130,7 +143,8 @@ def write(publication, args, plan_info, game, tree, train, ranks, solver, summar
     source = meta["provenance"]
     del source["manifestSha256"]
     source.update(producer="gpu-direct-full/1", buildSha256=summary["buildSha256"],
-                  encoderSha256=encoder_hash, blocksSha256=sha256(_encode(index)).hexdigest())
+                  encoderSha256=encoder_hash, quality=quality, targetHalfPct=target,
+                  blocksSha256=sha256(_encode(index)).hexdigest())
     errors = dict.fromkeys(("strategy", "normalization", "evBb", "eq", "actionEvBb"), 0.)
     manifest = sink.finish(dict(storageMode="full", meta=meta, layout="physical",
                                 blocks=index, maximumError=errors))

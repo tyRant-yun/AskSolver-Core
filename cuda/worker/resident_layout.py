@@ -1,5 +1,5 @@
 """Exact turn orbits and per-bank physical export, adapted from ART8 iso.py."""
-from copy import copy
+from copy import copy, deepcopy
 from game import HERE, check
 import e6m9
 from array import array
@@ -338,8 +338,31 @@ def _private_hands(game, tree):
     tree.estimate -= saved
 
 
+def _select_compact(game, base):
+    # Only the river groups below mutate inverse maps, indices and scatter
+    # tables. Keep the original available for an exact byte comparison.
+    candidate = copy(base)
+    candidate.infos = base.infos.copy()
+    candidate.rivers = deepcopy(base.rivers)
+    for k in candidate.rivers:
+        candidate.infos[k] = deepcopy(base.infos[k])
+    _private_hands(game, candidate)
+    banks = 8 * sum(e6m9.words(a[0]) - e6m9.words(b[0])
+                    for a, b in zip(base.infos, candidate.infos, strict=True))
+    reach = base.workspace - candidate.workspace
+    maps = candidate.map_bytes - base.map_bytes
+    if banks + reach <= maps:
+        base.selection["reason"] = "no-net-saving"
+        return base
+    candidate.selection = dict(reason="compact", tableBytesSaved=banks,
+                               reachBytesSaved=reach, extraMapBytes=maps,
+                               cellsSaved=base.river_cells-candidate.river_cells,
+                               netBytesSaved=banks+reach-maps)
+    return candidate
+
+
 def prepare(game, physical, iso, compact, batches=False, g6=False, fused=False, river_iso=False,
-            hand_iso=False, *, auto_layout=False):
+            hand_iso=False, *, auto_layout=False, auto_compact=False):
     """Keep the physical tree intact for RLP validation, reader and Study."""
     physical.layouts(game.masks, game.cards)
     train = copy(physical)
@@ -360,6 +383,11 @@ def prepare(game, physical, iso, compact, batches=False, g6=False, fused=False, 
     if river_iso:
         check(fused and hasattr(train, "sharing"), "river sharing requires fused reach and active turn sharing")
         _rivers(game, train)
+    if auto_compact:
+        check(auto_layout and compact and not hand_iso, "invalid automatic compact layout")
+        train.selection = dict(reason="river-unavailable", netBytesSaved=0)
+        if river_iso:
+            train = _select_compact(game, train)
     if hand_iso:
         check(river_iso, "hand sharing requires river sharing")
         _private_hands(game, train)
