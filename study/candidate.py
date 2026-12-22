@@ -157,8 +157,14 @@ def worker(args, frame, folder, rounds, emit):
     with subprocess.Popen(cmd, cwd=folder, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
         try:
-            proc.stdin.write(frame)
-            proc.stdin.close()
+            # The native guard runs before stdin. A rejected frame can break
+            # either write or the buffered close. Drain its diagnostic first.
+            broken = False
+            try:
+                with proc.stdin as pipe:
+                    broken = pipe.write(frame) != len(frame)
+            except BrokenPipeError:
+                broken = True
             for line in proc.stdout:
                 text = line.decode("ascii", "replace").strip()
                 fields = dict(re.findall(r"(\w+)=(\[[^\]]*\]|\S+)", text))
@@ -170,7 +176,14 @@ def worker(args, frame, folder, rounds, emit):
                 elif text.startswith("Error:"):
                     if "memory-limit" in text and native and not rounds:
                         continue
-                    for token, error in (("memory", "memory"), ("resource", "topology"),
+                    for token, error in (("thread-limit", "thread-limit"),
+                                         ("argument outside bounds", "arguments"),
+                                         ("invalid target", "arguments"),
+                                         ("cannot attach process", "memory-guard"),
+                                         ("cannot create job", "memory-guard"),
+                                         ("cannot set process", "memory-guard"),
+                                         ("cannot verify process", "memory-guard"),
+                                         ("memory", "memory"), ("resource", "topology"),
                                          ("limit", "capacity"), ("output", "disk"),
                                          ("mismatch", "numerical"), ("numerical", "numerical")):
                         if token in text:
@@ -181,6 +194,8 @@ def worker(args, frame, folder, rounds, emit):
                     emit(stage="quality" if "checked" in fields else
                          "iteration" if "iteration" in fields else "solver", data=fields)
             status = proc.wait()
+            if broken:
+                raise Failure("worker-pipe")
             if status and not (not rounds and native.get("admitted") == "false"):
                 raise Failure("worker")
         finally:

@@ -78,13 +78,15 @@ class Study3(unittest.TestCase):
         legacy = self.folder / "two.rls"
         old = stream.produce_s2(rlp, digest, legacy)
         outputs = []
+        quality = {}
         with store.open_study(legacy, old["manifestSha256"]) as baseline:
             for mode in LIMITS:
                 dest = self.folder / mode
                 if mode == "compact":
                     receipt = storage.migrate(legacy, old["manifestSha256"], dest, mode=mode)
                 else:
-                    receipt = stream.produce(rlp, digest, dest, mode=mode)
+                    receipt = stream.produce(rlp, digest, dest, mode=mode, verify_quality=True)
+                    quality[mode] = receipt["quality"]
                 self.assertLess(receipt["totalBytes"], 512*1024)
                 self.assertEqual(receipt["archiveBytes"], dest.stat().st_size)
                 outputs.append((dest, receipt["manifestSha256"]))
@@ -127,6 +129,10 @@ class Study3(unittest.TestCase):
         from .cross_check import cross_check
         cross_check(rlp, digest, old_path, old_digest, [0, 0, "2d"])
         result = audit(rlp, digest, outputs)
+        for mode, q in quality.items():
+            self.assertEqual(q["evBb"], result[mode]["ev"])
+            self.assertEqual(q["brBb"], result[mode]["br"])
+            self.assertAlmostEqual(q["halfPct"], result[mode]["nashConv"] * 5000 / game["pot"])
         self.assertEqual(result["full"]["ev"], result["source"]["ev"])
         self.assertEqual(result["full"]["br"], result["source"]["br"])
         viewer = self.folder / "physical.pyz"

@@ -1,5 +1,65 @@
 # riverline-cuda-worker/1
 
+## 可选 DCFR 训练布局
+
+给 `plan`、`preflight` 和 `solve` 传入相同的开关。默认保留原有 FP32 路径。
+桌面端在 `plan`、`preflight` 和 `solve` 统一传入 `--dcfr --auto-layout`，不与手工布局参数混用。
+Solver 负责选择 E6M9、精确花色同构、兼容的 G6 和融合传播路径，按实际转牌共享情况复用工作区。
+求解和物理策略导出需要 NumPy。使用 `trainingLayout.residentTableBytes` 对照
+`gpu.state_bytes`，使用 `trainingLayout.physicalPolicyBytes` 对照原始 FP32 策略长度。
+预检和计算的布局必须一致。这个选项不修改训练轮次、质量目标、行动树或硬件预算。
+
+`--turn-iso` 与 `--e6m9` 均须搭配 `--dcfr`，可单独或组合开启。锁定训练入口不接受这两个选项。
+保持无抽水、交替 DCFR(1.5,0,2)、动作顺序和平方折扣。
+
+- `--turn-iso` 逐张固定翻牌，置换须保持双方转换到 FP32 之前的每个组合权重。
+  菜单只由街和座位决定。物理发牌概率仍为 1/45、1/44。按手牌逆映射累加翻牌边界值，
+  同步翻牌同构槽位。无对称性时保留 49 组。物理还原使用 NumPy。
+- `--frontier-batches` 需要已生效的转牌同构。按独立的翻牌行动线分批复用到达和值缓冲区。
+  `frontierBatches` 记录各批模板行数。仅重定位临时行号。各批保留完整后续子树、共同的手牌映射和全局策略偏移。
+  对每席依次完成各批前向、后向和更新，再更新翻牌。预检和求解均显式指定此选项。
+- `--e6m9` 使用 `alternating-dcfr-1.5-0-2-f32-packed-e6m9-weyl/1`。
+  翻牌和计算保留 FP32，转河遗憾和平均策略每项 16 位，每个数组按 32 位对齐。
+  舍入由轮次、动作数和动作下标确定，溢出触发设备错误。见 [e6m9.py](e6m9.py)。
+- `--g6` 需要 `--e6m9` 和 NumPy，双方各至多 800 个组合。无抽水，训练以 FP32 扫描，
+  对阻断后剩余质量很小、权重极小或接近相消的手牌，以 FP64 直接枚举相容对手。
+  冻结策略检查使用 FP64 前缀和，输出仍为 FP32。舍入可能改变迭代轨迹和达标轮数。
+  `trainingLayout.showdown` 为 `g6-no-rake/1`。
+- `--fused-reach` 需要 `--g6`。转河按父节点传播，支持 1 至 11 个动作。
+  对手到达在发牌时应用阻断，己方到达只供合法手牌更新使用。先按旧策略传播，
+  再融合逆向求值和平方折扣更新。`propagation` 从 `edge/1` 变为 `parent-fused/1`。
+- `--fast-export` 需要 `--e6m9`、NumPy 和重新构建的原生 DLL。
+  `policyExport` 为 `physical-pipeline/1`。在主机上按固定顺序流水解码、置换和校验，
+  CUDA 读回仍在主线程。写后完整复读、逐段摘要和数值检查保持启用。
+- `--river-iso` 需要已生效的转牌同构、`--fused-reach` 和 `--fast-export`。
+  固定代表转牌后再检查花色对称性。每个河牌等价类只更新一份表，按手牌反向置换
+  汇总全部 48 个发牌分支，每席完成后同步同构转牌策略。`riverMapping` 为
+  `exact-suits/1`，`riverGroups` 为所有代表转牌下实际保留的河牌数之和。
+- `trainingLayout` 的版本为 `resident-dcfr-layout/1`。其中 `turnMapping`、`turnGroups`、
+  `turnRiverStorage` 描述映射和编码。`residentTableBytes` 等于求解回执的 `gpu.state_bytes`。
+  `fp32TableBytes` 始终表示全物理双表基准，`trainingLayout.physicalPolicyBytes` 为其一半。
+  `estimatedGpuBufferBytes` 取实际训练布局，另计运行和设备余量。
+- RLP 仍按翻牌和 49 组物理 FP32 累计量写入。主机逐组解码并还原河牌、手牌和阻断。
+  旧档可重开。新算法身份需要新版读取器。S3 Full 无损保存解码后的物理累计量。
+  用于精确参考锁时保留来源 RLP 及其可信摘要。
+  `trainingLocalPeak`、`evaluationLocalPeak` 以各检查区间的 WDDM 采样为准，
+  `exportLocalPeak` 记录导出阶段。缺样时阶段字段可缺失或为空。
+
+~~~powershell
+python -B cuda/worker/build.py
+$flags = @("--dcfr", "--turn-iso", "--e6m9")
+python -B cuda/worker/worker.py plan input.json @flags
+python -B cuda/worker/worker.py preflight input.json @flags
+$r = python -B cuda/worker/worker.py solve input.json out.rlp @flags --rounds 64 --checkpoints 16,32 | ConvertFrom-Json
+if (!$r.ok) { throw ($r | ConvertTo-Json) }
+python -B -m study.stream out.rlp $r.manifestSha256 out.rls --storage full --verify-quality
+~~~
+
+S3 默认容量见 [S3](../../study/S3.md)。可传入 `--limit-mib` 显式指定单档上限。
+`--verify-quality` 在 CPU 上按物理发牌复算所存策略的双方最佳回应。
+回执 `quality` 给出居中 EV、BR、NashConv（bb）和半 NashConv（根底池百分比）。
+压缩模式使用解码后的策略，不使用显示修正。GPU 停止理由单列。
+
 ## 到达权重布局勘误
 
 IP 组合数多于 OOP 时，旧布局的第一个转牌缓冲区可能覆盖仍需读取的翻牌自身到达权重。现在每组先排较宽一席，逻辑座位、分配总量、CLI、档案布局和策略语义保持不变。构建摘要会改变。旧档仍可读取，但若 IP 更宽，应核查累计策略的逐手流量守恒并重训受影响的结果。浮点复算与已导出策略的 EV 一致，单独这一点无法发现训练时的重叠。

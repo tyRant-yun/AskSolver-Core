@@ -37,6 +37,15 @@ fn main() -> Result<(), String> {
         );
         return Ok(());
     }
+    let thread_limit = || {
+        std::thread::available_parallelism()
+            .map(|n| n.get().min(64))
+            .map_err(|e| e.to_string())
+    };
+    if args == ["--max-threads"] {
+        println!("{}", thread_limit()?);
+        return Ok(());
+    }
     let [version, store, threads, rounds, budget, symmetry, rest @ ..] = args.as_slice() else {
         return Err(
             "expected (v1|verify-v1|v2|verify-v2) (8|16|32) threads rounds (MiB|auto) (iso|full)"
@@ -49,14 +58,7 @@ fn main() -> Result<(), String> {
             .filter(|v| *v >= lo && *v <= hi)
             .ok_or("argument outside bounds")
     };
-    let threads = parse(
-        threads,
-        1,
-        std::thread::available_parallelism()
-            .map_err(|e| e.to_string())?
-            .get()
-            .min(64),
-    )?;
+    let threads = parse(threads, 1, thread_limit()?).map_err(|_| "thread-limit")?;
     let rounds = parse(rounds, 0, 1000)?;
     let unified = version == "study-v2";
     let study = unified || version == "study-v1";

@@ -23,13 +23,16 @@ SHOWDOWN_BATCH = 1024
 
 
 class Engine:
-    def __init__(self, game, ranks, monitor, d, dcfr=False):
+    def __init__(self, game, ranks, monitor, d, dcfr=False, compact=False):
         self.dcfr = dcfr
 
         def module(path):
             if not dcfr:
                 return d.module(path)
-            from discount import image
+            if compact:
+                from e6m9 import image
+            else:
+                from discount import image
             return d.module_data(image(path))
         self.monitor = monitor
         self.board, self.masks, self.initial = game.board, game.masks, game.weights
@@ -177,9 +180,21 @@ class Solver:
         self.reg.append(d.zeros(tree.units[0]))
         self.avg.append(d.zeros(tree.units[0]))
         self.lookup = [((), ())]
+        self.river_maps = {}
         for n, _, index, inverse in tree.infos:
-            self.reg.append(d.zeros(max(n, 1)))
-            self.avg.append(d.zeros(max(n, 1)))
+            k = len(self.lookup)-1
+            if k in getattr(tree, "rivers", {}):
+                _, gpu = tree.rivers[k]
+                inverse = [data[0] for data in gpu]
+                for s, (_, lookup, sync, offsets) in enumerate(gpu):
+                    self.river_maps[s, k+1] = e.upload(lookup.tobytes())
+            if getattr(tree, "e6m9", False):
+                from e6m9 import words
+                self.reg.append(d.zeros(words(n)))
+                self.avg.append(d.zeros(words(n)))
+            else:
+                self.reg.append(d.zeros(max(n, 1)))
+                self.avg.append(d.zeros(max(n, 1)))
             self.lookup.append(
                 [
                     (e.upload(x.tobytes()), e.upload(y.tobytes() or bytes(8)), U(0))
@@ -206,17 +221,37 @@ class Solver:
             self.shared = {}
             trunk = self.part(s, 0, tree.trunk, None)
             groups = []
+            sharing = getattr(tree, "sharing", None)
             for k, c in enumerate(e.cards):
+                if sharing:
+                    if c not in sharing.cards:
+                        continue
+                    k = sharing.indices[k]
                 e.monitor.check()
-                groups.append(self.part(s, k + 1, tree.group, c))
+                if hasattr(tree, "batches"):
+                    for lo, hi, frontier in tree.batches:
+                        groups.append((k, self.part(s, k + 1, tree.group[lo:hi], c, lo, frontier)))
+                else:
+                    groups.append((k, self.part(s, k + 1, tree.group, c)))
             fw, own, terms, back, upd = trunk
             seq = fw + own + terms
             audit = [(fw + terms, back, 0)]
             # Opponent reach is dead after value reduction. Own reach may now reuse it.
-            for k, (f, o, t, b, u) in enumerate(groups):
-                seq.extend(f + t + b + o + u)
+            for k, (f, o, t, b, u) in groups:
                 audit.append((f + t, b, k + 1))
+                if hasattr(e, "training_group"):
+                    seq.extend(e.training_group(self, s, k + 1, f, t, b, o, u))
+                    continue
+                seq.extend(f + t + b + o + u)
+            for k, (_, gpu) in getattr(tree, "rivers", {}).items():
+                _, _, sync, offsets = gpu[s]
+                if sync and offsets:
+                    seq.append(d.invocation(e.sync_turn, len(sync), len(offsets), self.reg[k+1],
+                                            self.avg[k+1], e.upload(offsets.tobytes()),
+                                            e.upload(sync.tobytes()), U(len(sync))))
             seq.extend(back + upd)
+            if sharing:
+                seq.append(sharing.sync_flop(self, s))
             self.train.extend(seq)
             self.frozen.append(audit)
         d.sync()
@@ -231,14 +266,14 @@ class Solver:
         self.peak = max(self.peak, e.sample())
         self.init = now() - self.start
 
-    def part(self, s, g, nodes, c):
+    def part(self, s, g, nodes, c, offset=0, frontier=None):
         e, d, t = self.e, self.d, self.tree
         a, b = e.widths[s], e.widths[1 - s]
         val, opp, own = self.val, self.opp[1 - s], self.own[s]
         reg, avg = self.reg[g], self.avg[g]
         h, v = e.hand[s], e.hand[1 - s]
-        pad = t.pad if g else 0
-        start = len(t.trunk) + pad if g else 0
+        pad = t.pad - offset if g else 0
+        start = len(t.trunk) + t.pad if g else 0
         cards = [z for z in e.cards if z != c] if g else []
         ranks = [e.pair[tuple(sorted((c, r)))] for r in cards]
         # Encode the public chance factors once at each leaf, including early folds.
@@ -249,8 +284,15 @@ class Solver:
         red = e.packed_reduce_level if g else e.reduce_level
         update = e.packed_update_cfr_plus if g else e.update_cfr_plus_counter
         me, them = self.lookup[g][s], self.lookup[g][1 - s]
-        key = bool(g)
-        frontier = t.frontier
+        key = (bool(g), offset)
+        if frontier is None:
+            frontier = t.frontier
+        fused = g and getattr(e, "fused_reach", False)
+        if fused:
+            from river_fast import routes, parent_row
+            if key not in cache:
+                cache["routes", key] = routes(t, nodes, start, pad, frontier, s)
+            own_src, opp_src, needed = cache["routes", key]
         if key not in cache:
             levels = {}
             edges, up, kids = [], [], []
@@ -269,6 +311,15 @@ class Solver:
                 slot = t.keys[i - pad] if g else 0
                 reduce.extend([i * a, len(edges) // 2, arity, (slot + 1) * int(mine)])
                 arity |= slot << 8
+                if fused:
+                    children = [j + pad for _, j in n.edges]
+                    if mine:
+                        parent_row(ow, own_src[i], children, slot, a, needed)
+                    else:
+                        parent_row(fw, opp_src.get(i, i), children, slot, b)
+                    for j in children:
+                        edges.extend((j*a, own_src[i]*a if mine else 0))
+                    continue
                 if mine:
                     up.extend([i * a, len(kids), arity, n.offset])
                 for k, (_, j) in enumerate(n.edges):
@@ -297,7 +348,7 @@ class Solver:
                         block(r),
                         ch,
                         block(re),
-                        len(f) // 5,
+                        (len(f)//13, len(o)//13) if fused else len(f) // 5,
                         len(r) // 4,
                         len(re) // 50,
                     )
@@ -324,6 +375,8 @@ class Solver:
             jobs(
                 fw, e.forward_cards, b, len(rows), desc, 3, lambda q: (opp, v, q, U(b))
             )
+            if fused:
+                return
             jobs(
                 ow, e.forward_cards, a, len(rows), desc, 3, lambda q: (own, h, q, U(a))
             )
@@ -332,9 +385,13 @@ class Solver:
             chance([(i, t.trunk[i].edges[0][1] + pad, c) for i, _, _ in frontier])
         for f, o, r, ch, re, ne, nr, nc in layers:
             rev = []
-            jobs(fw, pro, b, ne, f, 5, lambda q: (opp, q, reg, U(b), U(1), *them))
-            jobs(ow, pro, a, ne, o, 5, lambda q: (own, q, reg, U(a), U(1), *me))
-            chance([(i, j, cards[k]) for i, j, k in ch])
+            if fused:
+                jobs(fw, pro, b, ne[0], f, 13, lambda q: (opp, q, reg, U(b), U(1), *them))
+                jobs(ow, pro, a, ne[1], o, 13, lambda q: (own, q, reg, U(a), U(1), *me))
+            else:
+                jobs(fw, pro, b, ne, f, 5, lambda q: (opp, q, reg, U(b), U(1), *them))
+                jobs(ow, pro, a, ne, o, 5, lambda q: (own, q, reg, U(a), U(1), *me))
+            chance([(opp_src.get(i, i) if fused else i, j, cards[k]) for i, j, k in ch])
             jobs(
                 rev,
                 red,
@@ -344,36 +401,39 @@ class Solver:
                 4,
                 lambda q: (val, Q(0), q, edge, reg, U(a), U(0), U(1), *me),
             )
-            jobs(
-                rev,
-                e.reduce_flop_cards,
-                a,
-                nc,
-                re,
-                50,
-                lambda q: (val, q, U(a), U(0), U(48), U(0)),
-            )
+            if (s, g) in self.river_maps:
+                jobs(rev, e.collect_rivers, a, nc, re, 50,
+                     lambda q: (val, q, U(a), self.river_maps[s, g]))
+            else:
+                jobs(rev, e.reduce_flop_cards, a, nc, re, 50,
+                     lambda q: (val, q, U(a), U(0), U(48), U(0)))
             bw = rev + bw
         if g and t.trunk:
             # Same local slots per turn group. First group clears each flop frontier.
-            rows = ints(
-                x
-                for i, _, _ in frontier
-                for x in [i] + [t.trunk[i].edges[0][1] + pad] * 49
-            )
-            bw.append(
-                inv(
-                    e.reduce_flop_cards,
-                    a,
-                    len(frontier),
-                    val,
-                    e.upload(rows),
-                    U(a),
-                    U(g - 1),
-                    U(1),
-                    U(0),
+            if getattr(t, "sharing", None):
+                bw.append(t.sharing.collect(self, s, g - 1, frontier, pad))
+            else:
+                rows = ints(
+                    x
+                    for i, _, _ in frontier
+                    for x in [i] + [t.trunk[i].edges[0][1] + pad] * 49
                 )
-            )
+                bw.append(
+                    inv(
+                        e.reduce_flop_cards,
+                        a,
+                        len(frontier),
+                        val,
+                        e.upload(rows),
+                        U(a),
+                        U(g - 1),
+                        U(1),
+                        U(0),
+                    )
+                )
+        if g and hasattr(e, "terminals"):
+            terms.extend(e.terminals(self, s, nodes, start, c, key, opp_src if fused else {}))
+            nodes = ()
         folds, shows = bytearray(), bytearray()
         for i, n in enumerate(nodes, start):
             if n.kind not in "fs":
@@ -446,8 +506,15 @@ class Solver:
         self.e.monitor.check()
 
     def run(self, until):
+        samples = getattr(self.e.monitor, "stats", [])
+        begin = len(samples)
         self._advance(until)
-        return self.evaluate()
+        split = len(samples)
+        record = self.evaluate()
+        for phase, rows in (("training", samples[begin:split]), ("evaluation", samples[split:])):
+            if rows:
+                record[phase + "LocalPeak"] = max(x[0] for x in rows)
+        return record
 
     def evaluate(self):
         e, d = self.e, self.d

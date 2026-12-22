@@ -13,6 +13,8 @@ from time import sleep
 from uuid import UUID, uuid4
 
 import audit
+import e6m9
+import resident_layout
 from build import DLL
 from game import (
     DCFR,
@@ -58,6 +60,10 @@ def build_hash():
             "game",
             "training",
             "discount",
+            "e6m9",
+            "resident_layout",
+            "river_fast",
+            "export_fast",
             "monitor",
             "audit",
             "build",
@@ -152,7 +158,28 @@ def execute(args, cleanup):
     game = Game(loads(raw.decode("utf-8")))
     t = Tree(game)
     cap = integer(args.cap, LIMIT)
-    summary = dict(inputSha256=sha256(raw).hexdigest(), **plan(game, t, cap))
+    if args.auto_layout:
+        check(args.dcfr and not any((args.g6, args.fused_reach, args.frontier_batches,
+                                     args.river_iso, args.e6m9, args.fast_export, args.turn_iso)),
+              "automatic layout requires DCFR without manual layout flags")
+        args.turn_iso = args.e6m9 = args.fast_export = True
+    optimized = args.turn_iso or args.e6m9
+    check(not optimized or args.dcfr, "turn sharing and E6M9 require --dcfr")
+    check(not args.frontier_batches or args.turn_iso, "frontier batches require --turn-iso")
+    check(not args.fast_export or args.e6m9, "fast export requires --e6m9")
+    check(not args.g6 or args.e6m9, "G6 requires --e6m9")
+    check(not args.fused_reach or args.g6, "fused reach requires --g6")
+    check(not args.river_iso or (args.fused_reach and args.turn_iso and args.fast_export),
+          "river sharing requires --turn-iso --fused-reach --fast-export")
+    train = resident_layout.prepare(game, t, args.turn_iso, args.e6m9, args.frontier_batches,
+                                    args.g6, args.fused_reach, args.river_iso,
+                                    auto_layout=args.auto_layout) if optimized else t
+    summary = dict(inputSha256=sha256(raw).hexdigest(), **plan(game, train, cap))
+    if optimized:
+        summary["fp32TableBytes"] = t.state
+        if args.fast_export:
+            summary["policyExport"] = "physical-pipeline/1"
+        summary["trainingLayout"] = resident_layout.description(t, train, args.turn_iso, args.e6m9)
     if args.cmd == "plan":
         return dict(**summary, admission="not-evaluated")
     from driver import BudgetedDriver
@@ -166,6 +193,10 @@ def execute(args, cleanup):
             args.out.suffix == ARCHIVE_SUFFIX and not args.out.exists(),
             "new .rlp destination required",
         )
+        if optimized:
+            from shutil import disk_usage
+            check(disk_usage(args.out.parent).free >= t.state // 2 + (4 << 20),
+                  "insufficient disk for physical policy")
         stage = args.out.with_name(uuid4().hex + ".partial")
         if args.trace:
             check(args.trace.suffix == ".gz" and not args.trace.exists(), "new trace.gz required")
@@ -173,7 +204,7 @@ def execute(args, cleanup):
     with closing(Watch(poll)) as m, closing(BudgetedDriver()) as d:
         summary["device"] = device(d, m)
         available = min(cap, m.rows[0][0] - RESERVE, d.free_at_start - RESERVE)
-        if t.estimate + RUNTIME > available:
+        if train.estimate + RUNTIME > available:
             return dict(
                 **summary, ok=False, code="gpu-out-of-memory", availableBytes=available
             )
@@ -181,19 +212,24 @@ def execute(args, cleanup):
             return dict(**summary, admission="estimated", availableBytes=available)
         m.cap = cap
         m.limit = available - RUNTIME
-        t.layouts(game.masks, game.cards)
+        if not optimized:
+            t.layouts(game.masks, game.cards)
         ranks = audit.Ranks(game)
         summary.update(
             buildSha256=build_hash(),
-            algorithm=policy_algorithm(args.delay, DCFR if args.dcfr else None),
+            algorithm=e6m9.ALGORITHM if args.e6m9 else policy_algorithm(args.delay, DCFR if args.dcfr else None),
             workerPid=os.getpid()
         )
-        e = Engine(game, ranks, m, d, dcfr=args.dcfr)
+        if getattr(train, "g6", False):
+            from river_fast import RiverEngine
+            e = RiverEngine(game, ranks, m, d, fused=train.fused)
+        else:
+            e = Engine(game, ranks, m, d, dcfr=args.dcfr, compact=args.e6m9)
         sleep(0.25)
         m.check()
         m.baseline = m.stats[-1][1]
         d.check_context()
-        with closing(Solver(e, t, game.weights)) as solver:
+        with closing(Solver(e, train, game.weights)) as solver:
             m.arm(d.bytes["owned"])
             try:
                 sleep(0.16)
@@ -210,18 +246,27 @@ def execute(args, cleanup):
                                                checkpoints=schedule, curve=curve)
                 d.check_context()
                 hashes = []
+                export_start = now()
+                export_sample = len(m.stats)
                 with stage.open("xb") as fp:
                     cleanup.callback(stage.unlink, missing_ok=True)
-                    for p, n in zip(solver.avg, audit.bank_sizes(t), strict=True):
-                        m.check()
-                        data = e.pull(p, n) if n else b""
-                        hashes.append(sha256(data).hexdigest())
-                        fp.write(data)
+                    if args.fast_export:
+                        import export_fast
+                        hashes = export_fast.write(fp, game, t, train, ranks, solver, m.check)
+                    else:
+                        for group, n in enumerate(audit.bank_sizes(t)):
+                            m.check()
+                            data = resident_layout.bank(game, train, solver, group, n)
+                            hashes.append(sha256(data).hexdigest())
+                            fp.write(data)
+                            del data
                     fp.flush()
                     os.fsync(fp.fileno())
                 e.sample()
                 d.check_context()
-                summary.update(gpu=record, readbackBytes=d.bytes["diagnostic_readback"])
+                summary.update(gpu=record, readbackBytes=d.bytes["diagnostic_readback"],
+                               exportSeconds=now() - export_start,
+                               exportLocalPeak=max((r[0] for r in m.stats[export_sample:]), default=None))
             finally:
                 m.owned = 0
     summary["memory"] = m.result()
@@ -234,7 +279,10 @@ def execute(args, cleanup):
     poll()
     audit_start = now()
     with stage.open("r+b") as fp:
-        audit.verify(t, ranks, fp, hashes, record["rounds"] - args.delay, poll)
+        if args.fast_export:
+            export_fast.verify(fp, t, ranks, hashes, record["rounds"] - args.delay, poll)
+        else:
+            audit.verify(t, ranks, fp, hashes, record["rounds"] - args.delay, poll)
         check(fp.tell() == t.state // 2 == fp.seek(0, 2), "incomplete policy")
         summary.update(
             validationSeconds=now() - audit_start,
@@ -276,12 +324,21 @@ def main():
         p.add_argument("--cap", type=int, default=LIMIT)
         p.add_argument("--cancel", type=Path)
         p.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT_SECONDS)
+        p.add_argument("--dcfr", action="store_true", help="alternating DCFR(1.5, 0, 2)")
+        p.add_argument("--auto-layout", action="store_true",
+                       help="DCFR E6M9 and physical export with compatible G6 and suit sharing")
+        p.add_argument("--turn-iso", action="store_true", help="exact suit sharing for DCFR")
+        p.add_argument("--frontier-batches", action="store_true", help="reuse workspace across independent flop lines")
+        p.add_argument("--fast-export", action="store_true", help="bounded native physical export")
+        p.add_argument("--river-iso", action="store_true", help="share symmetric rivers within turns")
+        p.add_argument("--g6", action="store_true", help="mixed training scan with FP64 retry")
+        p.add_argument("--fused-reach", action="store_true", help="parent reach and fused DCFR update")
+        p.add_argument("--e6m9", action="store_true", help="pack DCFR turn and river banks")
         if cmd == "solve":
             p.add_argument("out", type=Path)
             p.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS)
             p.add_argument("--trace", type=Path, help="optional new NVML/PDH CSV gzip file")
             p.add_argument("--delay", type=int, default=0)
-            p.add_argument("--dcfr", action="store_true", help="alternating DCFR(1.5, 0, 2)")
             p.add_argument("--checkpoints", default="", help="additional rounds, before --rounds")
             p.add_argument("--target-half-pct", type=float, help="GPU half NashConv target in percent of pot")
     for cmd in ("open", "query", "serve"):
