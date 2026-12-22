@@ -98,7 +98,7 @@ def produce_s2(source, digest, output, *, algorithm=None, workers=4, progress=No
 
 
 def produce(source, digest, output, *, algorithm=None, workers=4, progress=None,
-            mode="standard", **options):
+            mode="standard", fast_full=False, **options):
     """S3 defaults to Standard. Keep the old one-argument bank callback."""
     from .archive import save_tree
     if type(workers) is not int or not 1 <= workers <= 16:
@@ -108,7 +108,8 @@ def produce(source, digest, output, *, algorithm=None, workers=4, progress=None,
         progress(0 if current == total else current // 49)
 
     return save_tree(source, digest, output, mode=mode, algorithm=algorithm,
-                     progress=done if progress else None, **options)
+                     progress=done if progress else None, fast_full=fast_full,
+                     workers=workers, **options)
 
 
 def main():
@@ -122,6 +123,8 @@ def main():
                         help="independent physical FP64 EV and best responses during S3 write")
     parser.add_argument("--limit-mib", type=int, help="override this study's storage budget")
     parser.add_argument("--progress", action="store_true")
+    parser.add_argument("--fast-full", action="store_true",
+                        help="parallel lossless RLP to Full with integrated physical EV and BR")
     parser.add_argument("--storage", choices=("standard", "compact", "full"), default="standard")
     args = parser.parse_args()
 
@@ -132,7 +135,7 @@ def main():
         from .capacity import Budget, MIB
         budget = Budget(study_bytes=None if args.limit_mib is None else args.limit_mib * MIB)
         receipt = produce(args.rlp, args.digest, args.output, algorithm=args.algorithm,
-                          workers=args.workers, mode=args.storage, budget=budget,
+                          workers=args.workers, mode=args.storage, budget=budget, fast_full=args.fast_full,
                           verify_quality=args.verify_quality, progress=done if args.progress else None)
     except (ValueError, OSError, KeyError, TypeError, OverflowError) as exc:
         parser.error(str(exc))

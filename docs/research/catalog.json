@@ -13,6 +13,15 @@
       "reproduction": "public_fixture_and_private_pinned_policy_replay"
     },
     {
+      "id": "GPU-DIRECT-FULL",
+      "status": "measured_exploratory",
+      "stage": "storage",
+      "report": "study/S3.md",
+      "runner": "cuda/worker/worker.py",
+      "data": ["study/gpu-direct-results.json"],
+      "reproduction": "public_small_cuda_fixture_and_private_full_tree_timing"
+    },
+    {
       "id": "P1",
       "status": "measured_exploratory",
       "stage": "hu-flop-pair",

@@ -253,8 +253,93 @@ def _rivers(game, tree):
         tree.river_cells -= total-pos
 
 
+def _private_hands(game, tree):
+    """Share only hands related by permutations fixing all five board cards.
+
+    Forward and frozen policies expand all physical lanes. Training updates
+    receive a separate inverse with non-representatives disabled. Chance
+    collection maps each physical hand back to its evaluated representative.
+    """
+    o = tree.sharing
+    tree.writers = {}
+    for k, (skip, gpu) in tree.rivers.items():
+        turn = o.cards[k]
+        cards = [r for r in game.cards if r != turn]
+        total, split, index, mapped = tree.infos[k]
+        pitches = [[], []]
+        for s, width in enumerate(game.widths):
+            inverse, lookup, _, _ = gpu[s]
+            writer = inverse[:]
+            for i, river in enumerate(cards):
+                begin = (i+1)*width
+                if i not in skip:
+                    maps = [o.maps[p][s] for p in o.perms
+                            if _card(turn, p) == turn and _card(river, p) == river]
+                    lane = 0
+                    for h, rep in enumerate(map(min, zip(*maps, strict=True))):
+                        if inverse[begin+h] == 65535:
+                            continue
+                        if h == rep:
+                            writer[begin+h] = inverse[begin+h] = lane
+                            lane += 1
+                        else:
+                            writer[begin+h] = 65535
+                            inverse[begin+h] = inverse[begin+rep]
+                            lookup[i*width+h] = (i << 16) | rep
+                    pitches[s].append(lane)
+                else:
+                    src = lookup[i*width] >> 16
+                    pitches[s].append(pitches[s][src])
+                for h in range(width):
+                    code = lookup[i*width+h]
+                    ord_, hand = code >> 16, code & 65535
+                    # With three interchangeable suits, an omitted river
+                    # can map to a hand which is itself non-canonical.
+                    if i != ord_:
+                        code = lookup[ord_*width+hand]
+                        lookup[i*width+h] = code
+                        hand = code & 65535
+                    lane = writer[(1+ord_)*width+hand]
+                    check((lane == 65535) == (mapped[s][begin+h] == 65535), "private blockers")
+                    mapped[s][begin+h] = lane
+            tree.writers[k, s] = writer
+            tree.map_bytes += len(writer)*2
+            tree.estimate += len(writer)*2
+        bases = {}
+        pos = 0
+        for s, slot, card, arity, _ in tree.dec:
+            off = index[s][2*slot]
+            pitch = pitches[s][card-1] if card else index[s][2*slot+1] & 65535
+            if card-1 not in skip:
+                if pitch:
+                    bases[off] = pos
+                pos += arity*pitch
+            index[s][2*slot] = bases[off] if pitch else 0
+            index[s][2*slot+1] = (card << 16) | pitch
+        for s, (_, _, sync, offsets) in enumerate(gpu):
+            if sync:
+                offsets[:] = array("I", (index[s][2*slot] + a*len(sync)
+                    for side, slot, card, arity, _ in tree.dec if side == s and not card
+                    for a in range(arity)))
+        tree.infos[k] = pos, split-(total-pos), index, mapped
+        tree.river_cells -= total-pos
+
+    # Forward reach only needs rows at roots, chance deals and weighted
+    # children. After terminal evaluation the actor can reuse that region.
+    groups = getattr(tree, "batches", [(0, len(tree.group), tree.frontier)])
+    rows = max(len(frontier) + sum(len(n.edges) for n in tree.group[lo:hi]
+               if n.kind == "c" or (n.kind == "d" and n.seat == side))
+               for lo, hi, frontier in groups for side in (0, 1))
+    words = (tree.ntrunk+tree.pad+rows+3*tree.ntrunk)*max(tree.widths)
+    check(words <= tree.reach_words, "reach layout overflow")
+    saved = 4*(tree.reach_words-words)
+    tree.reach_words = words
+    tree.workspace -= saved
+    tree.estimate -= saved
+
+
 def prepare(game, physical, iso, compact, batches=False, g6=False, fused=False, river_iso=False,
-            *, auto_layout=False):
+            hand_iso=False, *, auto_layout=False):
     """Keep the physical tree intact for RLP validation, reader and Study."""
     physical.layouts(game.masks, game.cards)
     train = copy(physical)
@@ -275,6 +360,9 @@ def prepare(game, physical, iso, compact, batches=False, g6=False, fused=False, 
     if river_iso:
         check(fused and hasattr(train, "sharing"), "river sharing requires fused reach and active turn sharing")
         _rivers(game, train)
+    if hand_iso:
+        check(river_iso, "hand sharing requires river sharing")
+        _private_hands(game, train)
     train.e6m9 = compact
     if compact:
         size = 8 * (train.units[0] + sum(e6m9.words(r[0]) for r in train.infos))
@@ -301,6 +389,8 @@ def prepare(game, physical, iso, compact, batches=False, g6=False, fused=False, 
 
 def description(physical, train, iso, compact):
     extra = {}
+    if hasattr(train, "writers"):
+        extra["riverHandMapping"] = "exact-suits-compact-reach/1"
     if hasattr(train, "rivers"):
         extra["riverMapping"] = "exact-suits/1"
         extra["riverGroups"] = 48 * len(train.infos) - sum(len(skip) for skip, _ in train.rivers.values())
@@ -324,7 +414,7 @@ def validate(game, physical, summary):
     iso = info["turnMapping"] == "exact-suits/1"
     train = prepare(game, physical, iso, compact, "frontierBatches" in info,
                     "showdown" in info, info.get("propagation") == "parent-fused/1",
-                    "riverMapping" in info)
+                    "riverMapping" in info, "riverHandMapping" in info)
     check((iso or compact) and info == description(physical, train, iso, compact)
           and summary["gpu"]["state_bytes"] == train.state
           and summary["estimatedGpuBufferBytes"] == train.estimate, "invalid training layout")

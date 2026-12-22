@@ -26,12 +26,12 @@ if zstd is None:
     lib.ZSTD_getFrameContentSize.restype = c_ulonglong
 
 
-def compress(data):
+def compress(data, *, level=5):
     if zstd is not None:
-        return zstd.compress(data, level=5)
+        return zstd.compress(data, level=level)
     data = bytes(data)
     out = create_string_buffer(lib.ZSTD_compressBound(len(data)))
-    n = lib.ZSTD_compress(out, len(out), data, len(data), 5)
+    n = lib.ZSTD_compress(out, len(out), data, len(data), level)
     _check(0 < n <= len(out), "zstd compression failed")
     return out.raw[:n]
 

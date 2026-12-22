@@ -149,6 +149,7 @@ ld.global.u64 %d9,[%d20];""")):
         for job in back:
             if job[0] is self.packed_reduce_level:
                 val, _, rows, edges, reg, width, _, _, inverse, mapper, _ = job[3]
+                inverse = solver.writer_maps.get((s, group), inverse)
                 yield self.d.invocation(self.reduce_update, self.widths[s], job[2],
                                         val, rows, edges, reg, solver.avg[group],
                                         solver.own[s], width, inverse, mapper, solver.ctr)
@@ -176,10 +177,20 @@ def routes(t, nodes, start, pad, frontier, seat):
             own[j] = j if mine else own[i]
             if mine:
                 opp[j] = opp.get(i, i)
-    return own, opp, needed
+    own_dst = {}
+    if hasattr(t, "writers"):
+        # Only materialized rows get addresses. Alias sources earlier in
+        # traversal order, preserving the independent trunk reach prefixes.
+        live = {i: start+j for j, i in enumerate(
+            i for i in range(start, start+len(nodes)) if i not in opp)}
+        opp = {i: live[opp.get(i, i)] for i in range(start, start+len(nodes))}
+        own_dst = {i: start+j for j, i in enumerate(sorted(i for i in needed if i >= start))}
+        own = {i: own_dst.get(src, src) for i, src in own.items()}
+    return own, opp, needed, own_dst
 
 
-def parent_row(rows, src, children, slot, width, needed=None):
-    dst = [j*width if needed is None or j in needed else 0 for j in children]
+def parent_row(rows, src, children, slot, width, needed=None, dest=None):
+    dst = [(dest.get(j, j) if dest else j)*width if needed is None or j in needed else 0
+           for j in children]
     if any(dst):
         rows.extend((src*width, ((slot+1) << 8) | len(dst), *dst, *([0]*(11-len(dst)))))

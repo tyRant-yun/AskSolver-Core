@@ -39,6 +39,35 @@ class FastTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             layout.prepare(game, Tree(game), True, True, g6=True, river_iso=True)
 
+    def test_private_orbits_and_writer_uniqueness(self):
+        for board in (["2s", "7s", "Jh"], ["2s", "7s", "Js"]):
+            spec = fixture()
+            spec["board"] = board
+            if len(set(c[1] for c in board)) == 1:
+                spec["ranges"][0]["AhKh"] = .6
+                spec["ranges"][1]["AhQh"] = .7
+            g = Game(spec)
+            t = layout.prepare(g, Tree(g), True, True, True, True, True, True, True)
+            old = layout.prepare(g, Tree(g), True, True, True, True, True, True)
+            self.assertLess(t.state, old.state)
+            self.assertLess(t.reach_words, old.reach_words)
+            for k, (skip, gpu) in t.rivers.items():
+                for s, width in enumerate(g.widths):
+                    writer = t.writers[k, s]
+                    device, lookup, _, _ = gpu[s]
+                    for i in range(48):
+                        start = (i+1)*width
+                        ids = [x for x in writer[start:start+width] if x != 65535]
+                        self.assertEqual(ids, list(range(len(ids))))
+                        for h in range(width):
+                            code = lookup[i*width+h]
+                            target = (1+(code >> 16))*width + (code & 65535)
+                            self.assertEqual(t.infos[k][3][s][start+h], writer[target])
+                            if i not in skip:
+                                self.assertEqual(device[start+h], writer[target])
+        with self.assertRaises(ValueError):
+            layout.prepare(g, Tree(g), True, True, g6=True, fused=True, hand_iso=True)
+
     @unittest.skipUnless(os.getenv("RUN_CUDA") == "1", "requires CUDA")
     def test_unraked_showdown(self):
         import numpy as np
@@ -92,7 +121,7 @@ class FastTests(unittest.TestCase):
             (p/"game.json").write_text(json.dumps(spec))
             flags = ["--dcfr", "--turn-iso", "--e6m9", "--g6"]
             for i, extra in enumerate(([], ["--fused-reach"], ["--fast-export"],
-                                       ["--river-iso"], ["--frontier-batches"])):
+                                       ["--river-iso"], ["--frontier-batches"], ["--hand-iso"])):
                 flags += extra
                 out = p/f"{i}.rlp"
                 r = subprocess.run([sys.executable, "-B", HERE/"worker.py", "solve",
@@ -103,7 +132,7 @@ class FastTests(unittest.TestCase):
                 if i in (1, 2, 4):
                     self.assertEqual(data, prev)
                 prev = data
-                if i in (2, 4):
+                if i in (2, 4, 5):
                     dst = out.with_suffix(".rls")
                     study = stream.produce(out, row["manifestSha256"], dst, mode="full", verify_quality=True)
                     self.assertTrue(study["quality"])
@@ -112,6 +141,63 @@ class FastTests(unittest.TestCase):
                         self.assertAlmostEqual(row["gpu"][key], x, delta=.0002)
                     with store.open_study(dst, study["manifestSha256"]) as db:
                         self.assertTrue(db.verify())
+
+    @unittest.skipUnless(os.getenv("RUN_CUDA") == "1", "requires CUDA and Study")
+    def test_direct_full(self):
+        from study import codec, gpu_bridge, parallel_full, store
+
+        with TemporaryDirectory() as folder:
+            p = Path(folder)
+            src = p/"game.json"
+            src.write_text(json.dumps(fixture()))
+
+            def solve(path, *flags, ok=True):
+                result = subprocess.run([sys.executable, "-B", HERE/"worker.py", "solve",
+                                         src, path, "--rounds", "8", "--dcfr", *flags],
+                                        capture_output=True)
+                self.assertEqual(result.returncode, 0 if ok else 1, (result.stdout, result.stderr))
+                row = json.loads(result.stdout)
+                self.assertEqual(row["ok"], ok)
+                self.assertFalse(list(p.glob("*.partial")))
+                self.assertFalse((p/".study-save.lock").exists())
+                return row
+
+            direct = p/"direct.rls"
+            flags = ["--e6m9", "--fast-export"]
+            for extra in (["--full-workers", "0"], ["--full-limit-mib", "0"],
+                          ["--target-half-pct", "0.000001"]):
+                solve(direct, *flags, "--direct-full", *extra, ok=False)
+                self.assertFalse(direct.exists())
+
+            # The lease appears only once publication starts. A bad trace
+            # directory fails later, after verification and CUDA shutdown.
+            cancelled = solve(direct, *flags, "--direct-full", "--cancel", p/".study-save.lock", ok=False)
+            self.assertEqual(cancelled["code"], "cancelled")
+            self.assertFalse(direct.exists())
+            solve(direct, *flags, "--direct-full", "--trace", p/"absent"/"trace.gz", ok=False)
+            self.assertFalse(direct.exists())
+
+            for i, extra in enumerate(([], ["--turn-iso", "--g6", "--fused-reach",
+                                             "--frontier-batches", "--river-iso", "--hand-iso"])):
+                src_policy, reference = p/f"{i}.rlp", p/f"{i}.rls"
+                result = solve(direct, *flags, *extra, "--direct-full", "--full-workers", "2")
+                self.assertEqual(list(p.glob("*.rlp")), [] if not i else [p/"0.rlp"])
+                policy = solve(src_policy, *flags, *extra)
+                expected = parallel_full.save(src_policy, policy["manifestSha256"], reference, workers=2)
+                self.assertEqual(result["quality"], expected["quality"])
+                self.assertEqual(result["study"]["representativeBanks"], 36 if i else 49)
+                with store.open_study(direct, result["manifestSha256"]) as a, \
+                     store.open_study(reference, expected["manifestSha256"]) as b:
+                    self.assertNotIn("manifestSha256", a.meta["provenance"])
+                    with self.assertRaisesRegex(ValueError, "RLP manifestSha256"):
+                        gpu_bridge._reference(a)
+                    self.assertEqual(a.meta["gameId"], b.meta["gameId"])
+                    self.assertTrue(a.verify())
+                    self.assertEqual(len(a._blocks.index), 2402)
+                    for key in b._blocks.index:
+                        self.assertEqual(codec.unpack(a._blocks._raw(key), 8 << 20),
+                                         codec.unpack(b._blocks._raw(key), 8 << 20), key)
+                direct.unlink()
 
 
 if __name__ == "__main__":

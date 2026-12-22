@@ -143,6 +143,18 @@ def run_checkpoints(solver, schedule, target):
 
 
 def execute(args, cleanup):
+    # Do not publish a direct study until both CUDA context teardown
+    # and monitor shutdown have succeeded.
+    start = now()
+    with ExitStack() as publication:
+        result = _execute(args, cleanup, publication)
+    if result.get("study"):
+        cleanup.pop_all()
+        result["totalSeconds"] = now()-start
+    return result
+
+
+def _execute(args, cleanup, publication):
     start = now()
 
     def poll():
@@ -160,7 +172,7 @@ def execute(args, cleanup):
     cap = integer(args.cap, LIMIT)
     if args.auto_layout:
         check(args.dcfr and not any((args.g6, args.fused_reach, args.frontier_batches,
-                                     args.river_iso, args.e6m9, args.fast_export, args.turn_iso)),
+                                     args.river_iso, args.hand_iso, args.e6m9, args.fast_export, args.turn_iso)),
               "automatic layout requires DCFR without manual layout flags")
         args.turn_iso = args.e6m9 = args.fast_export = True
     optimized = args.turn_iso or args.e6m9
@@ -169,10 +181,11 @@ def execute(args, cleanup):
     check(not args.fast_export or args.e6m9, "fast export requires --e6m9")
     check(not args.g6 or args.e6m9, "G6 requires --e6m9")
     check(not args.fused_reach or args.g6, "fused reach requires --g6")
+    check(not args.hand_iso or args.river_iso, "hand sharing requires --river-iso")
     check(not args.river_iso or (args.fused_reach and args.turn_iso and args.fast_export),
           "river sharing requires --turn-iso --fused-reach --fast-export")
     train = resident_layout.prepare(game, t, args.turn_iso, args.e6m9, args.frontier_batches,
-                                    args.g6, args.fused_reach, args.river_iso,
+                                    args.g6, args.fused_reach, args.river_iso, args.hand_iso,
                                     auto_layout=args.auto_layout) if optimized else t
     summary = dict(inputSha256=sha256(raw).hexdigest(), **plan(game, train, cap))
     if optimized:
@@ -187,13 +200,25 @@ def execute(args, cleanup):
     from training import Engine, Solver
 
     if args.cmd == "solve":
+        direct = args.direct_full
+        if direct:
+            if args.full_workers is None:
+                args.full_workers = 10
+            check(args.fast_export and 1 <= args.full_workers <= 16, "direct Full needs fast export and 1..16 workers")
+            check(args.out.suffix == ".rls" and not args.out.exists(), "new .rls destination required")
+            sys.path.insert(0, str(HERE.parents[1]))
+            from study import direct_full
+            direct_plan = direct_full.plan(args.out, t, args.full_limit_mib)
+            summary["policyExport"] = "gpu-direct-full/1"
+        else:
+            check(args.full_limit_mib is None and args.full_workers is None, "Full options require --direct-full")
         schedule = checkpoint_schedule(args)
         check(sys.platform == "win32", "Windows x64 required")
         check(
-            args.out.suffix == ARCHIVE_SUFFIX and not args.out.exists(),
+            direct or (args.out.suffix == ARCHIVE_SUFFIX and not args.out.exists()),
             "new .rlp destination required",
         )
-        if optimized:
+        if optimized and not direct:
             from shutil import disk_usage
             check(disk_usage(args.out.parent).free >= t.state // 2 + (4 << 20),
                   "insufficient disk for physical policy")
@@ -248,20 +273,27 @@ def execute(args, cleanup):
                 hashes = []
                 export_start = now()
                 export_sample = len(m.stats)
-                with stage.open("xb") as fp:
-                    cleanup.callback(stage.unlink, missing_ok=True)
-                    if args.fast_export:
-                        import export_fast
-                        hashes = export_fast.write(fp, game, t, train, ranks, solver, m.check)
-                    else:
-                        for group, n in enumerate(audit.bank_sizes(t)):
-                            m.check()
-                            data = resident_layout.bank(game, train, solver, group, n)
-                            hashes.append(sha256(data).hexdigest())
-                            fp.write(data)
-                            del data
-                    fp.flush()
-                    os.fsync(fp.fileno())
+                if direct:
+                    if args.target_half_pct is not None:
+                        check(reason == "gpu-checkpoint-target", "GPU quality target missed")
+                    solver.retain_averages()
+                    study = direct_full.write(publication, args, direct_plan, game, t, train, ranks,
+                                              solver, summary, record, poll)
+                else:
+                    with stage.open("xb") as fp:
+                        cleanup.callback(stage.unlink, missing_ok=True)
+                        if args.fast_export:
+                            import export_fast
+                            hashes = export_fast.write(fp, game, t, train, ranks, solver, m.check)
+                        else:
+                            for group, n in enumerate(audit.bank_sizes(t)):
+                                m.check()
+                                data = resident_layout.bank(game, train, solver, group, n)
+                                hashes.append(sha256(data).hexdigest())
+                                fp.write(data)
+                                del data
+                        fp.flush()
+                        os.fsync(fp.fileno())
                 e.sample()
                 d.check_context()
                 summary.update(gpu=record, readbackBytes=d.bytes["diagnostic_readback"],
@@ -277,6 +309,9 @@ def execute(args, cleanup):
             m.trace(log)
         summary["traceSha256"] = sha256(args.trace.read_bytes()).hexdigest()
     poll()
+    if direct:
+        return dict(**summary, manifestSha256=study["manifestSha256"], study=study,
+                    policyValidated=True, quality=study["quality"], stopReason=reason)
     audit_start = now()
     with stage.open("r+b") as fp:
         if args.fast_export:
@@ -330,12 +365,16 @@ def main():
         p.add_argument("--turn-iso", action="store_true", help="exact suit sharing for DCFR")
         p.add_argument("--frontier-batches", action="store_true", help="reuse workspace across independent flop lines")
         p.add_argument("--fast-export", action="store_true", help="bounded native physical export")
+        p.add_argument("--hand-iso", action="store_true", help="share suit-equivalent private river hands")
         p.add_argument("--river-iso", action="store_true", help="share symmetric rivers within turns")
         p.add_argument("--g6", action="store_true", help="mixed training scan with FP64 retry")
         p.add_argument("--fused-reach", action="store_true", help="parent reach and fused DCFR update")
         p.add_argument("--e6m9", action="store_true", help="pack DCFR turn and river banks")
         if cmd == "solve":
             p.add_argument("out", type=Path)
+            p.add_argument("--direct-full", action="store_true", help="publish S3 Full without an RLP")
+            p.add_argument("--full-workers", type=int)
+            p.add_argument("--full-limit-mib", type=int)
             p.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS)
             p.add_argument("--trace", type=Path, help="optional new NVML/PDH CSV gzip file")
             p.add_argument("--delay", type=int, default=0)

@@ -56,6 +56,7 @@ struct Evaluator {
 
     bool dense = false;
     bool best = false;
+    bool full = false;
     int rootCards = 3;
     void prepare(const Mask* hands, const Mask* dead, int count, int length, int boardCount = 0) {
         rootCards = std::popcount(dead[0]);
@@ -167,7 +168,7 @@ struct Evaluator {
         // Preserve raw FP32 accumulators so the consumer can normalize once
         // in FP64 and reproduce the original worker policy exactly.
         auto dest = strategy + n.output;
-        std::fill_n(dest, n.count * w, 0.f);
+        if (dest != data) std::fill_n(dest, n.count * w, 0.f);
         for (const auto& h : live) {
             double sum = 0;
             for (int k = 0; k < n.count; ++k) {
@@ -192,7 +193,7 @@ struct Evaluator {
             if (s != inherited) measure(fresh[s], s, n, reach[1-s]);
             stats[s] = s == inherited ? reuse : &fresh[s];
         }
-        Vec out(size);
+        Vec out(full ? 2*size : size);
         if (n.kind == 'f' || n.kind == 's') {
             base.fill(n.amount2 / 2.);
             for (int s : {0, 1}) {
@@ -200,6 +201,7 @@ struct Evaluator {
                 const auto& v = n.kind == 'f' ? stats[s]->mass : stats[s]->difference;
                 for (int i = 0; i < width[s]; ++i) out[(s ? width[0] : 0)+i] = v[i] * scale;
             }
+            if (full) std::copy_n(out.data(), size, out.data()+size);
         } else if (n.kind == 'c') {
             if (trunk) {
                 const auto src = frontier + n.offset * size;
@@ -207,7 +209,7 @@ struct Evaluator {
             } else {
                 for (int k = 0; k < n.count; ++k) {
                     auto child = visit(edges[n.first+k].child, reach, base);
-                    for (int i = 0; i < size; ++i) out[i] += child[i];
+                    for (size_t i = 0; i < out.size(); ++i) out[i] += child[i];
                 }
                 for (double& x : out) x /= 44.;
             }
@@ -227,19 +229,29 @@ struct Evaluator {
                 // Actor sees the same board and opponent reach after any
                 // action. Its compatible mass and checkdown are unchanged.
                 auto child = visit(dest, child_reach, paid, s, stats[s]);
-                auto ev = actions + n.output + k*w;
+                auto ev = full && n.board ? nullptr : actions + n.output + k*w;
                 for (int i = 0; i < w; ++i) {
                     auto x = child[start+i];
                     if (best) out[start+i] = k ? std::max(out[start+i], x) : x;
                     else out[start+i] += prob[i] * x;
+                    if (full) {
+                        auto& br = out[size+start+i];
+                        double xbr = child[size+start+i];
+                        br = k ? std::max(br, xbr) : xbr;
+                    }
+                    if (!ev) continue;
                     double m = stats[s]->mass[i];
                     ev[i] = m && move != -2 ? (x/m + base[s]) / 100. : 0;
                 }
                 int other = s ? 0 : w;
-                for (int i = other; i < other + width[1-s]; ++i) out[i] += child[i];
+                for (int i = other; i < other + width[1-s]; ++i) {
+                    out[i] += child[i];
+                    if (full) out[size+i] += child[size+i];
+                }
             }
         }
-        auto display = values + size_t(id) * 2 * size;
+        if (full && n.board) return out;
+        auto display = values + size_t(full ? n.offset : id) * 2 * size;
         for (int s : {0, 1}) {
             for (int i = 0; i < width[s]; ++i) {
                 int j = (s ? width[0] : 0) + i;
@@ -301,6 +313,42 @@ extern "C" __declspec(dllexport) int replay_bank(
             auto out = e.visit(id, {reach, reach+a}, {base, base});
             if (trunk) std::copy(out.begin(), out.end(), root);
             if (!trunk) for (int i = 0; i < e.size; ++i) sums[j*e.size+i] += out[i];
+        }
+        return 0;
+    } catch (...) {
+        return 1;
+    }
+}
+
+// The S3 Full writer only stores turn displays and dense physical policies.
+// Use the same FP64 traversal as the reference, carrying best responses
+// alongside expected values. Each parallel turn owns its frontier sums.
+extern "C" __declspec(dllexport) int full_bank(
+    int a, int b, int count, int roots, int length, int dense, int front, int turnRows,
+    const Node* nodes, const Edge* edges, const int* starts, const Mask* hands,
+    const Mask* boards, const double* weights, const float* raw, double* sums,
+    float* values, float* strategy, float* actions) {
+    try {
+        Evaluator e{{a, b}, a+b, false, nodes, edges, raw, sums, values,
+                    strategy, actions, {}, {}, raw == strategy, false, true};
+        // Direct Full supplies the physical accumulator rows already in
+        // output order. Preserve their padding and normalize only into mix.
+        require(!e.dense || length == dense);
+        for (int i = 0; i < count; ++i) {
+            const auto& n = nodes[i];
+            require(n.board >= 0 && n.board <= 48);
+            if (!n.board) require(n.offset >= 0 && n.offset < turnRows);
+            if (n.kind == 'd') require(n.output >= 0 &&
+                n.output <= (n.board ? dense : front) - n.count * e.width[n.actor]);
+        }
+        e.prepare(hands, boards, count, length);
+        for (int j = 0; j < roots; ++j) {
+            int id = starts[j];
+            double base = nodes[id].amount2 / 4.;
+            auto reach = weights + j * e.size;
+            auto out = e.visit(id, {reach, reach+a}, {base, base});
+            for (int pass = 0; pass < 2; ++pass)
+                std::copy_n(out.data()+pass*e.size, e.size, sums+(pass*roots+j)*e.size);
         }
         return 0;
     } catch (...) {

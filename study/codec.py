@@ -78,11 +78,11 @@ def restore(data, target, unit):
     return data[4+8*n:]
 
 
-def pack(data):
+def pack(data, *, level=5):
     if zstd is None:
         from .system_zstd import compress
-        return compress(data)
-    return zstd.ZstdCompressor(level=5).compress(data)
+        return compress(data, level=level)
+    return zstd.ZstdCompressor(level=level).compress(data)
 
 
 def unpack(data, limit):

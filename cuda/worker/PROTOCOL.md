@@ -35,6 +35,12 @@ Solver 负责选择 E6M9、精确花色同构、兼容的 G6 和融合传播路�
   固定代表转牌后再检查花色对称性。每个河牌等价类只更新一份表，按手牌反向置换
   汇总全部 48 个发牌分支，每席完成后同步同构转牌策略。`riverMapping` 为
   `exact-suits/1`，`riverGroups` 为所有代表转牌下实际保留的河牌数之和。
+- `--hand-iso` 需要 `--river-iso`，标识为 `riverHandMapping=exact-suits-compact-reach/1`。
+  固定翻牌、代表转牌和对应河牌，只有仍保持双方逐组合原始权重的花色置换才能共享私牌槽。
+  物理手牌的到达概率独立传播。只在河牌的代表手牌更新遗憾和累计量，其他手牌从同一槽读取。
+  河牌机会节点按物理顺序映射发牌和私牌，写档时按源行宽展开全部合法手牌。
+  到达缓冲按实际需要写入的行分配，翻牌前缀和各批子树保持分离。该选项不改变发牌概率、
+  折扣或 RLP 物理布局。新档需要识别此标识的读取器。
 - `trainingLayout` 的版本为 `resident-dcfr-layout/1`。其中 `turnMapping`、`turnGroups`、
   `turnRiverStorage` 描述映射和编码。`residentTableBytes` 等于求解回执的 `gpu.state_bytes`。
   `fp32TableBytes` 始终表示全物理双表基准，`trainingLayout.physicalPolicyBytes` 为其一半。
@@ -130,3 +136,27 @@ UTF-8 无 BOM，最大 512 KiB。[JSON Schema](input.schema.json) 描述结构�
 `query` 返回决策、机会或终态。动作对象给出 kind 和适用的 toCbb、jam，序号从 0 开始。机会节点列出 deals。决策页按行动席返回最多 100 个连续原始组合，包括已被发牌阻挡的行。阻挡行 strategy 为 null，其余归一化，累计量全零时均匀。reach 是自身权重乘路径行动频率，compatibleMass 是未撞牌的对手到达质量。absoluteReach 另含公共发牌概率。可供产品读取三街策略，不包含 StudyBundle 要求的逐手 equity、actionEv 和对象索引，不能直接登记为 `riverline-hu-study/1`。
 
 每段落盘后复读并比对 SHA-256，检查所有策略累计量为有限、非负且不超过实际累计轮数的线性权重和。`policyValidated` 表示这些检查已通过。`gpu` 中的根 EV 和 BR 来自最后一次实际执行的 CUDA 检查点，单位为 bb。`stopReason` 记录上述停止原因，`quality` 固定为 `not-evaluated`。产品须依独立验算判定收敛。`gpu.train_s` 只含训练提交与同步，`totalSeconds` 从命令开始处理至成功提交，含准备、训练、GPU 检查、读回、归档与完整性校验，不含解释器启动及之后的重开。
+
+## GPU 直接生成 S3 Full
+
+从仓库根目录构建 worker 原生库和 Study 主机求值库。使用新的输出路径。下面的命令适用于
+满足精确转牌同构和 G6 限制的牌局，手工指定的布局参数也应传给 `plan` 和 `preflight`。
+
+```powershell
+python -B cuda/worker/build.py
+python -B -c "from study.stream_eval import _library; _library()"
+python -B cuda/worker/worker.py solve game.json study.rls --dcfr --turn-iso --e6m9 --g6 --fused-reach --fast-export --river-iso --frontier-batches --hand-iso --rounds 400 --checkpoints 64,100,125,150,175,200,225,250,275,300,325,350,375 --target-half-pct 0.5 --direct-full --full-workers 10 --full-limit-mib 12288
+```
+
+- 仅 `solve` 接受 `--direct-full`。需要 `--dcfr --e6m9 --fast-export` 或 `--dcfr --auto-layout`。
+  其余手工优化开关仍按各自条件生效。需要 NumPy、Study 源码、可用的 Zstandard 和主机求值库。
+  Full 的 3072 MiB 是建议目标，示例显式设置单档上限 12288 MiB。训练前和写档时检查估算及实际字节上限。
+- 仅本路径返回 `policyExport=gpu-direct-full/1`。顶层和 `study` 内的 `manifestSha256` 均绑定
+  S3 目录。使用 `study.store.open_study(path, digest)` 打开。需要策略锁定或 worker 的
+  `open/query/serve` 时应保留常规 RLP 工作流。
+- 若给定目标，GPU 检查点和物理 FP64 复验均须达标，未达标拒绝发布。没有指定目标时按轮数停止。
+  `quality` 给出物理 EV、BR 和 half NashConv 占底池的百分比。与普通 RLP 相同，
+  `totalSeconds` 不含解释器启动和重开。完整用户等待时间另由外部进程计时。
+- `study.readbackSeconds` 统计转河代表组读回，已包含在 `study.evaluateAndWriteSeconds` 内。
+  `study.policyReadbackBytes` 包括翻牌，排除求解中的诊断读回。显存轨迹的受监测分配下限
+  在销毁训练图并释放临时区时调至常驻静态数据及平均策略的大小。详见 [S3 说明](../../study/S3.md)。
