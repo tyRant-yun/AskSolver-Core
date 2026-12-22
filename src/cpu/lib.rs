@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 #[path = "../cards.rs"]
 pub mod cards;
+#[cfg(feature = "compact-cpu")]
+pub mod compact;
 #[path = "../ir/mod.rs"]
 pub mod ir;
 use cards::{mask, rank, Combo};

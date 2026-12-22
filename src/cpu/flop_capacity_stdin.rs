@@ -11,7 +11,7 @@ use std::io::{Read, Write};
 const MAX_FRAME: usize = 256 * 1024;
 type Ranges = [Vec<([u8; 2], f64)>; 2];
 
-fn fields(input: impl Read) -> Result<[String; 9], String> {
+pub(crate) fn fields(input: impl Read) -> Result<[String; 9], String> {
     let mut bytes = Vec::new();
     input
         .take((MAX_FRAME + 1) as u64)
@@ -122,7 +122,7 @@ fn review_input(fields: &[String; 9]) -> Result<(FlopTree, Ranges), String> {
     )
 }
 
-fn build_input(
+pub(crate) fn build_input(
     [board, pot, stack, minimum, oop, ip, flop, turn, river]: &[String; 9],
     node_limit: usize,
     amount_error: &str,
