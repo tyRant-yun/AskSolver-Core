@@ -1,5 +1,5 @@
 //! Independent resident alternating DCFR for two-seat flop games.
-//! Experimental training/evaluation only. No product dispatch or archive.
+//! Opt-in training, evaluation and frozen Study emission.
 mod audit;
 mod export;
 pub use export::topology;
@@ -84,8 +84,23 @@ struct Plan {
     weights: [Vec<f64>; 2],
     mass: f64,
 }
+#[derive(Clone, Copy)]
+pub enum Start<'m> {
+    Flop(&'m FlopTree),
+    Turn(&'m crate::ir::two_street::TurnTree),
+    River(&'m crate::ir::Tree, [u8; 5]),
+}
+impl Start<'_> {
+    pub fn nodes(self) -> usize {
+        match self {
+            Self::Flop(t) => t.expanded_nodes,
+            Self::Turn(t) => t.expanded_nodes,
+            Self::River(t, _) => t.nodes().len(),
+        }
+    }
+}
 pub struct Layout<'m> {
-    model: &'m FlopTree,
+    model: Start<'m>,
     plan: Plan,
     root: Count,
     sizes: Vec<Count>,
@@ -102,13 +117,35 @@ impl<'m> Layout<'m> {
         threads: usize,
         iso: bool,
     ) -> Result<Self, String> {
-        if usize::BITS < 64
-            || !(1..=64).contains(&threads)
-            || model.expanded_nodes > MAX_PUBLIC_NODES
+        Self::from_start(Start::Flop(model), input, threads, iso)
+    }
+    pub fn from_start(
+        model: Start<'m>,
+        input: [&[Hand]; 2],
+        threads: usize,
+        iso: bool,
+    ) -> Result<Self, String> {
+        let public = match model {
+            Start::Flop(t) => t.board().to_vec(),
+            Start::Turn(t) => t.board.to_vec(),
+            Start::River(_, b) => b.to_vec(),
+        };
+        if public
+            .iter()
+            .enumerate()
+            .any(|(i, c)| *c >= 52 || public[..i].contains(c))
         {
+            return Err("invalid public cards".into());
+        }
+        let threads = if public.len() == 5 && threads > 0 {
+            1
+        } else {
+            threads
+        };
+        if usize::BITS < 64 || !(1..=64).contains(&threads) || model.nodes() > MAX_PUBLIC_NODES {
             return Err("compact CPU worker or public node bound exceeded".into());
         }
-        let ban = model.board().iter().fold(0, |m, c| m | (1u64 << c));
+        let ban = public.iter().fold(0, |m, c| m | (1u64 << c));
         let ranges = [checked_hands(input[0], ban)?, checked_hands(input[1], ban)?];
         if ranges
             .iter()
@@ -130,7 +167,7 @@ impl<'m> Layout<'m> {
         if mass <= 0. {
             return Err("no compatible hands".into());
         }
-        let weights = ranges.each_ref().map(|r| r.iter().map(|v| v.1).collect());
+
         // Test suit symmetry before normalization. Distinct weights can round
         // to the same value when divided by the maximum range weight.
         let raw = input.map(|r| {
@@ -143,8 +180,15 @@ impl<'m> Layout<'m> {
                 })
                 .collect::<Vec<_>>()
         });
-        let board = Board::root(model.board(), &raw, iso);
-        let (op, turns) = plan::program(model)?;
+        let board = Board::root(&public, &raw, iso);
+        // On a river start the root itself is sorted by showdown rank.
+        let weights = std::array::from_fn(|p| {
+            board.parent[p]
+                .iter()
+                .map(|&i| ranges[p][i as usize].1)
+                .collect()
+        });
+        let (op, turns) = plan::start(model)?;
         let shape = op.shape();
         let root = shape.count(board.width(), [0; 2], 0);
         let mut ops = shape.ops;
@@ -224,7 +268,10 @@ impl<'m> Layout<'m> {
         self.cells * kind.pair_bytes() + self.scale_rows * 8 + self.plan_bytes
     }
     pub fn replay_bytes(&self) -> usize {
-        replay_bytes(self.model)
+        match self.model {
+            Start::Flop(m) => replay_bytes(m),
+            _ => 0,
+        }
     }
     pub fn deals(&self) -> (usize, usize) {
         let v = &self.plan.board.deals;
@@ -259,7 +306,7 @@ enum Storage {
 }
 pub struct Solver<'m> {
     replay_admitted: bool,
-    model: &'m FlopTree,
+    model: Start<'m>,
     plan: Plan,
     storage: Storage,
     rounds: usize,
@@ -364,7 +411,9 @@ impl<T: Cell> Kernel<T> {
             );
             cursor.check();
         };
-        if self.workers.len() == 1 {
+        if self.jobs.is_empty() {
+            // A river has no chance fanout.
+        } else if self.workers.len() == 1 {
             for j in &mut self.jobs {
                 run(&mut self.workers[0], j);
             }

@@ -150,7 +150,7 @@ fn four_actions_preserve_reach_and_discount_history() {
 fn showdown_sweep_matches_physical_pairs() {
     let h = fixture();
     let m = game(30);
-    let b = Board::root(m.board(), &h, false);
+    let b = Board::root(&m.board(), &h, false);
     for t in &b.deals {
         for r in &t.deals {
             let [a, b, c] = m.board();

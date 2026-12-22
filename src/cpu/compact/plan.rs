@@ -44,6 +44,27 @@ fn turn_ops(turn: &TurnTree) -> Result<Op, String> {
         Ok(Op::River(Box::new(child)))
     })
 }
+pub(super) fn start(model: Start) -> Result<(Op, Vec<Op>), String> {
+    let show = |_: usize, v: f32| Ok(Op::Show(v));
+    match model {
+        Start::Flop(f) => program(f),
+        Start::River(r, _) => Ok((compile(r, 0, &mut { show })?, vec![])),
+        Start::Turn(t) => {
+            let card = (0..52).find(|c| !t.board.contains(c)).unwrap();
+            let mut branches = vec![];
+            let root = compile(&t.turn, 0, &mut |i, v| {
+                let id = branches.len();
+                let edge = t.river_edge(i, card).ok_or("missing river")?;
+                branches.push(match edge.betting {
+                    Some(r) => compile(r, 0, &mut { show })?,
+                    None => Op::Show(v),
+                });
+                Ok(Op::Turn(id))
+            })?;
+            Ok((root, branches))
+        }
+    }
+}
 pub(super) fn program(tree: &FlopTree) -> Result<(Op, Vec<Op>), String> {
     let t = (0..52).find(|c| !tree.board().contains(c)).unwrap();
     let mut turns = vec![];
@@ -122,7 +143,7 @@ fn swapped(h: Combo, a: u8, b: u8) -> Combo {
     both.sort_unstable();
     both
 }
-fn allowed(flop: [u8; 3], hands: &[Vec<Hand>; 2]) -> [[bool; 4]; 4] {
+fn allowed(flop: &[u8], hands: &[Vec<Hand>; 2]) -> [[bool; 4]; 4] {
     let weights = hands.each_ref().map(|row| {
         row.iter()
             .copied()
@@ -159,14 +180,14 @@ impl Board {
     pub fn width(&self) -> [usize; 2] {
         self.hands.each_ref().map(Vec::len)
     }
-    pub fn root(flop: [u8; 3], ranges: &[Vec<Hand>; 2], iso: bool) -> Self {
+    pub fn root(flop: &[u8], ranges: &[Vec<Hand>; 2], iso: bool) -> Self {
         let maps = if iso {
             allowed(flop, ranges)
         } else {
             [[false; 4]; 4]
         };
         let cards = ranges.each_ref().map(|r| r.iter().map(|v| v.0).collect());
-        Self::make(&flop, &cards, &maps)
+        Self::make(flop, &cards, &maps)
     }
     fn make(board: &[u8], parent: &[Vec<Combo>; 2], maps: &[[bool; 4]; 4]) -> Self {
         let card = *board.last().unwrap();

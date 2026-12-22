@@ -11,7 +11,7 @@ from pathlib import Path
 from cuda.worker import game
 
 from .blocks import Blocks
-from .public_tree import study_game
+from .public_tree import study_game, study_tree
 
 
 # Same relative cutoff as the producer's blocker subtraction in measure().
@@ -81,7 +81,7 @@ class StreamStudy:
                 self._game = study_game(deepcopy(self.meta["spec"]))
             except (KeyError, TypeError) as exc:
                 raise ValueError("invalid study game") from exc
-            self._tree = game.Tree(self._game)
+            self._tree = study_tree(self._game)
             if backend:
                 self._blocks.bind(self._game, self._tree)
             masks, weights = self._game.masks, self._game.weights
@@ -93,7 +93,7 @@ class StreamStudy:
                     raise ValueError("no compatible matchup")
             self._width = sum(self._game.widths)
             self._offsets = []
-            for nodes, groups in ((self._tree.trunk, (0,)), (self._tree.group, range(1, 50))):
+            for nodes, groups in ((self._tree.trunk, (0,)), (self._tree.group, range(1, self._tree.groups+1))):
                 # S2 action planes use template order. Worker node.offset
                 # addresses a different (postorder, packed) policy bank.
                 offset = 0
@@ -189,7 +189,7 @@ class StreamStudy:
         opponents = [_opponents(masks[s], masks[1-s], p.reach[1-s], p.dead) for s in (0, 1)]
         joint = [[w * o for w, o in zip(ws, opp)] for ws, opp in zip(p.reach, opponents)]
         mass = fsum(joint[0])
-        chance = (1, 45, 1980)[len(p.board) - 3]
+        chance = (1, 45, 1980)[len(p.board)-3] if len(self._game.board) == 3 else (44 if p.group else 1)
 
         def means(offset):
             result = []
