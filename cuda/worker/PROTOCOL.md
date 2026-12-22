@@ -3,6 +3,12 @@
 ## 可选 DCFR 训练布局
 
 给 `plan`、`preflight` 和 `solve` 传入相同的开关。默认保留原有 FP32 路径。
+桌面端在 `plan`、`preflight` 和 `solve` 统一传入 `--dcfr --auto-layout`，不与手工布局参数混用。
+Solver 负责选择 E6M9、精确花色同构、兼容的 G6 和融合传播路径，按实际转牌共享情况复用工作区。
+求解和物理策略导出需要 NumPy。使用 `trainingLayout.residentTableBytes` 对照
+`gpu.state_bytes`，使用 `trainingLayout.physicalPolicyBytes` 对照原始 FP32 策略长度。
+预检和计算的布局必须一致。这个选项不修改训练轮次、质量目标、行动树或硬件预算。
+
 `--turn-iso` 与 `--e6m9` 均须搭配 `--dcfr`，可单独或组合开启。锁定训练入口不接受这两个选项。
 保持无抽水、交替 DCFR(1.5,0,2)、动作顺序和平方折扣。
 
