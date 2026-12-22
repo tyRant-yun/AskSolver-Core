@@ -161,6 +161,20 @@ class Watch(Monitor):
         )
         self.owned = owned
 
+    def await_sample(self):
+        # Allow an in-flight PDH collection to finish before requiring a fresh one.
+        start = len(self.stats)
+        while len(self.stats) < start + 2:
+            self.check()
+            self.done.wait(.01)
+        self.check()
+
+    def phase(self, owned):
+        rows = [(local, remote) for local, remote, size in self.stats if size == owned]
+        check(rows and owned > 0, "missing residency samples")
+        return dict(owned=owned, samples=len(rows), localFloor=min(r[0] for r in rows),
+                    localPeak=max(r[0] for r in rows), nonlocalPeak=max(r[1] for r in rows))
+
     def trace(self, file):
         """Stream raw NVML + PDH samples after shutdown, with no in-loop I/O."""
         check(self.done.is_set() and not self.thread.is_alive(), "monitor still running")

@@ -182,7 +182,20 @@ class FastTests(unittest.TestCase):
                                              "--frontier-batches", "--river-iso", "--hand-iso"])):
                 src_policy, reference = p/f"{i}.rlp", p/f"{i}.rls"
                 audit_flag = ["--audit"] if i == 0 else []
-                result = solve(direct, *flags, *extra, "--direct-full", "--full-workers", "2", *audit_flag)
+                chosen = ["--auto-layout-v2"] if i else flags
+                result = solve(direct, *chosen, "--direct-full", "--full-workers", "2", *audit_flag)
+                if i:
+                    preflight = subprocess.run([sys.executable, "-B", HERE/"worker.py", "preflight", src,
+                                                "--dcfr", "--auto-layout-v2", "--direct-full"],
+                                               check=True, capture_output=True)
+                    admission = json.loads(preflight.stdout)
+                    for field in ("encoderSha256", "fullPlan", "trainingLayout", "layoutSelection",
+                                  "estimatedGpuBufferBytes", "policyExport"):
+                        self.assertEqual(admission[field], result[field])
+                self.assertEqual(result["residency"]["training"]["owned"], result["gpu"]["owned"])
+                for stage in result["residency"].values():
+                    self.assertGreaterEqual(stage["localFloor"], stage["owned"])
+                self.assertGreater(result["fullPlan"]["archiveBytes"], 0)
                 self.assertEqual(result["archiveVerified"], bool(audit_flag))
                 self.assertEqual(result["study"]["archiveVerified"], bool(audit_flag))
                 self.assertEqual(result["study"]["verifySeconds"] > 0, bool(audit_flag))
