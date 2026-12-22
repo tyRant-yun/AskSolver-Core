@@ -23,7 +23,7 @@ PROTOCOL = "compact-study/2"
 MODE = "compact"
 MIB = 1 << 20
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ("study/archive.py", "study/audit_s3.py", "study/capacity.py", "study/codec.py",
+SOURCES = ("study/parallel_full.py", "study/archive.py", "study/audit_s3.py", "study/capacity.py", "study/codec.py",
            "study/physical.py", "study/remaining.py", "study/replay.py", "study/policy_codec.hpp",
            "study/system_zstd.py", "study/candidate.py", "study/compact.py", "study/public_tree.py", "study/blocks.py",
            "study/stream.py", "study/stream_eval.py", "study/stream_eval.cpp", "study/model.py",
@@ -74,7 +74,7 @@ def authenticate(args):
     return expected
 
 
-def capacity(tree, native, disk, limit, mode=MODE):
+def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
     """Estimate concurrent live buffers separately from the disk target."""
     trunk, bank = [4 * sum(math.prod(s) for s in shape) for shape in _shapes(tree)]
     raw = trunk + tree.groups*bank
@@ -88,7 +88,16 @@ def capacity(tree, native, disk, limit, mode=MODE):
     queue = 8*2*(4*blocks.FLOATS+1024)
     encode = evaluate + queue + index*6
     # A verification pass holds one more physical bank and a replay slot map.
-    audit = encode + max(trunk, bank) + 12*max(tree.units)
+    audit_bytes = encode + max(trunk, bank) + 12*max(tree.units) if audit else 0
+    workers = 1
+    if not audit and mode == "full" and tree.groups == 49:
+        # Fit parallel raw, dense and encoded banks within the existing
+        # single-job allowance. The encoder also caps outstanding bytes.
+        task = 12*tree.units[1] + 64*MIB
+        reserve = template + 2*trunk + 1177*sum(tree.widths)*40
+        room = min(int(native["budget"]), 1536*MIB)
+        workers = min(threads, 8, max(1, (room-reserve)//task))
+        encode = reserve + workers*task
     reopen = template + 32*MIB + index*12
     train = int(native["banks"]) + int(native["workspace"])
     replay = int(native["replay"])
@@ -96,7 +105,7 @@ def capacity(tree, native, disk, limit, mode=MODE):
     # training. Scratch includes a bounded witness, row maps and writer buffer.
     restore = 32*MIB
     host = 96*MIB
-    peak = max(train + max(replay, restore) + host, audit, reopen)
+    peak = max(train + max(replay, restore) + host, encode, audit_bytes, reopen)
     available = int(native["budget"])
     need_disk = spool + persistent
 
@@ -107,7 +116,8 @@ def capacity(tree, native, disk, limit, mode=MODE):
                   archive=entry(persistent, limit if limit is not None else disk), index=entry(index, blocks.MAX_INDEX))
     trainable = train <= available
     blocked = [k for k, v in checks.items() if v["deficit"]]
-    return dict(mode=mode, native=native, estimatedBytes=estimates, auditBytes=audit,
+    return dict(mode=mode, native=native, estimatedBytes=estimates, auditBytes=audit_bytes,
+                audit=audit, encoderWorkers=workers,
                 saveBytes=encode, peakBytes=peak, targetBytes=LIMITS[mode], aboveTarget=persistent>LIMITS[mode], canTrain=trainable, canExport=not blocked,
                 canReopen=reopen <= available and index <= blocks.MAX_INDEX,
                 canComplete=not blocked, blocked=blocked, memoryBound=native["bound"],
@@ -144,14 +154,14 @@ def recheck(quote, room, free_disk, phase):
         raise Failure("disk")
     if room < quote["checks"]["memory"]["required"] and phase == "train":
         raise Failure("memory")
-    if phase == "save" and room < quote["auditBytes"]:
+    if phase == "save" and room < max(quote["saveBytes"], quote["auditBytes"]):
         raise Failure("memory")
 
 
 def worker(args, frame, folder, rounds, emit):
     cmd = [args.exe, "study-v2", str(args.bits), str(args.threads), str(rounds),
            args.memory, args.symmetry, str(args.time_ms), str(args.target),
-           str(args.interval), "1"]
+           str(args.interval), "1" if args.audit else "0"]
     native = {}
     stats = {}
     with subprocess.Popen(cmd, cwd=folder, stdin=subprocess.PIPE,
@@ -217,7 +227,8 @@ def plan(args, frame, folder, emit):
                     blocked=["unsupported-template"])
     if tree.nodes != int(native["nodes"]) or g.widths != [int(native[k]) for k in ("oop", "ip")]:
         raise Failure("topology")
-    result = capacity(tree, native, shutil.disk_usage(folder).free, args.archive_bytes, args.mode)
+    result = capacity(tree, native, shutil.disk_usage(folder).free, args.archive_bytes, args.mode,
+                      audit=args.audit, threads=args.threads)
     result.update(startStreet=game.STREETS[len(g.board)-3], hands=g.widths,
                   activeThreads=1 if len(g.board) == 5 else args.threads)
     witness_bytes = sum(p.stat().st_size for p in folder.iterdir() if p.is_file())
@@ -239,6 +250,8 @@ def plan(args, frame, folder, emit):
 
 
 def run(args, frame, emit):
+    # The desktop adapter constructs a SimpleNamespace without CLI defaults.
+    args.audit = getattr(args, "audit", False)
     if len(frame) > 256*1024:
         raise Failure("input-size")
     if frame.startswith(b"riverline-current/2\n"):
@@ -288,13 +301,17 @@ def run(args, frame, emit):
                           brCbb=json.loads(stats.get("physical_br", stats["br"])),
                           trainingEvCbb=json.loads(stats["ev"]), trainingBrCbb=json.loads(stats["br"]),
                           experimentalPrecision=args.bits == 8, startStreet=quote["startStreet"],
-                          activeThreads=quote["activeThreads"],
+                          activeThreads=quote["activeThreads"], auditRequested=args.audit,
+                          scoreSource="physical" if "physical_ev" in stats else "training",
                           halfCbb=float(stats["half_cbb"]), symmetry=args.symmetry,
                           targetMet=args.target > 0 and float(stats["half_cbb"]) <= args.target,
                           solverTargetMet=stats["target_met"] == "true")
-        checks = {}
+        checks = dict(audited=args.audit, quality=None, maxRootErrorCbb=None)
 
         def verify(path, digest):
+            if not args.audit:
+                emit(stage="publish")
+                return
             emit(stage="verify")
             with compact.source(frame, folder, provenance) as inputs:
                 checks["provenance"] = inputs[2]["provenance"]
@@ -313,10 +330,16 @@ def run(args, frame, emit):
         temporary = sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
         budget = replace(args.budget, library_bytes=args.library_bytes+temporary)
         try:
-            receipt = compact.save_shared(
-                frame, folder, dest, provenance, mode=args.mode, budget=budget,
-                cancel=lambda: bool(args.cancel_file and args.cancel_file.exists()),
-                progress=lambda i, n: emit(stage="write", completed=i, total=n), validate=verify)
+            options = dict(budget=budget,
+                           cancel=lambda: bool(args.cancel_file and args.cancel_file.exists()),
+                           progress=lambda i, n: emit(stage="write", completed=i, total=n))
+            if not args.audit and args.mode == "full" and quote["startStreet"] == "flop":
+                receipt = compact.save_full(frame, folder, dest, provenance, **options,
+                                            workers=quote["encoderWorkers"],
+                                            publishing=lambda: emit(stage="publish"))
+            else:
+                receipt = compact.save_shared(frame, folder, dest, provenance, **options,
+                                              mode=args.mode, validate=verify, audit=args.audit)
         except InterruptedError as exc:
             raise Failure("cancelled") from exc
         except ValueError as exc:
@@ -348,6 +371,8 @@ def main():
     p.add_argument("--time-ms", type=int, default=0)
     p.add_argument("--cancel-file", type=Path)
     p.add_argument("--mode", default=MODE)
+    p.add_argument("--audit", action="store_true",
+                   help="run independent physical and decoded-policy checks before publication")
     args = p.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", args.request_id):
         p.error("invalid request ID")

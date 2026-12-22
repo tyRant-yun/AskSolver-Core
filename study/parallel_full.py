@@ -103,6 +103,42 @@ def _quality(game, top, tree, ev, br):
                                             nashConvBb=gap, halfPct=gap*5000/game.pot)
 
 
+def write_groups(sink, t, ev, br, workers, load, progress, *, hashes=None):
+    """Bound outstanding banks and commit physical turns in deck order."""
+    encoder = Encoder(t, ev)
+    # Bound concurrent raw, dense, compressed and scratch buffers.
+    per_task = 4*(max(n for n, *_ in t.infos)+2*encoder.length) + 64*MIB
+    limit = min(workers, max(1, 3584*MIB // per_task))
+    index, pending = [], deque()
+    def consume():
+        group, future = pending.popleft()
+        sums, frames = future.result()
+        ev.sums += sums[0]
+        br.sums += sums[1]
+        for river, (data, fingerprint) in enumerate(frames):
+            sink.write(data)
+            index.append([group, river, len(data), fingerprint])
+        if progress:
+            progress(group)
+    prepared = perf_counter()
+    with ThreadPoolExecutor(limit) as pool:
+        for group in range(1, 50):
+            sink.check()
+            data = load(group)
+            if hashes is None:
+                future = pool.submit(encoder.evaluate, group, data)
+            else:
+                future = pool.submit(encoder.encode, group, data, hashes[group])
+            pending.append((group, future))
+            del future
+            del data
+            if len(pending) == limit:
+                consume()
+        while pending:
+            consume()
+    return index, limit, prepared
+
+
 def save(source, digest, output, *, workers, algorithm=None, progress=None, budget=Budget(),
          cancel=None):
     """Preserve S3 Full wire bytes. Always evaluate physical FP64 quality."""
@@ -132,32 +168,10 @@ def save(source, digest, output, *, workers, algorithm=None, progress=None, budg
         ev, br = Replay(g, t, top), Replay(g, t, top)
         expected = estimate(t, "full")
         with publish(output, "full", expected, budget, cancel) as sink:
-            encoder = Encoder(t, ev)
-            # Bound concurrent raw, dense, compressed and scratch buffers.
-            per_task = 4*(max(sizes)+2*encoder.length) + 64*MIB
-            limit = min(workers, max(1, 3584*MIB // per_task))
-            index, pending = [], deque()
-            def consume():
-                group, future = pending.popleft()
-                sums, frames = future.result()
-                ev.sums += sums[0]
-                br.sums += sums[1]
-                for river, (data, fingerprint) in enumerate(frames):
-                    sink.write(data)
-                    index.append([group, river, len(data), fingerprint])
-                if progress:
-                    progress(group)
-            prepared = perf_counter()
-            with ThreadPoolExecutor(limit) as pool:
-                for group in range(1, 50):
-                    sink.check()
-                    data = _read(fp, sizes[group])
-                    pending.append((group, pool.submit(encoder.encode, group, data, hashes[group])))
-                    del data
-                    if len(pending) == limit:
-                        consume()
-                while pending:
-                    consume()
+            def load(group):
+                return _read(fp, sizes[group])
+
+            index, limit, prepared = write_groups(sink, t, ev, br, workers, load, progress, hashes=hashes)
             _check(reader.file_identity(fp) == identity, "archive changed during evaluation")
             data, quality = _quality(g, top, t, ev, br)
             sink.write(data)

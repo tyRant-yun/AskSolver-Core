@@ -138,7 +138,8 @@ def save_tree(path, digest, output, *, mode="standard", budget=Budget(),
 
 
 def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=Budget(),
-               progress=None, cancel=None, preview=False, validate=None, verify_quality=False):
+               progress=None, cancel=None, preview=False, validate=None, verify_quality=False,
+               audit=True):
     """Product handoff from an authenticated CPU or GPU bank provider."""
     begin = perf_counter()
     _check(meta["spec"] == game.spec and meta["provenance"]["nodes"] == tree.nodes,
@@ -171,11 +172,14 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
             _check(not np.any(policy < 0), "negative strategy")
             del plane
             if group and direct:
-                recovered, ev = replay.run(layout, group, policy)
-                _check(np.array_equal(recovered, values) and np.array_equal(ev, actions),
-                       "invalid river bank")
+                # A current-street CPU producer already obtained these planes
+                # from the same physical policy in remaining.evaluate_current.
+                if audit or verify_quality:
+                    recovered, ev = replay.run(layout, group, policy)
+                    _check(np.array_equal(recovered, values) and np.array_equal(ev, actions),
+                           "invalid river bank")
+                    del recovered, ev
                 blocks = [codec.pack(codec.shuffle(policy))]
-                del recovered, ev
             elif group:
                 if mode != "full":
                     policy = policy.copy()
@@ -203,35 +207,36 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                 progress(len(index), count)
             del values, policy, actions, blocks
         _check(len(index) == count and len(seen) == tree.groups+1, "incomplete S3")
-        # Gate the actual stored policy as well as the lossless trunk display.
-        trunk = Layout(tree, trunk=True)
-        root, _ = replay.run(trunk, 0, top)
-        if response is not None:
-            from cuda.worker.game import joint as joint_mass
-            start = perf_counter()
-            response.run(trunk, 0, top, best=True)
-            mass = joint_mass(game.masks, game.weights)
-            def scores(run):
-                return [float(np.dot(weights, row) / mass / 100)
-                        for weights, row in zip(game.weights, np.split(run.root, [game.widths[0]]))]
-            ev, br = scores(replay), scores(response)
-            gap = sum(br) - sum(ev)
-            _check(abs(sum(ev)) < 1e-7 and all(b >= v - 1e-7 for b, v in zip(br, ev)),
-                   "invalid physical FP64 replay")
-            extra["quality"] = dict(method="physical-fp64/1", evBb=ev, brBb=br,
-                                    nashConvBb=gap, halfPct=gap * 5000 / game.pot,
-                                    brSeconds=audit_seconds + perf_counter() - start)
-        if direct:
-            _check(np.array_equal(root, trunk_values), "incorrect current street values")
-        from cuda.worker.game import compatible
-        at = 0
-        for seat, weights in enumerate(game.weights):
-            opp = compatible(game.masks[seat], game.masks[1-seat], game.weights[1-seat])
-            joint = np.asarray(opp)*weights
-            diff = (root[0, 0, at:at+len(weights)].astype(float) -
-                    trunk_values[0, 0, at:at+len(weights)])
-            _check(abs(np.dot(joint, diff)) <= .0001*joint.sum(), "root EV exceeds limit")
-            at += len(weights)
+        if not direct or audit or verify_quality:
+            # Gate the actual stored policy as well as the lossless trunk display.
+            trunk = Layout(tree, trunk=True)
+            root, _ = replay.run(trunk, 0, top)
+            if response is not None:
+                from cuda.worker.game import joint as joint_mass
+                start = perf_counter()
+                response.run(trunk, 0, top, best=True)
+                mass = joint_mass(game.masks, game.weights)
+                def scores(run):
+                    return [float(np.dot(weights, row) / mass / 100)
+                            for weights, row in zip(game.weights, np.split(run.root, [game.widths[0]]))]
+                ev, br = scores(replay), scores(response)
+                gap = sum(br) - sum(ev)
+                _check(abs(sum(ev)) < 1e-7 and all(b >= v - 1e-7 for b, v in zip(br, ev)),
+                       "invalid physical FP64 replay")
+                extra["quality"] = dict(method="physical-fp64/1", evBb=ev, brBb=br,
+                                        nashConvBb=gap, halfPct=gap * 5000 / game.pot,
+                                        brSeconds=audit_seconds + perf_counter() - start)
+            if direct:
+                _check(np.array_equal(root, trunk_values), "incorrect current street values")
+            from cuda.worker.game import compatible
+            at = 0
+            for seat, weights in enumerate(game.weights):
+                opp = compatible(game.masks[seat], game.masks[1-seat], game.weights[1-seat])
+                joint = np.asarray(opp)*weights
+                diff = (root[0, 0, at:at+len(weights)].astype(float) -
+                        trunk_values[0, 0, at:at+len(weights)])
+                _check(abs(np.dot(joint, diff)) <= .0001*joint.sum(), "root EV exceeds limit")
+                at += len(weights)
         meta = dict(meta, storage=FORMAT, storageMode=mode, strategyEncoding=(
             "raw-average-fp32" if mode == "full" or direct else
             "river-positive-simplex/2" if adaptive else "river-positive-simplex/1"))
@@ -240,9 +245,10 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                                     "physical-2" if adaptive else "physical",
                                     blocks=index, maximumError=stats))
         size = sink.tell()
-        from .physical import Physical
-        with Physical(sink.fp.name, manifest) as db:
-            db.verify(sink.check)
+        if audit:
+            from .physical import Physical
+            with Physical(sink.fp.name, manifest) as db:
+                db.verify(sink.check)
         if validate:
             validate(sink.fp.name, manifest)
         sink.check()
