@@ -40,7 +40,8 @@ def write_manifest(fp, data):
     return digest.hex()
 
 
-def metadata(fp, expected):
+def _manifest(fp, expected):
+    """Verify the envelope. Callers must authenticate every bank before use."""
     end = fp.seek(0, 2)
     check(end >= FOOTER_BYTES, "missing commit footer")
     footer_start = end - FOOTER_BYTES
@@ -89,7 +90,12 @@ def metadata(fp, expected):
         t.layouts(game.masks, game.cards)
     fp.seek(0)
     check(len(m["banks"]) == 1 + len(game.cards), "missing banks")
-    for count, checksum in zip(bank_sizes(t), m["banks"], strict=True):
+    return game, t, dict(**summary, manifestSha256=digest.hex(), archiveBytes=end), m["banks"]
+
+
+def metadata(fp, expected):
+    game, t, summary, banks = _manifest(fp, expected)
+    for count, checksum in zip(bank_sizes(t), banks, strict=True):
         h = sha256()
         left = 4 * count
         while left:
@@ -98,7 +104,7 @@ def metadata(fp, expected):
             h.update(buf)
             left -= len(buf)
         check(h.hexdigest() == checksum, "bank checksum mismatch")
-    return game, t, dict(**summary, manifestSha256=digest.hex(), archiveBytes=end)
+    return game, t, summary
 
 
 def strategy(fp, t, bases, group, i, n):

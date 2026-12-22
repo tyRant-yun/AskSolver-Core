@@ -102,7 +102,7 @@ int valid_bank(const float *raw, int count, int rounds) {
 }
 
 // Expand each E6M9 lane once. With no scatter runs the bank is physical.
-// Runs are [destination, source, permutation start, pitch, action count].
+// Runs are [destination, source, permutation start, physical pitch, action count, stored pitch].
 extern "C" __declspec(dllexport)
 int expand_average(float *out, const uint16_t *codes, const float *decode,
                    int size, int stored, const uint32_t *runs, int count,
@@ -113,18 +113,18 @@ int expand_average(float *out, const uint16_t *codes, const float *decode,
         return 1;
     }
     size_t written = 0;
-    for (int j=0; j<count; ++j, runs+=5) {
-        size_t dst=runs[0], src=runs[1], start=runs[2], width=runs[3], n=runs[4];
-        if (dst+n*width > unsigned(size) || src+n*width > unsigned(stored)
+    for (int j=0; j<count; ++j, runs+=6) {
+        size_t dst=runs[0], src=runs[1], start=runs[2], width=runs[3], n=runs[4], pitch=runs[5];
+        if (dst+n*width > unsigned(size) || src+n*pitch > unsigned(stored)
             || start+width > unsigned(available)) return 0;
         for (size_t a=0; a<n; ++a) {
             for (size_t i=0; i<width; ++i) {
                 unsigned pos=order[start+i];
-                if (pos>=width) return 0;
+                if (pos>=pitch) return 0;
                 out[dst+i]=decode[codes[src+pos]];
             }
             dst+=width;
-            src+=width;
+            src+=pitch;
         }
         written+=n*width;
     }

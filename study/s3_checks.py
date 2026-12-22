@@ -40,6 +40,48 @@ class Study3(unittest.TestCase):
                             sink.write(b"end")
                 self.assertFalse(list(self.folder.iterdir()))
 
+    def test_parallel_full(self):
+        src = self.folder/"x.rlp"
+        digest = fixture(src, spot("jam"))
+        baseline = self.folder/"scalar.rls"
+        original = stream.produce(src, digest, baseline, mode="full", verify_quality=True)
+        for workers in (1, 4):
+            dst = self.folder/f"p{workers}.rls"
+            progress = []
+            receipt = stream.produce(src, digest, dst, workers=workers, mode="full",
+                                     fast_full=True, progress=progress.append)
+            self.assertEqual(progress, list(range(1, 50)) + [0])
+            self.assertEqual(original["manifestSha256"], receipt["manifestSha256"])
+            self.assertEqual(baseline.read_bytes(), dst.read_bytes())
+            for key in ("evBb", "brBb", "halfPct"):
+                self.assertEqual(receipt["quality"][key], original["quality"][key])
+        progress = []
+        job = self.folder/"job.rls"
+        storage.save_once(src, digest, job, mode="full", fast_full=True,
+                          progress=lambda i, n: progress.append((i, n)))
+        self.assertEqual(progress[-1], (2402, 2402))
+        self.assertEqual(job.read_bytes(), baseline.read_bytes())
+        self.assertTrue(storage.save_once(src, digest, job, mode="full", fast_full=True)["reused"])
+        dest = self.folder/"missing.rls"
+        with self.assertRaises(ValueError):
+            stream.produce(src, digest, dest, fast_full=True)
+        with self.assertRaises(InterruptedError):
+            stream.produce(src, digest, dest, mode="full", fast_full=True,
+                           cancel=lambda: True)
+        with self.assertRaisesRegex(ValueError, "study byte limit"):
+            stream.produce(src, digest, dest, mode="full", fast_full=True,
+                           budget=Budget(study_bytes=1))
+        with src.open("r+b") as fp:
+            fp.seek(1024)
+            x = fp.read(1)
+            fp.seek(1024)
+            fp.write(bytes([x[0]^1]))
+        with self.assertRaisesRegex(ValueError, "bank checksum mismatch"):
+            stream.produce(src, digest, dest, mode="full", fast_full=True)
+        self.assertFalse(dest.exists())
+        self.assertFalse(list(self.folder.glob("*.partial")))
+        self.assertFalse((self.folder/".study-save.lock").exists())
+
     def test_s1_and_limits(self):
         source = self.folder / "one"
         dest = self.folder / "two"

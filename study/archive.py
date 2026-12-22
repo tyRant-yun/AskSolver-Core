@@ -116,7 +116,18 @@ def source(path, digest, algorithm=None):
 
 
 def save_tree(path, digest, output, *, mode="standard", budget=Budget(),
-              algorithm=None, progress=None, cancel=None, preview=False, verify_quality=False):
+              algorithm=None, progress=None, cancel=None, preview=False, verify_quality=False,
+              fast_full=False, workers=4):
+    if fast_full and mode != "full":
+        raise ValueError("--fast-full requires --storage full")
+    if fast_full and not preview:
+        from .parallel_full import save
+
+        def done(group):
+            progress(group*49 if group else 2402, 2402)
+
+        return save(path, digest, output, workers=workers, algorithm=algorithm, budget=budget,
+                    progress=done if progress else None, cancel=cancel)
     begin = perf_counter()
     with source(path, digest, algorithm) as inputs:
         result = save_banks(output, *inputs, mode=mode, budget=budget, progress=progress,

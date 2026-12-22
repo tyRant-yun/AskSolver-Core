@@ -35,6 +35,12 @@ Solver 负责选择 E6M9、精确花色同构、兼容的 G6 和融合传播路�
   固定代表转牌后再检查花色对称性。每个河牌等价类只更新一份表，按手牌反向置换
   汇总全部 48 个发牌分支，每席完成后同步同构转牌策略。`riverMapping` 为
   `exact-suits/1`，`riverGroups` 为所有代表转牌下实际保留的河牌数之和。
+- `--hand-iso` 需要 `--river-iso`，标识为 `riverHandMapping=exact-suits-compact-reach/1`。
+  固定翻牌、代表转牌和对应河牌，只有仍保持双方逐组合原始权重的花色置换才能共享私牌槽。
+  物理手牌的到达概率独立传播。只在河牌的代表手牌更新遗憾和累计量，其他手牌从同一槽读取。
+  河牌机会节点按物理顺序映射发牌和私牌，写档时按源行宽展开全部合法手牌。
+  到达缓冲按实际需要写入的行分配，翻牌前缀和各批子树保持分离。该选项不改变发牌概率、
+  折扣或 RLP 物理布局。新档需要识别此标识的读取器。
 - `trainingLayout` 的版本为 `resident-dcfr-layout/1`。其中 `turnMapping`、`turnGroups`、
   `turnRiverStorage` 描述映射和编码。`residentTableBytes` 等于求解回执的 `gpu.state_bytes`。
   `fp32TableBytes` 始终表示全物理双表基准，`trainingLayout.physicalPolicyBytes` 为其一半。

@@ -47,10 +47,14 @@ class Decoder:
                 n = len(order)
                 if not n:
                     continue
-                check(np.array_equal(np.sort(order), np.arange(n)), "bad blocker permutation")
+                pitch = int(order.max())+1
+                check((pitch == n or hasattr(self.train, "writers")) and
+                      np.array_equal(np.unique(order), np.arange(pitch)), "bad blocker permutation")
                 a, b = self.slots[s][target], self.slots[s][source]
                 check(np.array_equal(a[:, 1], b[:, 1]), "river action mismatch")
-                rows = np.empty((len(a), 5), dtype="<u4")
+                check(np.all((right[b[:, 0], 1] & 65535) == pitch), "bad source pitch")
+                rows = np.empty((len(a), 6), dtype="<u4")
+                rows[:, 5] = pitch
                 rows[:, 0], rows[:, 1] = left[a[:, 0], 0], right[b[:, 0], 0]
                 rows[:, 2], rows[:, 3], rows[:, 4] = offset, n, a[:, 1]
                 runs.append(rows)

@@ -39,6 +39,35 @@ class FastTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             layout.prepare(game, Tree(game), True, True, g6=True, river_iso=True)
 
+    def test_private_orbits_and_writer_uniqueness(self):
+        for board in (["2s", "7s", "Jh"], ["2s", "7s", "Js"]):
+            spec = fixture()
+            spec["board"] = board
+            if len(set(c[1] for c in board)) == 1:
+                spec["ranges"][0]["AhKh"] = .6
+                spec["ranges"][1]["AhQh"] = .7
+            g = Game(spec)
+            t = layout.prepare(g, Tree(g), True, True, True, True, True, True, True)
+            old = layout.prepare(g, Tree(g), True, True, True, True, True, True)
+            self.assertLess(t.state, old.state)
+            self.assertLess(t.reach_words, old.reach_words)
+            for k, (skip, gpu) in t.rivers.items():
+                for s, width in enumerate(g.widths):
+                    writer = t.writers[k, s]
+                    device, lookup, _, _ = gpu[s]
+                    for i in range(48):
+                        start = (i+1)*width
+                        ids = [x for x in writer[start:start+width] if x != 65535]
+                        self.assertEqual(ids, list(range(len(ids))))
+                        for h in range(width):
+                            code = lookup[i*width+h]
+                            target = (1+(code >> 16))*width + (code & 65535)
+                            self.assertEqual(t.infos[k][3][s][start+h], writer[target])
+                            if i not in skip:
+                                self.assertEqual(device[start+h], writer[target])
+        with self.assertRaises(ValueError):
+            layout.prepare(g, Tree(g), True, True, g6=True, fused=True, hand_iso=True)
+
     @unittest.skipUnless(os.getenv("RUN_CUDA") == "1", "requires CUDA")
     def test_unraked_showdown(self):
         import numpy as np
@@ -92,7 +121,7 @@ class FastTests(unittest.TestCase):
             (p/"game.json").write_text(json.dumps(spec))
             flags = ["--dcfr", "--turn-iso", "--e6m9", "--g6"]
             for i, extra in enumerate(([], ["--fused-reach"], ["--fast-export"],
-                                       ["--river-iso"], ["--frontier-batches"])):
+                                       ["--river-iso"], ["--frontier-batches"], ["--hand-iso"])):
                 flags += extra
                 out = p/f"{i}.rlp"
                 r = subprocess.run([sys.executable, "-B", HERE/"worker.py", "solve",
@@ -103,7 +132,7 @@ class FastTests(unittest.TestCase):
                 if i in (1, 2, 4):
                     self.assertEqual(data, prev)
                 prev = data
-                if i in (2, 4):
+                if i in (2, 4, 5):
                     dst = out.with_suffix(".rls")
                     study = stream.produce(out, row["manifestSha256"], dst, mode="full", verify_quality=True)
                     self.assertTrue(study["quality"])

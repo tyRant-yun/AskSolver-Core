@@ -180,6 +180,8 @@ class Solver:
         self.reg.append(d.zeros(tree.units[0]))
         self.avg.append(d.zeros(tree.units[0]))
         self.lookup = [((), ())]
+        self.writer_maps = {(s, k+1): e.upload(x.tobytes())
+                            for (k, s), x in getattr(tree, "writers", {}).items()}
         self.river_maps = {}
         for n, _, index, inverse in tree.infos:
             k = len(self.lookup)-1
@@ -292,7 +294,7 @@ class Solver:
             from river_fast import routes, parent_row
             if key not in cache:
                 cache["routes", key] = routes(t, nodes, start, pad, frontier, s)
-            own_src, opp_src, needed = cache["routes", key]
+            own_src, opp_src, needed, own_dst = cache["routes", key]
         if key not in cache:
             levels = {}
             edges, up, kids = [], [], []
@@ -314,9 +316,9 @@ class Solver:
                 if fused:
                     children = [j + pad for _, j in n.edges]
                     if mine:
-                        parent_row(ow, own_src[i], children, slot, a, needed)
+                        parent_row(ow, own_src[i], children, slot, a, needed, own_dst)
                     else:
-                        parent_row(fw, opp_src.get(i, i), children, slot, b)
+                        parent_row(fw, opp_src.get(i, i), children, slot, b, dest=opp_src)
                     for j in children:
                         edges.extend((j*a, own_src[i]*a if mine else 0))
                     continue
@@ -371,6 +373,8 @@ class Solver:
         def chance(rows):
             if not rows:
                 return
+            if fused:
+                rows = [(i, opp_src.get(j, j), card) for i, j, card in rows]
             desc = e.upload(ints(x for triple in rows for x in triple))
             jobs(
                 fw, e.forward_cards, b, len(rows), desc, 3, lambda q: (opp, v, q, U(b))
