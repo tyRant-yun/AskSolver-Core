@@ -13,35 +13,53 @@ impl Cell for f32 {
         1.
     }
 }
-impl Cell for u16 {
-    #[inline(always)]
-    fn read<const R: bool>(self) -> f32 {
-        if R {
-            self as i16 as f32
-        } else {
-            self as f32
+macro_rules! packed {
+    ($word:ty, $signed:ty) => {
+        impl Cell for $word {
+            #[inline(always)]
+            fn read<const R: bool>(self) -> f32 {
+                if R {
+                    self as $signed as f32
+                } else {
+                    self as f32
+                }
+            }
+            #[inline]
+            fn store<const R: bool>(dst: &mut [Self], src: &[f32]) -> f32 {
+                // Positive float bit patterns are ordered by unsigned magnitude.
+                let bits = src.iter().fold(0u32, |m, v| m.max(v.abs().to_bits()));
+                let peak = f32::from_bits(bits);
+                assert!(peak.is_finite());
+                let levels = if R {
+                    <$signed>::MAX as f32
+                } else {
+                    <$word>::MAX as f32
+                };
+                if peak == 0. {
+                    dst.fill(0);
+                    return 0.;
+                }
+                let scale = (peak / levels).max(f32::MIN_POSITIVE * 16.);
+                let inv = scale.recip();
+                // In this binade the spacing is one. Round to nearest even and
+                // retain the low bits (signed for regret, unsigned for average).
+                for (d, &v) in dst.iter_mut().zip(src) {
+                    *d = (12582912.0 + v * inv).to_bits() as $word;
+                }
+                scale
+            }
         }
-    }
-    #[inline]
-    fn store<const R: bool>(dst: &mut [Self], src: &[f32]) -> f32 {
-        // Positive float bit patterns are ordered by unsigned magnitude.
-        let bits = src.iter().fold(0u32, |m, v| m.max(v.abs().to_bits()));
-        let peak = f32::from_bits(bits);
-        assert!(peak.is_finite());
-        let levels = if R { 32767. } else { 65535. };
-        if peak == 0. {
-            dst.fill(0);
-            return 0.;
-        }
-        let scale = (peak / levels).max(f32::MIN_POSITIVE * 16.);
-        let inv = scale.recip();
-        // In this binade the spacing is one. Round to nearest even and
-        // retain the low 16 bits (signed for regret, unsigned for average).
-        for (d, &v) in dst.iter_mut().zip(src) {
-            *d = (12582912.0 + v * inv).to_bits() as u16;
-        }
-        scale
-    }
+    };
+}
+packed!(u8, i8);
+packed!(u16, i16);
+
+fn zeroed<T: Copy + Default>(n: usize) -> Result<Vec<T>, String> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(n)
+        .map_err(|_| "memory-limit: cannot reserve resident bank")?;
+    v.resize(n, T::default());
+    Ok(v)
 }
 pub(super) struct Bank<T> {
     pub regret: Vec<T>,
@@ -49,12 +67,12 @@ pub(super) struct Bank<T> {
     pub scales: Vec<[f32; 2]>,
 }
 impl<T: Cell> Bank<T> {
-    pub fn new(count: super::Count) -> Self {
-        Self {
-            regret: vec![T::default(); count.cells],
-            average: vec![T::default(); count.cells],
-            scales: vec![[0.; 2]; count.rows],
-        }
+    pub fn new(count: super::Count) -> Result<Self, String> {
+        Ok(Self {
+            regret: zeroed(count.cells)?,
+            average: zeroed(count.cells)?,
+            scales: zeroed(count.rows)?,
+        })
     }
     pub fn cursor(&mut self) -> Cursor<'_, T> {
         Cursor {

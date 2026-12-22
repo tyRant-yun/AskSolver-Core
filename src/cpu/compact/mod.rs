@@ -18,6 +18,35 @@ use plan::{Board, Count, Op};
 use std::sync::Mutex;
 use walk::{Pass, Stage};
 
+/// Keep the compact census topology bound separate from resident memory.
+pub const MAX_PUBLIC_NODES: usize = 100_000_000;
+pub const V1_PUBLIC_NODES: usize = 8_000_000;
+fn replay_bytes(model: &FlopTree) -> usize {
+    // Expanded reference arena, reverse index, deal maps and evaluator cache.
+    model.expanded_nodes * 256 + (192 << 20)
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Precision {
+    Packed8,
+    Packed16,
+    Float32,
+}
+impl Precision {
+    fn legacy(packed: bool) -> Self {
+        if packed {
+            Self::Packed16
+        } else {
+            Self::Float32
+        }
+    }
+    fn pair_bytes(self) -> usize {
+        match self {
+            Self::Packed8 => 2,
+            Self::Packed16 => 4,
+            Self::Float32 => 8,
+        }
+    }
+}
 type Hand = (Combo, f64);
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
@@ -71,7 +100,10 @@ impl<'m> Layout<'m> {
         threads: usize,
         iso: bool,
     ) -> Result<Self, String> {
-        if usize::BITS < 64 || !(1..=64).contains(&threads) || model.expanded_nodes > 8_000_000 {
+        if usize::BITS < 64
+            || !(1..=64).contains(&threads)
+            || model.expanded_nodes > MAX_PUBLIC_NODES
+        {
             return Err("compact CPU worker or public node bound exceeded".into());
         }
         let ban = model.board().iter().fold(0, |m, c| m | (1u64 << c));
@@ -111,16 +143,34 @@ impl<'m> Layout<'m> {
         });
         let board = Board::root(model.board(), &raw, iso);
         let (op, turns) = plan::program(model)?;
-        let mut root = Count::default();
-        op.count(&board, &mut root, 0);
+        let shape = op.shape();
+        let root = shape.count(board.width(), [0; 2], 0);
+        let mut ops = shape.ops;
+        let by_turn: Vec<_> = board
+            .deals
+            .iter()
+            .map(|t| {
+                let mut sums = [0usize; 2];
+                for r in &t.deals {
+                    let [x, y] = r.width();
+                    sums[0] += x;
+                    sums[1] += y;
+                }
+                (t.width(), sums, t.deals.len())
+            })
+            .collect();
         let mut cells = root.cells;
         let mut scale_rows = root.rows;
         let mut sizes = vec![];
+        sizes
+            .try_reserve_exact(turns.len() * by_turn.len())
+            .map_err(|_| "memory-limit: turn job index")?;
         let mut workspace = 0;
         for branch in &turns {
-            for turn in &board.deals {
-                let mut c = Count::default();
-                branch.count(turn, &mut c, 0);
+            let shape = branch.shape();
+            ops += shape.ops;
+            for &(width, rivers, deals) in &by_turn {
+                let c = shape.count(width, rivers, deals);
                 workspace = workspace.max(c.scratch);
                 cells += c.cells;
                 scale_rows += c.rows;
@@ -144,7 +194,9 @@ impl<'m> Layout<'m> {
             + deal_slots * 28
             + threads * ((2 << 20) + 4 * (workspace + slots))
             + 4 * (root.scratch + (sizes.len() + turns.len() + 8) * slots)
-            + sizes.len() * 512;
+            // Job metadata plus page rounding for the three bank buffers.
+            + sizes.len() * (512 + 3 * 4096)
+            + ops * 96;
         Ok(Self {
             model,
             plan: Plan {
@@ -164,22 +216,33 @@ impl<'m> Layout<'m> {
         })
     }
     pub fn bytes(&self, compressed: bool) -> usize {
-        self.cells * if compressed { 4 } else { 8 } + self.scale_rows * 8 + self.plan_bytes
+        self.resident_bytes(Precision::legacy(compressed))
+    }
+    pub fn resident_bytes(&self, kind: Precision) -> usize {
+        self.cells * kind.pair_bytes() + self.scale_rows * 8 + self.plan_bytes
+    }
+    pub fn replay_bytes(&self) -> usize {
+        replay_bytes(self.model)
     }
     pub fn deals(&self) -> (usize, usize) {
         let v = &self.plan.board.deals;
         (v.len(), v.iter().map(|b| b.deals.len()).sum())
     }
     pub fn allocate(self, compressed: bool, budget: usize) -> Result<Solver<'m>, String> {
-        if self.bytes(compressed) > budget {
+        self.allocate_precision(Precision::legacy(compressed), budget)
+    }
+    pub fn allocate_precision(self, kind: Precision, budget: usize) -> Result<Solver<'m>, String> {
+        if self.resident_bytes(kind) > budget {
             return Err("memory-limit: resident layout exceeds budget".into());
         }
-        let storage = if compressed {
-            Storage::Compact(Kernel::<u16>::new(&self))
-        } else {
-            Storage::Float(Kernel::<f32>::new(&self))
+        let replay_admitted = self.resident_bytes(kind) + self.replay_bytes() <= budget;
+        let storage = match kind {
+            Precision::Packed8 => Storage::Byte(Kernel::<u8>::new(&self)?),
+            Precision::Packed16 => Storage::Compact(Kernel::<u16>::new(&self)?),
+            Precision::Float32 => Storage::Float(Kernel::<f32>::new(&self)?),
         };
         Ok(Solver {
+            replay_admitted,
             model: self.model,
             plan: self.plan,
             storage,
@@ -188,10 +251,12 @@ impl<'m> Layout<'m> {
     }
 }
 enum Storage {
+    Byte(Kernel<u8>),
     Compact(Kernel<u16>),
     Float(Kernel<f32>),
 }
 pub struct Solver<'m> {
+    replay_admitted: bool,
     model: &'m FlopTree,
     plan: Plan,
     storage: Storage,
@@ -201,6 +266,7 @@ impl Solver<'_> {
     fn pass(&mut self, seat: usize, mode: Mode) -> f64 {
         let d = Discount::at(self.rounds);
         match &mut self.storage {
+            Storage::Byte(k) => k.pass(&self.plan, seat, mode, d),
             Storage::Compact(k) => k.pass(&self.plan, seat, mode, d),
             Storage::Float(k) => k.pass(&self.plan, seat, mode, d),
         }
@@ -220,24 +286,26 @@ impl Solver<'_> {
 }
 
 impl<T: Cell> Kernel<T> {
-    fn new(l: &Layout) -> Self {
+    fn new(l: &Layout) -> Result<Self, String> {
         let width = l.plan.board.width();
         let size = width[0].max(width[1]);
         let pair = || width.map(|n| vec![0.; n]);
         let nt = l.plan.board.deals.len();
-        Self {
-            flop: Bank::new(l.root),
+        Ok(Self {
+            flop: Bank::new(l.root)?,
             jobs: l
                 .sizes
                 .iter()
                 .enumerate()
-                .map(|(i, &count)| Job {
-                    branch: i / nt,
-                    deal: i % nt,
-                    bank: Bank::new(count),
-                    result: vec![0.; size],
+                .map(|(i, &count)| {
+                    Ok(Job {
+                        branch: i / nt,
+                        deal: i % nt,
+                        bank: Bank::new(count)?,
+                        result: vec![0.; size],
+                    })
                 })
-                .collect(),
+                .collect::<Result<_, String>>()?,
             workers: (0..l.threads)
                 .map(|_| Worker {
                     pair: pair(),
@@ -253,7 +321,7 @@ impl<T: Cell> Kernel<T> {
                 .map(|r| r.iter().map(|w| *w as f32).collect()),
             ones: vec![1.; size],
             out: vec![0.; size],
-        }
+        })
     }
     fn pass(&mut self, plan: &Plan, hero: usize, mode: Mode, discount: Discount) -> f64 {
         let mut reach = self.reach.each_ref().map(Vec::as_slice);

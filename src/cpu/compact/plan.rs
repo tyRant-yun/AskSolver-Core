@@ -64,28 +64,45 @@ pub(super) struct Count {
     pub rows: usize,
     pub scratch: usize,
 }
+// Board-independent counts, linear in the action template instead of
+// walking every physical runout at every river decision during admission.
+#[derive(Default)]
+pub(super) struct Shape {
+    actions: [[usize; 2]; 2],
+    rows: [usize; 2],
+    scratch: usize,
+    pub ops: usize,
+}
 impl Op {
-    pub fn count(&self, board: &Board, out: &mut Count, depth: usize) {
-        let h = board.width();
+    pub fn shape(&self) -> Shape {
+        let mut out = Shape::default();
+        self.measure(&mut out, 0, 0);
+        out
+    }
+    fn measure(&self, out: &mut Shape, street: usize, depth: usize) {
+        out.ops += 1;
+        out.scratch = out.scratch.max(depth);
         match self {
             Self::Act(p, kids) => {
-                let n = kids.len();
-                out.cells += n * h[*p];
-                out.rows += 1;
-                let next = depth + scratch(n, h[0].max(h[1]));
-                out.scratch = out.scratch.max(next);
+                out.actions[street][*p] += kids.len();
+                out.rows[street] += 1;
                 for child in kids {
-                    child.count(board, out, next);
+                    child.measure(out, street, depth + scratch(kids.len(), 1));
                 }
             }
-            Self::River(op) => {
-                let next = depth + 2 * (h[0] + h[1]);
-                out.scratch = out.scratch.max(next);
-                for r in &board.deals {
-                    op.count(r, out, next);
-                }
-            }
+            // The two reach vectors and one value vector fit in 3 widths.
+            Self::River(op) => op.measure(out, 1, depth + 3),
             _ => {}
+        }
+    }
+}
+impl Shape {
+    pub fn count(&self, width: [usize; 2], rivers: [usize; 2], deals: usize) -> Count {
+        let dot = |[a, b]: [usize; 2], [x, y]: [usize; 2]| a * x + b * y;
+        Count {
+            cells: dot(self.actions[0], width) + dot(self.actions[1], rivers),
+            rows: self.rows[0] + deals * self.rows[1],
+            scratch: self.scratch * width[0].max(width[1]),
         }
     }
 }

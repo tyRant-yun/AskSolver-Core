@@ -182,3 +182,65 @@ fn showdown_sweep_matches_physical_pairs() {
         }
     }
 }
+
+#[test]
+fn aggregate_counts_match_physical_census_past_v1() {
+    use crate::flop_factored_train::diagnose_compact_capacity;
+    let sizes = vec![2000, 3300, 5000, 6600, 7500, 10000];
+    let r = Rules {
+        pot: 2000,
+        stacks: [9000; 2],
+        minimum: 1,
+        raise_cap: 0,
+        bets: [sizes.clone(), sizes],
+        raises: [vec![], vec![]],
+    };
+    let b = ["Jh", "9d", "2d"].map(|v| card(v).unwrap());
+    assert!(FlopTree::build(b, &r, &r, &r, V1_PUBLIC_NODES).is_err());
+    let m = FlopTree::build(b, &r, &r, &r, MAX_PUBLIC_NODES).unwrap();
+    assert_eq!(m.expanded_nodes, 12_083_586);
+    let h = fixture();
+    let ranges = h.each_ref().map(Vec::as_slice);
+    let census = diagnose_compact_capacity(&m, ranges).unwrap().totals;
+    let full = Layout::build(&m, ranges, 1, false).unwrap();
+    assert_eq!(full.cells, census.live_action_slots);
+    let iso = Layout::build(&m, ranges, 1, true).unwrap();
+    assert!(iso.cells < full.cells);
+    let byte = iso.resident_bytes(Precision::Packed8);
+    assert_eq!(iso.bytes(true) - byte, 2 * iso.cells);
+    assert!(iso.replay_bytes() > 2usize << 30);
+    assert!(iso
+        .allocate_precision(Precision::Packed8, byte - 1)
+        .is_err());
+}
+
+#[test]
+fn byte_banks_replay_and_preserve_signed_endpoints() {
+    let mut coded = [0_u8; 5];
+    let values = [-127., -1., 0., 1., 127.];
+    let scale = u8::store::<true>(&mut coded, &values);
+    assert_eq!(coded.map(|v| v.read::<true>() * scale), values);
+    let values = [0., 1., 127., 128., 255.];
+    let scale = u8::store::<false>(&mut coded, &values);
+    assert_eq!(coded.map(|v| v.read::<false>() * scale), values);
+    let m = game(380);
+    let h = fixture();
+    let mut previous = None;
+    for threads in [1, 3] {
+        let l = Layout::build(&m, h.each_ref().map(Vec::as_slice), threads, true).unwrap();
+        let mut solver = l.allocate_precision(Precision::Packed8, 512 << 20).unwrap();
+        for _ in 0..7 {
+            solver.step();
+        }
+        let (e, b) = solver.evaluate();
+        let (e64, b64) = solver.audit_physical().unwrap();
+        for i in 0..2 {
+            assert!((e[i] - e64[i]).abs() < 0.002);
+            assert!((b[i] - b64[i]).abs() < 0.002);
+        }
+        if let Some(pair) = previous {
+            assert_eq!(pair, (e, b));
+        }
+        previous = Some((e, b));
+    }
+}

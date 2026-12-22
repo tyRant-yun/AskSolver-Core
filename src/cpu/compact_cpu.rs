@@ -2,13 +2,33 @@
 #[allow(dead_code)]
 mod flop_capacity_stdin;
 mod native_memory;
-use riverline_river_cpu::{compact::Layout, flop_factored_train::diagnose_compact_capacity};
+use riverline_river_cpu::{
+    compact::{Layout, Precision, MAX_PUBLIC_NODES, V1_PUBLIC_NODES},
+    flop_factored_train::diagnose_compact_capacity,
+};
 use std::time::Instant;
+const MIB: usize = 1 << 20;
+fn headroom(free: usize, commit: usize, requested: usize) -> (usize, &'static str) {
+    // Keep physical pages for the interactive desktop and separate commit slack.
+    let ram = free.saturating_sub((free / 8).max(768 * MIB));
+    let virtual_limit = commit.saturating_sub((commit / 8).max(1024 * MIB));
+    let (limit, reason) = if requested <= ram.min(virtual_limit) {
+        (requested, "requested")
+    } else if ram <= virtual_limit {
+        (ram, "ram")
+    } else {
+        (virtual_limit, "commit")
+    };
+    (limit & !65535, reason)
+}
 fn main() -> Result<(), String> {
     let start = Instant::now();
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let [version, store, threads, rounds, budget, symmetry] = args.as_slice() else {
-        return Err("expected (v1|verify-v1) (16|32) threads rounds MiB (iso|full)".into());
+        return Err(
+            "expected (v1|verify-v1|v2|verify-v2) (8|16|32) threads rounds (MiB|auto) (iso|full)"
+                .into(),
+        );
     };
     let parse = |s: &str, lo, hi| {
         s.parse::<usize>()
@@ -25,51 +45,85 @@ fn main() -> Result<(), String> {
             .min(64),
     )?;
     let rounds = parse(rounds, 0, 1000)?;
-    let budget = parse(budget, 256, 4096)? << 20;
-    let packed = match store.as_str() {
-        "16" => true,
-        "32" => false,
-        _ => return Err("invalid storage".into()),
+    let dynamic = matches!(version.as_str(), "v2" | "verify-v2");
+    let requested = match budget.as_str() {
+        "auto" if dynamic => usize::MAX,
+        _ => parse(budget, 256, if dynamic { usize::MAX >> 20 } else { 4096 })? << 20,
+    };
+    let kind = match store.as_str() {
+        "8" if dynamic => Precision::Packed8,
+        "16" => Precision::Packed16,
+        "32" => Precision::Float32,
+        _ => return Err("invalid storage for protocol".into()),
     };
     let iso = match symmetry.as_str() {
         "iso" => true,
         "full" => false,
         _ => return Err("invalid symmetry mode".into()),
     };
-    let review = version == "verify-v1";
-    if version != "v1" && !review {
+    let review = matches!(version.as_str(), "verify-v1" | "verify-v2");
+    if !dynamic && !review && version != "v1" {
         return Err("invalid version".into());
     }
-    let available = native_memory::Limit::available()?;
-    // Windows rounds job commit limits to pages. Always round down first.
-    let budget = budget.min(available.saturating_sub((available / 4).max(512 << 20))) & !65535;
-    if budget < 256 << 20 {
-        return Err("insufficient free RAM or commit headroom".into());
+    let (free, commit) = native_memory::Limit::available()?;
+    let available = free.min(commit);
+    let (initial, reason) = if dynamic {
+        headroom(free, commit, requested)
+    } else {
+        (
+            requested.min(available.saturating_sub((available / 4).max(512 * MIB))) & !65535,
+            "v1",
+        )
+    };
+    if initial < 256 * MIB {
+        return Err(format!(
+            "memory-limit: {reason} free={free} commit={commit} budget={initial}"
+        ));
     }
-    let _guard = native_memory::Limit::install(budget)?;
+    let _guard = native_memory::Limit::install(initial)?;
+    let node_limit = if dynamic {
+        MAX_PUBLIC_NODES
+    } else {
+        V1_PUBLIC_NODES
+    };
     let fields = flop_capacity_stdin::fields(std::io::stdin().lock())?;
     let (model, h) =
-        flop_capacity_stdin::build_input(&fields, 8_000_000, "invalid amount", "invalid range")?;
+        flop_capacity_stdin::build_input(&fields, node_limit, "invalid amount", "invalid range")?;
     let ranges = [h[0].as_slice(), h[1].as_slice()];
     let total = diagnose_compact_capacity(&model, ranges)?
         .totals
         .live_action_slots;
     let layout = Layout::build(&model, ranges, threads, iso)?;
     let (turns, rivers) = layout.deals();
-    let extra = if review {
-        model.expanded_nodes * 256 + (192 << 20)
+    let extra = if review { layout.replay_bytes() } else { 0 };
+    let resident = layout.resident_bytes(kind);
+    let required = resident + extra;
+    let (recheck_free, recheck_commit) = native_memory::Limit::available()?;
+    let (budget, bound) = if dynamic {
+        let (now, cause) = headroom(recheck_free, recheck_commit, requested);
+        if now < initial {
+            (now, cause)
+        } else {
+            (initial, reason)
+        }
     } else {
-        0
+        (initial, reason)
     };
-    let required = layout.bytes(packed) + extra;
-    println!("compact/1 bits={store} threads={threads} nodes={} full_cells={total} cells={} turns={turns} rivers={rivers} required={required} budget={budget} plan_s={:.6}",model.expanded_nodes,layout.cells,start.elapsed().as_secs_f64());
+    let elapsed = start.elapsed().as_secs_f64();
+    if dynamic {
+        println!("compact/2 bits={store} threads={threads} nodes={} oop={} ip={} full_cells={total} cells={} decisions={} turns={turns} rivers={rivers} banks={} workspace={} replay={extra} required={required} budget={budget} free={free} commit={commit} recheck_free={recheck_free} recheck_commit={recheck_commit} bound={bound} admitted={} plan_s={elapsed:.6}",model.expanded_nodes,h[0].len(),h[1].len(),layout.cells,layout.scale_rows,resident-layout.plan_bytes,layout.plan_bytes,required<=budget);
+    } else {
+        println!("compact/1 bits={store} threads={threads} nodes={} full_cells={total} cells={} turns={turns} rivers={rivers} required={required} budget={budget} plan_s={elapsed:.6}",model.expanded_nodes,layout.cells);
+    }
     if required > budget {
-        return Err("memory-limit: resident banks and workspace".into());
+        return Err(format!(
+            "memory-limit: {bound} resident banks and workspace"
+        ));
     }
     if rounds == 0 {
         return Ok(());
     }
-    let mut solver = layout.allocate(packed, budget)?;
+    let mut solver = layout.allocate_precision(kind, budget)?;
     println!("prepare_s={:.6}", start.elapsed().as_secs_f64());
     let train = Instant::now();
     for _ in 0..rounds {
@@ -110,4 +164,20 @@ fn main() -> Result<(), String> {
         }
     }
     Ok(())
+}
+#[cfg(test)]
+mod admission {
+    use super::*;
+    #[test]
+    fn ceilings_keep_independent_reserves_and_round_down() {
+        let gib = 1024 * MIB;
+        assert_eq!(headroom(8 * gib, 16 * gib, usize::MAX), (7 * gib, "ram"));
+        assert_eq!(headroom(10 * gib, 4 * gib, usize::MAX), (3 * gib, "commit"));
+        assert_eq!(
+            headroom(12 * gib, 8 * gib, 5 * gib + 123),
+            (5 * gib, "requested")
+        );
+        assert_eq!(headroom(512 * MIB, 12 * gib, usize::MAX), (0, "ram"));
+        assert_eq!(headroom(4 * gib, 768 * MIB, usize::MAX), (0, "commit"));
+    }
 }
