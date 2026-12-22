@@ -26,7 +26,11 @@ class PhysicalBlocks:
             self.meta = obj["meta"]
             self.mode = obj["storageMode"]
             self.current = obj["layout"] == "current-1"
-            _check((self.current or obj["layout"] == "physical") and self.meta["storage"] == FORMAT and
+            self.adaptive = obj["layout"] == "physical-2"
+            if self.adaptive:
+                _check(self.mode == "compact" and self.meta.get("strategyEncoding") ==
+                       "river-positive-simplex/2", "unknown Compact stream")
+            _check((self.current or self.adaptive or obj["layout"] == "physical") and self.meta["storage"] == FORMAT and
                    self.mode == self.meta["storageMode"], "bad physical layout")
             self.index = {}
             offset = 8
@@ -123,10 +127,23 @@ class PhysicalBlocks:
             policy = codec.unshuffle(raw, "<f4")
         else:
             length, = struct.unpack_from("<I", data)
-            _check(0 < length < len(data)-4, "bad policy size")
+            if self.adaptive and not length:
+                # Only one direct reference, to an earlier physical block.
+                _check(len(data) > 6, "short reference")
+                key = data[4], data[5]
+                _check(key in self.index and key[1] and
+                       self.index[key][0] < self.index[group, river][0], "bad reference")
+                src = self._raw(key)
+                n, = struct.unpack_from("<I", src)
+                _check(0 < n < len(src)-4, "invalid policy owner")
+                code = src[4:4+n]
+                length = 2
+            else:
+                _check(0 < length < len(data)-4, "bad policy size")
+                code = data[4:4+length]
             policy = np.zeros(size, "<f4")
             codec.policy(self.replay, group, river, layout.nodes[rows], policy,
-                         self.mode, data[4:4+length])
+                         "compact-v2" if self.adaptive else self.mode, code)
         combined = np.empty(layout.length, "<f4")
         combined[layout.slots[0]] = self._block(group, 0)[0]
         combined[ix] = policy

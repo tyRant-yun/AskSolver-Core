@@ -145,6 +145,36 @@ class Study3(unittest.TestCase):
             with self.assertRaises(ValueError):
                 db.verify()
 
+    def test_shared_policy_is_one_hop_and_authenticated(self):
+        source = self.folder / "uniform.rlp"
+        digest = fixture(source, spot("jam"), uniform=True)
+        output = self.folder / "compact.rls"
+        receipt = stream.produce(source, digest, output, mode="compact")
+        with store.open_study(output, receipt["manifestSha256"]) as db:
+            blocks = db._blocks
+            self.assertTrue(blocks.adaptive)
+            self.assertEqual(db.meta["strategyEncoding"], "river-positive-simplex/2")
+            raw = blocks._raw
+            ref = next(k for k in blocks.index if k[1] and raw(k)[:4] == bytes(4))
+            data = raw(ref)
+            owner = tuple(data[4:6])
+            self.assertLess(blocks.index[owner][0], blocks.index[ref][0])
+            self.assertNotEqual(raw(owner)[:4], bytes(4))
+            blocks._decode(*ref)
+            with patch.object(blocks, "_raw", side_effect=lambda k: (
+                    bytes(4)+bytes(ref)+data[6:] if k == ref else raw(k))):
+                with self.assertRaisesRegex(ValueError, "bad reference"):
+                    blocks._decode(*ref)
+            with patch.object(blocks, "_raw", side_effect=lambda k: (
+                    data if k == owner else raw(k))):
+                with self.assertRaisesRegex(ValueError, "invalid policy owner"):
+                    blocks._decode(*ref)
+            with output.open("r+b") as fp:
+                fp.seek(blocks.index[owner][0])
+                fp.write(bytes(4))
+            with self.assertRaisesRegex(ValueError, "corrupt S3 block"):
+                blocks._decode(*ref)
+
     def test_crash_recovery(self):
         target = self.folder / "result"
         target.write_bytes(b"preserve")

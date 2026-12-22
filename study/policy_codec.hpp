@@ -64,6 +64,14 @@ extern "C" __declspec(dllexport) int policy_codec(
     int a, int b, int count, int length, int standard, int reading, int limit,
     const Node* nodes, const Mask* masks, Mask dead, float* policy, Byte* data, double* errors) {
     try {
+        // Values 0 and 1 are the original Compact and Standard streams.
+        // The new Compact stream carries a deterministic tie-break suit order.
+        const bool adaptive = standard >= 2;
+        const int permutation = standard >> 2;
+        standard &= 1;
+        auto cardKey = [permutation](int c) {
+            return (c & ~3) | ((permutation >> (2 * (c & 3))) & 3);
+        };
         Range rc{data, limit, 0, bool(reading)};
         if (reading) for (int j = 0; j < 5; ++j) rc.code = (rc.code << 8) | rc.get();
         vector<int> live[2];
@@ -71,9 +79,17 @@ extern "C" __declspec(dllexport) int policy_codec(
             const Mask* m = masks + (s ? a : 0);
             vector<std::pair<unsigned, int>> order;
             for (int i = 0; i < (s ? b : a); ++i)
-                if (!(m[i] & dead)) order.emplace_back(strength(dead | m[i]), i);
+                if (!(m[i] & dead)) {
+                    int key = 0;
+                    if (adaptive) {
+                        int x = cardKey(std::countr_zero(m[i]));
+                        int y = cardKey(63-std::countl_zero(m[i]));
+                        key = std::min(x,y)*52 + std::max(x,y);
+                    }
+                    order.emplace_back(strength(dead | m[i]), key*2048+i);
+                }
             std::sort(order.begin(), order.end());
-            for (auto [rank, i] : order) live[s].push_back(i);
+            for (auto [rank, i] : order) live[s].push_back(i % 2048);
         }
         int used = 0;
         for (int j = 0; j < count; ++j) {
@@ -122,8 +138,13 @@ extern "C" __declspec(dllexport) int policy_codec(
                     for (int h = 0; h < k; ++h) if (h != main) {
                         int context = ((std::min(k,5)-2)*3 + std::min(h,2))*16 +
                                       std::min(last[h] >> (lowBits+3), 15);
+                        if (adaptive && rc.bit(34000 + context*2 + (last[h] == 0), q[h] == 0)) {
+                            q[h] = 0;
+                            continue;
+                        }
                         int high = rc.number(8192 + context*128, 7, q[h] >> lowBits);
-                        q[h] = (high << lowBits) | rc.number(0, lowBits, q[h]);
+                        int model = adaptive && high < 8 ? 35000 + high*256 : 0;
+                        q[h] = (high << lowBits) | rc.number(model, lowBits, q[h]);
                     }
                     prev = main;
                     std::copy_n(q, k, last);
