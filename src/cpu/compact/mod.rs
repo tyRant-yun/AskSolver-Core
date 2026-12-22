@@ -1,6 +1,8 @@
 //! Independent resident alternating DCFR for two-seat flop games.
 //! Experimental training/evaluation only. No product dispatch or archive.
 mod audit;
+mod export;
+pub use export::topology;
 mod bank;
 mod plan;
 mod terminal;
