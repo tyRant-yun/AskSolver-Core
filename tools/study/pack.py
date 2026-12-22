@@ -12,6 +12,8 @@ SOURCES = (
     "study/store.py",
     "study/blocks.py",
     "study/stream_reader.py",
+    "study/public_tree.py",
+    "study/inspection.py",
     "cuda/worker/game.py",
     "study/reports.py",
     "study/view.py",

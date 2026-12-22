@@ -1,0 +1,230 @@
+//! Frozen physical average/1. Only the permutations for one turn are live.
+//! The native evaluator visits canonical boards, but the public Study
+//! evaluator consumes physical boards in deck order (rivers before turns).
+use super::*;
+use crate::ir::{Action, Kind, Node, Tree};
+use std::io::{self, Write};
+
+fn witness(w: &mut impl Write, tree: &Tree, n: &Node, river: bool) -> io::Result<()> {
+    let amount = |p: usize| tree.pot + 2 * n.paid[p];
+    match n.kind {
+        Kind::Decision(p) => {
+            write!(w, "d {p} {}", tree.pot)?;
+            for &(a, _) in &n.edges {
+                let code = match a {
+                    Action::Fold => -2,
+                    Action::Call => -1,
+                    Action::Check => 0,
+                    Action::Bet(x) | Action::Raise(x) => i64::from(x),
+                };
+                write!(w, " {code}")?;
+            }
+            writeln!(w)
+        }
+        Kind::Folded(p) => writeln!(w, "f {p} {}", amount(p)),
+        Kind::Showdown => writeln!(w, "{} {}", if river { "s" } else { "c" }, amount(0)),
+    }
+}
+
+/// Binding for the ordered public template. Betting is independent of cards.
+pub fn topology(model: &FlopTree, mut w: impl Write) -> io::Result<()> {
+    let mut cards = (0..52).filter(|c| !model.board().contains(c));
+    let t = cards.next().unwrap();
+    let r = cards.next().unwrap();
+    for n in model.flop.nodes() {
+        witness(&mut w, &model.flop, n, false)?;
+    }
+    for (i, n) in model.flop.nodes().iter().enumerate() {
+        if !matches!(n.kind, Kind::Showdown) {
+            continue;
+        }
+        if let Some(turn) = model.turn_tree(i, t).map_err(io::Error::other)? {
+            for (j, m) in turn.turn.nodes().iter().enumerate() {
+                witness(&mut w, &turn.turn, m, false)?;
+                if matches!(m.kind, Kind::Showdown) {
+                    let edge = turn.river_edge(j, r).unwrap();
+                    for _ in 0..48 {
+                        if let Some(tree) = edge.betting {
+                            for leaf in tree.nodes() {
+                                witness(&mut w, tree, leaf, true)?;
+                            }
+                        } else {
+                            witness(&mut w, &turn.turn, m, true)?;
+                        }
+                    }
+                }
+            }
+        } else {
+            witness(&mut w, &model.flop, n, false)?;
+            for _ in 0..48 {
+                witness(&mut w, &model.flop, n, true)?;
+            }
+        }
+    }
+    w.flush()
+}
+
+type Map = [Vec<usize>; 2];
+fn projection(board: &Board, ts: (u8, u8), rs: (u8, u8)) -> Map {
+    // Inverse of audit::Index's forward permutation. Switch river first.
+    std::array::from_fn(|p| {
+        let mut rows = board.hands[p]
+            .iter()
+            .enumerate()
+            .map(|(i, h)| {
+                let mut pair = h
+                    .cards
+                    .map(|c| plan::switch(plan::switch(c, rs.0, rs.1), ts.0, ts.1));
+                pair.sort_unstable();
+                (pair, i)
+            })
+            .collect::<Vec<_>>();
+        rows.sort_unstable();
+        rows.into_iter().map(|(_, i)| i).collect()
+    })
+}
+fn deal(board: &Board, card: u8) -> (usize, &Board, (u8, u8)) {
+    let (index, b) = board
+        .deals
+        .iter()
+        .enumerate()
+        .find(|(_, b)| b.represented.contains(&card))
+        .unwrap();
+    (index, b, (card % 4, b.card % 4))
+}
+
+#[derive(Clone, Copy)]
+struct Row {
+    seat: usize,
+    k: usize,
+    start: usize,
+}
+fn take(n: &Node, map: &Map, cursor: &mut usize) -> Option<Row> {
+    let Kind::Decision(seat) = n.kind else {
+        return None;
+    };
+    let k = n.edges.len();
+    let start = *cursor;
+    if k > 1 {
+        *cursor += k * map[seat].len();
+    }
+    Some(Row { seat, k, start })
+}
+impl Row {
+    fn emit<T: Cell>(self, w: &mut impl Write, bank: &[T], map: &Map) -> io::Result<()> {
+        let hand = &map[self.seat];
+        for a in 0..self.k {
+            let base = self.start + a * hand.len();
+            for &i in hand {
+                let x = if self.k == 1 {
+                    1.0
+                } else {
+                    bank[base + i].read::<false>()
+                };
+                w.write_all(&x.to_le_bytes())?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn flop_rows(tree: &Tree, i: usize, map: &Map, cursor: &mut usize, out: &mut Vec<Row>) {
+    let n = &tree.nodes()[i];
+    if let Some(row) = take(n, map, cursor) {
+        for &(_, j) in &n.edges {
+            flop_rows(tree, j, map, cursor, out);
+        }
+        out.push(row);
+    }
+}
+
+impl<T: Cell> Kernel<T> {
+    fn freeze(&self, model: &FlopTree, root: &Board, mut w: impl Write) -> io::Result<()> {
+        let map = projection(root, (0, 0), (0, 0));
+        let mut cursor = 0;
+        let mut rows = vec![];
+        flop_rows(&model.flop, 0, &map, &mut cursor, &mut rows);
+        assert_eq!(cursor, self.flop.average.len());
+        for row in rows {
+            row.emit(&mut w, &self.flop.average, &map)?;
+        }
+        let cards = (0..52).filter(|c| !model.board().contains(c));
+        for t in cards.clone() {
+            let (d, turn, ts) = deal(root, t);
+            let tmap = projection(turn, ts, (0, 0));
+            let rivers = cards
+                .clone()
+                .filter(|&r| r != t)
+                .map(|r| {
+                    let (index, river, rs) = deal(turn, plan::switch(r, ts.0, ts.1));
+                    (index, projection(river, ts, rs))
+                })
+                .collect::<Vec<_>>();
+            let mut deferred = vec![];
+            let branches = model
+                .flop
+                .nodes()
+                .iter()
+                .enumerate()
+                .filter(|(_, n)| matches!(n.kind, Kind::Showdown));
+            for (b, (i, _)) in branches.enumerate() {
+                let bank = &self.jobs[b * root.deals.len() + d].bank.average;
+                let mut pos = 0;
+                if let Some(shape) = model.turn_tree(i, turn.card).map_err(io::Error::other)? {
+                    for (j, n) in shape.turn.nodes().iter().enumerate() {
+                        if let Some(row) = take(n, &tmap, &mut pos) {
+                            deferred.push((bank, row));
+                        }
+                        if !matches!(n.kind, Kind::Showdown) {
+                            continue;
+                        }
+                        let edge = shape.river_edge(j, turn.deals[0].card).unwrap();
+                        let Some(tree) = edge.betting else { continue };
+                        let mut counts = [0; 2];
+                        for m in tree.nodes() {
+                            if let Kind::Decision(p) = m.kind {
+                                if m.edges.len() > 1 {
+                                    counts[p] += m.edges.len();
+                                }
+                            }
+                        }
+                        let mut starts = Vec::with_capacity(turn.deals.len() + 1);
+                        starts.push(pos);
+                        for r in &turn.deals {
+                            pos += counts[0] * r.hands[0].len() + counts[1] * r.hands[1].len();
+                            starts.push(pos);
+                        }
+                        for (k, map) in &rivers {
+                            let mut at = starts[*k];
+                            for m in tree.nodes() {
+                                if let Some(row) = take(m, map, &mut at) {
+                                    row.emit(&mut w, bank, map)?;
+                                }
+                            }
+                            assert_eq!(at, starts[*k + 1]);
+                        }
+                    }
+                }
+                assert_eq!(pos, bank.len());
+            }
+            for (bank, row) in deferred {
+                row.emit(&mut w, bank, &tmap)?;
+            }
+        }
+        w.flush()
+    }
+}
+impl Solver<'_> {
+    /// Stream raw average weights. Positive per-decision scales cancel on normalization.
+    pub fn write_average_v1(&self, w: impl Write) -> io::Result<()> {
+        if self.rounds == 0 {
+            return Err(io::Error::other("empty policy"));
+        }
+        let board = &self.plan.board;
+        match &self.storage {
+            Storage::Byte(k) => k.freeze(self.model, board, w),
+            Storage::Compact(k) => k.freeze(self.model, board, w),
+            Storage::Float(k) => k.freeze(self.model, board, w),
+        }
+    }
+}

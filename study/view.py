@@ -12,7 +12,7 @@ from study import reports
 from study.store import open_study as Study
 
 
-_OPS = ("meta", "node", "hand", "range", "page", "chance", "compare", "verify")
+_OPS = ("meta", "node", "hand", "range", "page", "chance", "compare", "verify", "inspect")
 _CLI_OPS = (*_OPS, "serve", "aggregate")
 _FIELDS = {"op", "path", "seat", "start", "combo"}
 _CARDS = {rank + suit for rank in "23456789TJQKA" for suit in "cdhs"}
@@ -87,6 +87,9 @@ def _query(db, other, *, op, path=None, seat=0, start=0, combo=None):
         return reports.range_report(db, path, seat)
     if op == "page":
         return db.page(path, seat, start)
+    if op == "inspect":
+        from study.inspection import inspect
+        return inspect(db, path, seat, start)
     if op == "chance":
         return reports.chance(db, path)
     if op == "compare":

@@ -24,7 +24,14 @@ fn headroom(free: usize, commit: usize, requested: usize) -> (usize, &'static st
 fn main() -> Result<(), String> {
     let start = Instant::now();
     let args = std::env::args().skip(1).collect::<Vec<_>>();
-    let [version, store, threads, rounds, budget, symmetry] = args.as_slice() else {
+    if args == ["--describe"] {
+        println!(
+            "compact-study/1 source={} average=physical-average/1 rounds=1000 bits=8,16,32",
+            option_env!("RIVERLINE_INDEPENDENT_SOURCE_COMMIT").unwrap_or("unbound")
+        );
+        return Ok(());
+    }
+    let [version, store, threads, rounds, budget, symmetry, rest @ ..] = args.as_slice() else {
         return Err(
             "expected (v1|verify-v1|v2|verify-v2) (8|16|32) threads rounds (MiB|auto) (iso|full)"
                 .into(),
@@ -45,7 +52,21 @@ fn main() -> Result<(), String> {
             .min(64),
     )?;
     let rounds = parse(rounds, 0, 1000)?;
-    let dynamic = matches!(version.as_str(), "v2" | "verify-v2");
+    let study = version == "study-v1";
+    let (time_ms, target, every, physical) = match rest {
+        [ms, cbb, interval, check] if study => (
+            parse(ms, 0, 86400000)?,
+            cbb.parse::<f64>()
+                .ok()
+                .filter(|x| (0.0..=1000000.).contains(x))
+                .ok_or("invalid target")?,
+            parse(interval, 1, 1000)?,
+            parse(check, 0, 1)? == 1,
+        ),
+        [] if !study => (0, 0., 1, false),
+        _ => return Err("invalid study arguments".into()),
+    };
+    let dynamic = study || matches!(version.as_str(), "v2" | "verify-v2");
     let requested = match budget.as_str() {
         "auto" if dynamic => usize::MAX,
         _ => parse(budget, 256, if dynamic { usize::MAX >> 20 } else { 4096 })? << 20,
@@ -61,7 +82,7 @@ fn main() -> Result<(), String> {
         "full" => false,
         _ => return Err("invalid symmetry mode".into()),
     };
-    let review = matches!(version.as_str(), "verify-v1" | "verify-v2");
+    let review = physical || matches!(version.as_str(), "verify-v1" | "verify-v2");
     if !dynamic && !review && version != "v1" {
         return Err("invalid version".into());
     }
@@ -120,22 +141,66 @@ fn main() -> Result<(), String> {
             "memory-limit: {bound} resident banks and workspace"
         ));
     }
+    let output = |path: &str| {
+        std::fs::File::create_new(path)
+            .map(|f| std::io::BufWriter::with_capacity(1 << 20, f))
+            .map_err(|e| format!("output: {e}"))
+    };
+    if study {
+        riverline_river_cpu::compact::topology(&model, output("topology.tsv")?)
+            .map_err(|e| format!("output: {e}"))?;
+    }
     if rounds == 0 {
         return Ok(());
     }
     let mut solver = layout.allocate_precision(kind, budget)?;
     println!("prepare_s={:.6}", start.elapsed().as_secs_f64());
     let train = Instant::now();
-    for _ in 0..rounds {
+    let mut done = 0;
+    let mut reason = "rounds";
+    let mut last = None;
+    let mut quality_s = 0.;
+    for i in 1..=rounds {
         solver.step();
+        done = i;
+        last = None;
+        if study {
+            if target > 0. && (i % every == 0 || i == rounds) {
+                let check = Instant::now();
+                let (ev, br) = solver.evaluate();
+                quality_s += check.elapsed().as_secs_f64();
+                let half = (br[0] + br[1]) / 2.;
+                println!("checked={i} half_cbb={half:.9}");
+                last = Some((ev, br));
+                if half <= target {
+                    reason = "target";
+                }
+            }
+            println!(
+                "iteration={i} elapsed_s={:.6}",
+                train.elapsed().as_secs_f64()
+            );
+            if reason == "target" {
+                break;
+            }
+            if time_ms > 0 && train.elapsed().as_millis() >= time_ms as u128 {
+                reason = "time";
+                break;
+            }
+        }
     }
+    let rounds = done;
     let seconds = train.elapsed().as_secs_f64();
     println!(
         "rounds={rounds} train_s={seconds:.6} ms_round={:.4}",
         seconds * 1000. / rounds as f64
     );
     let audit = Instant::now();
-    let (ev, br) = solver.evaluate();
+    let (ev, br) = last.unwrap_or_else(|| solver.evaluate());
+    if study {
+        let met = target > 0. && (br[0] + br[1]) / 2. <= target;
+        println!("stop={reason} target_met={met} checks_s={quality_s:.6}");
+    }
     println!(
         "ev={ev:?} br={br:?} half_cbb={:.9} audit_s={:.6}",
         (br[0] + br[1]) / 2.,
@@ -162,6 +227,14 @@ fn main() -> Result<(), String> {
                 return Err("independent replay mismatch".into());
             }
         }
+    }
+    if study {
+        let freeze = Instant::now();
+        println!("replay_and_final_s={:.6}", audit.elapsed().as_secs_f64());
+        solver
+            .write_average_v1(output("policy.f32")?)
+            .map_err(|e| format!("output: {e}"))?;
+        println!("freeze_s={:.6}", freeze.elapsed().as_secs_f64());
     }
     Ok(())
 }
