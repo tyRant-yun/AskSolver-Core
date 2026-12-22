@@ -11,7 +11,15 @@
 | [Capacity and jam correction](GPU-CAPACITY-LEDGER-20261212.md) · [中文](GPU-CAPACITY-LEDGER-20261212.zh-CN.md) | Corrected legal menus, estimates and one measured board. / 校正合法菜单、估算及单牌面实测。 |
 | [December 13 expansion](GPU-EXPANSION-STAGE-20261213.md) · [中文](GPU-EXPANSION-STAGE-20261213.zh-CN.md) | Conditional subtree and expanded-tree runs with different timing boundaries. / 条件子树和扩展树试跑，计时口径不同。 |
 | [Device-resident two-size baseline](resident_two/README.en.md) · [中文](resident_two/README.md) | Historical 2.35M-node three-street result with 8.775 GiB measured peak. / 历史 235 万节点三街记录，峰值 8.775 GiB。 |
-| [Host spill proposal](GPU-HOST-SPILL-DESIGN.zh-CN.md) · [GPU execution proposal](https://github.com/tyRant-yun/riverline-solver/blob/6641b6186a31a0c5e12037615836cd4935eb2230/docs/research/GPU-FIRST-EXECUTION.md) | Designs and planned gates. / 设计与拟议验收。 |
+| [Host spill proposal](https://github.com/tyRant-yun/riverline-solver/blob/32e5b2186b122906cb5d4c12aca0b2f5a6b8318c/benchmarks/GPU-HOST-SPILL-DESIGN.zh-CN.md) · [GPU execution proposal](https://github.com/tyRant-yun/riverline-solver/blob/6641b6186a31a0c5e12037615836cd4935eb2230/docs/research/GPU-FIRST-EXECUTION.md) | See the host-spill design record below. / 主内存分批设计见下文。 |
+
+### Host spill design / 主内存分批设计
+
+Can the historical 2,180,472-node SPR game fit a 10 GiB solver budget? The all-resident FP32 estimate was 14.230 GiB. The proposed control kept the regrets on-device and compared the same tree, precision, update order and frozen-policy audit with a turn-partitioned average-strategy bank in host memory. The pinned-buffer copy-only control measured 17.66–23.27 GiB/s. That implies 0.58–0.76 s of unoverlapped copies per two-seat round for the average-strategy bank. It excludes pageable-to-pinned copies, kernel work and scheduling.
+
+The repository adopted no host-spill mode from this proposal. The exact historical experiment is currently not reproducible because there is no end-to-end implementation or full public input. Inspect the estimate and falsification criteria with `git show 32e5b2186b122906cb5d4c12aca0b2f5a6b8318c:benchmarks/GPU-HOST-SPILL-DESIGN.zh-CN.md`. The [public two-round resident fixture](../README.md#windows-cuda-solve-and-query) exercises the supported CUDA path.
+
+历史受限树按 2,180,472 节点、10 GiB 求解预算估算，全驻留 FP32 需 14.230 GiB。提案拟固定同树、精度、更新顺序和策略复验，将遗憾值留在显存，把均策按转牌分批换入换出。锁页控制组测得 17.66–23.27 GiB/s，对应双座轮约 0.58–0.76 秒的无重叠复制，不含普通内存转存、内核或调度。原方案未实装，完整公开输入缺失，原试验当前不可复现。
 
 ## Early CPU and product-path evidence / 早期自研内核与产品试验
 
