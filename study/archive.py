@@ -41,7 +41,8 @@ def _encode(layout, group, replay, mode, values, strategy, actions, errors, sink
         if mode == "full":
             yield codec.pack(codec.shuffle(raw))
         else:
-            data, err = codec.policy(replay, group, river, layout.nodes[rows[river]], raw, mode)
+            data, err = codec.policy(replay, group, river, layout.nodes[rows[river]], raw,
+                                     "compact-v2" if mode == "compact" else mode)
             errors[:2] = np.maximum(errors[:2], err)
             codes.append(data)
             strategy[ix] = raw
@@ -142,6 +143,8 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
         replay = Replay(game, tree, top)
         errors = np.zeros(5)
         index = []
+        shared = {}
+        adaptive = mode == "compact" and not direct
         seen = set()
         shapes = tuple(_shapes(tree))
         for group, values, policy, actions in banks:
@@ -167,6 +170,13 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                 trunk_values = values.copy()
                 blocks = [_front(policy, values, actions)]
             for river, data in enumerate(blocks):
+                if adaptive and river:
+                    size, = struct.unpack_from("<I", data)
+                    key = sha256(memoryview(data)[4:4+size]).digest()
+                    if key in shared:
+                        data = struct.pack("<IBB", 0, *shared[key]) + data[4+size:]
+                    else:
+                        shared[key] = group, river
                 sink.write(data)
                 index.append([group, river, len(data), sha256(data).hexdigest()])
             if progress:
@@ -187,9 +197,11 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
             _check(abs(np.dot(joint, diff)) <= .0001*joint.sum(), "root EV exceeds limit")
             at += len(weights)
         meta = dict(meta, storage=FORMAT, storageMode=mode, strategyEncoding=(
-            "raw-average-fp32" if mode == "full" or direct else "river-positive-simplex/1"))
+            "raw-average-fp32" if mode == "full" or direct else
+            "river-positive-simplex/2" if adaptive else "river-positive-simplex/1"))
         stats = dict(zip(("strategy", "normalization", "evBb", "eq", "actionEvBb"), errors.tolist()))
-        manifest = sink.finish(dict(storageMode=mode, meta=meta, layout="current-1" if direct else "physical",
+        manifest = sink.finish(dict(storageMode=mode, meta=meta, layout="current-1" if direct else
+                                    "physical-2" if adaptive else "physical",
                                     blocks=index, maximumError=stats))
         size = sink.tell()
         from .physical import Physical
