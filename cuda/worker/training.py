@@ -180,7 +180,14 @@ class Solver:
         self.reg.append(d.zeros(tree.units[0]))
         self.avg.append(d.zeros(tree.units[0]))
         self.lookup = [((), ())]
+        self.river_maps = {}
         for n, _, index, inverse in tree.infos:
+            k = len(self.lookup)-1
+            if k in getattr(tree, "rivers", {}):
+                _, gpu = tree.rivers[k]
+                inverse = [data[0] for data in gpu]
+                for s, (_, lookup, sync, offsets) in enumerate(gpu):
+                    self.river_maps[s, k+1] = e.upload(lookup.tobytes())
             if getattr(tree, "e6m9", False):
                 from e6m9 import words
                 self.reg.append(d.zeros(words(n)))
@@ -231,8 +238,17 @@ class Solver:
             audit = [(fw + terms, back, 0)]
             # Opponent reach is dead after value reduction. Own reach may now reuse it.
             for k, (f, o, t, b, u) in groups:
-                seq.extend(f + t + b + o + u)
                 audit.append((f + t, b, k + 1))
+                if hasattr(e, "training_group"):
+                    seq.extend(e.training_group(self, s, k + 1, f, t, b, o, u))
+                    continue
+                seq.extend(f + t + b + o + u)
+            for k, (_, gpu) in getattr(tree, "rivers", {}).items():
+                _, _, sync, offsets = gpu[s]
+                if sync and offsets:
+                    seq.append(d.invocation(e.sync_turn, len(sync), len(offsets), self.reg[k+1],
+                                            self.avg[k+1], e.upload(offsets.tobytes()),
+                                            e.upload(sync.tobytes()), U(len(sync))))
             seq.extend(back + upd)
             if sharing:
                 seq.append(sharing.sync_flop(self, s))
@@ -271,6 +287,12 @@ class Solver:
         key = (bool(g), offset)
         if frontier is None:
             frontier = t.frontier
+        fused = g and getattr(e, "fused_reach", False)
+        if fused:
+            from river_fast import routes, parent_row
+            if key not in cache:
+                cache["routes", key] = routes(t, nodes, start, pad, frontier, s)
+            own_src, opp_src, needed = cache["routes", key]
         if key not in cache:
             levels = {}
             edges, up, kids = [], [], []
@@ -289,6 +311,15 @@ class Solver:
                 slot = t.keys[i - pad] if g else 0
                 reduce.extend([i * a, len(edges) // 2, arity, (slot + 1) * int(mine)])
                 arity |= slot << 8
+                if fused:
+                    children = [j + pad for _, j in n.edges]
+                    if mine:
+                        parent_row(ow, own_src[i], children, slot, a, needed)
+                    else:
+                        parent_row(fw, opp_src.get(i, i), children, slot, b)
+                    for j in children:
+                        edges.extend((j*a, own_src[i]*a if mine else 0))
+                    continue
                 if mine:
                     up.extend([i * a, len(kids), arity, n.offset])
                 for k, (_, j) in enumerate(n.edges):
@@ -317,7 +348,7 @@ class Solver:
                         block(r),
                         ch,
                         block(re),
-                        len(f) // 5,
+                        (len(f)//13, len(o)//13) if fused else len(f) // 5,
                         len(r) // 4,
                         len(re) // 50,
                     )
@@ -344,6 +375,8 @@ class Solver:
             jobs(
                 fw, e.forward_cards, b, len(rows), desc, 3, lambda q: (opp, v, q, U(b))
             )
+            if fused:
+                return
             jobs(
                 ow, e.forward_cards, a, len(rows), desc, 3, lambda q: (own, h, q, U(a))
             )
@@ -352,9 +385,13 @@ class Solver:
             chance([(i, t.trunk[i].edges[0][1] + pad, c) for i, _, _ in frontier])
         for f, o, r, ch, re, ne, nr, nc in layers:
             rev = []
-            jobs(fw, pro, b, ne, f, 5, lambda q: (opp, q, reg, U(b), U(1), *them))
-            jobs(ow, pro, a, ne, o, 5, lambda q: (own, q, reg, U(a), U(1), *me))
-            chance([(i, j, cards[k]) for i, j, k in ch])
+            if fused:
+                jobs(fw, pro, b, ne[0], f, 13, lambda q: (opp, q, reg, U(b), U(1), *them))
+                jobs(ow, pro, a, ne[1], o, 13, lambda q: (own, q, reg, U(a), U(1), *me))
+            else:
+                jobs(fw, pro, b, ne, f, 5, lambda q: (opp, q, reg, U(b), U(1), *them))
+                jobs(ow, pro, a, ne, o, 5, lambda q: (own, q, reg, U(a), U(1), *me))
+            chance([(opp_src.get(i, i) if fused else i, j, cards[k]) for i, j, k in ch])
             jobs(
                 rev,
                 red,
@@ -364,15 +401,12 @@ class Solver:
                 4,
                 lambda q: (val, Q(0), q, edge, reg, U(a), U(0), U(1), *me),
             )
-            jobs(
-                rev,
-                e.reduce_flop_cards,
-                a,
-                nc,
-                re,
-                50,
-                lambda q: (val, q, U(a), U(0), U(48), U(0)),
-            )
+            if (s, g) in self.river_maps:
+                jobs(rev, e.collect_rivers, a, nc, re, 50,
+                     lambda q: (val, q, U(a), self.river_maps[s, g]))
+            else:
+                jobs(rev, e.reduce_flop_cards, a, nc, re, 50,
+                     lambda q: (val, q, U(a), U(0), U(48), U(0)))
             bw = rev + bw
         if g and t.trunk:
             # Same local slots per turn group. First group clears each flop frontier.
@@ -397,6 +431,9 @@ class Solver:
                         U(0),
                     )
                 )
+        if g and hasattr(e, "terminals"):
+            terms.extend(e.terminals(self, s, nodes, start, c, key, opp_src if fused else {}))
+            nodes = ()
         folds, shows = bytearray(), bytearray()
         for i, n in enumerate(nodes, start):
             if n.kind not in "fs":

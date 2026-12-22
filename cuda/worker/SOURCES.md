@@ -31,3 +31,34 @@ the production quadratic discount and pinned input digest. Neither imports bench
 [Turn PTX](kernels/turn_iso.ptx) is the ASCII output of
 [compile_source](../../benchmarks/profiling/emit.py) on
 [iso.cu](../../benchmarks/art8/iso.cu) with NVRTC 12.9.86 and the default options.
+
+## Optional resident acceleration
+
+[Unraked showdown](kernels/g6.cu) adapts the ART8 G3/G4 scans and G6
+training fallback to the worker's physical pot convention. [Reach and
+update](kernels/fused_reach.cu) adapts G2 parent distribution, G4 updates
+and G5 source redirection, restores the production squared discount, and
+adds physical river collection and turn synchronization. Both use 64 lanes.
+[Runtime binding](river_fast.py) derives the fold variant from the bundled
+fold PTX with checked substitutions. Benchmark launchers are not imported
+by the worker.
+
+To regenerate the two PTX files from the repository root on Windows, set
+`NVRTC_BIN` to the directory containing the NVRTC 12.9.86 DLLs and run
+the following Python code. PTX bytes, the new runtime modules and the
+native export DLL participate in worker build identity.
+
+~~~python
+from pathlib import Path
+import os
+import sys
+
+sys.path.insert(0, "benchmarks/profiling")
+from emit import compile_source
+
+for name in ("g6", "fused_reach"):
+    path = Path("cuda/worker/kernels") / (name + ".cu")
+    code = compile_source(path.read_text("ascii"), Path(os.environ["NVRTC_BIN"]).resolve())
+    text = "\n".join(line.rstrip() for line in code.splitlines()).rstrip() + "\n"
+    path.with_suffix(".ptx").write_bytes(text.encode("ascii"))
+~~~

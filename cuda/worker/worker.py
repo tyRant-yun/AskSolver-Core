@@ -62,6 +62,8 @@ def build_hash():
             "discount",
             "e6m9",
             "resident_layout",
+            "river_fast",
+            "export_fast",
             "monitor",
             "audit",
             "build",
@@ -159,10 +161,18 @@ def execute(args, cleanup):
     optimized = args.turn_iso or args.e6m9
     check(not optimized or args.dcfr, "turn sharing and E6M9 require --dcfr")
     check(not args.frontier_batches or args.turn_iso, "frontier batches require --turn-iso")
-    train = resident_layout.prepare(game, t, args.turn_iso, args.e6m9, args.frontier_batches) if optimized else t
+    check(not args.fast_export or args.e6m9, "fast export requires --e6m9")
+    check(not args.g6 or args.e6m9, "G6 requires --e6m9")
+    check(not args.fused_reach or args.g6, "fused reach requires --g6")
+    check(not args.river_iso or (args.fused_reach and args.turn_iso and args.fast_export),
+          "river sharing requires --turn-iso --fused-reach --fast-export")
+    train = resident_layout.prepare(game, t, args.turn_iso, args.e6m9, args.frontier_batches,
+                                    args.g6, args.fused_reach, args.river_iso) if optimized else t
     summary = dict(inputSha256=sha256(raw).hexdigest(), **plan(game, train, cap))
     if optimized:
         summary["fp32TableBytes"] = t.state
+        if args.fast_export:
+            summary["policyExport"] = "physical-pipeline/1"
         summary["trainingLayout"] = resident_layout.description(t, train, args.turn_iso, args.e6m9)
     if args.cmd == "plan":
         return dict(**summary, admission="not-evaluated")
@@ -204,7 +214,11 @@ def execute(args, cleanup):
             algorithm=e6m9.ALGORITHM if args.e6m9 else policy_algorithm(args.delay, DCFR if args.dcfr else None),
             workerPid=os.getpid()
         )
-        e = Engine(game, ranks, m, d, dcfr=args.dcfr, compact=args.e6m9)
+        if args.g6:
+            from river_fast import RiverEngine
+            e = RiverEngine(game, ranks, m, d, fused=args.fused_reach)
+        else:
+            e = Engine(game, ranks, m, d, dcfr=args.dcfr, compact=args.e6m9)
         sleep(0.25)
         m.check()
         m.baseline = m.stats[-1][1]
@@ -230,12 +244,16 @@ def execute(args, cleanup):
                 export_sample = len(m.stats)
                 with stage.open("xb") as fp:
                     cleanup.callback(stage.unlink, missing_ok=True)
-                    for group, n in enumerate(audit.bank_sizes(t)):
-                        m.check()
-                        data = resident_layout.bank(game, train, solver, group, n)
-                        hashes.append(sha256(data).hexdigest())
-                        fp.write(data)
-                        del data
+                    if args.fast_export:
+                        import export_fast
+                        hashes = export_fast.write(fp, game, t, train, ranks, solver, m.check)
+                    else:
+                        for group, n in enumerate(audit.bank_sizes(t)):
+                            m.check()
+                            data = resident_layout.bank(game, train, solver, group, n)
+                            hashes.append(sha256(data).hexdigest())
+                            fp.write(data)
+                            del data
                     fp.flush()
                     os.fsync(fp.fileno())
                 e.sample()
@@ -255,7 +273,10 @@ def execute(args, cleanup):
     poll()
     audit_start = now()
     with stage.open("r+b") as fp:
-        audit.verify(t, ranks, fp, hashes, record["rounds"] - args.delay, poll)
+        if args.fast_export:
+            export_fast.verify(fp, t, ranks, hashes, record["rounds"] - args.delay, poll)
+        else:
+            audit.verify(t, ranks, fp, hashes, record["rounds"] - args.delay, poll)
         check(fp.tell() == t.state // 2 == fp.seek(0, 2), "incomplete policy")
         summary.update(
             validationSeconds=now() - audit_start,
@@ -300,6 +321,10 @@ def main():
         p.add_argument("--dcfr", action="store_true", help="alternating DCFR(1.5, 0, 2)")
         p.add_argument("--turn-iso", action="store_true", help="exact suit sharing for DCFR")
         p.add_argument("--frontier-batches", action="store_true", help="reuse workspace across independent flop lines")
+        p.add_argument("--fast-export", action="store_true", help="bounded native physical export")
+        p.add_argument("--river-iso", action="store_true", help="share symmetric rivers within turns")
+        p.add_argument("--g6", action="store_true", help="mixed training scan with FP64 retry")
+        p.add_argument("--fused-reach", action="store_true", help="parent reach and fused DCFR update")
         p.add_argument("--e6m9", action="store_true", help="pack DCFR turn and river banks")
         if cmd == "solve":
             p.add_argument("out", type=Path)

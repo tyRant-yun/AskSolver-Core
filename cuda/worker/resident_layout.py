@@ -31,7 +31,7 @@ class Orbits:
         positions = [{m: i for i, m in enumerate(ms)} for ms in game.masks]
         # Permutations always map physical -> representative, including
         # blockers, both private hands, and the river on policy expansion.
-        maps = {
+        self.maps = maps = {
             p: [array("H", (pos[_mask(m, p)] for m in ms))
                 for pos, ms in zip(positions, game.masks, strict=True)]
             for p in self.perms
@@ -191,7 +191,69 @@ def _batch(tree):
     tree.batches = batches
 
 
-def prepare(game, physical, iso, compact, batches=False):
+def _rivers(game, tree):
+    """Within each representative turn, keep one bank per river orbit.
+
+    CPU maps still resolve every physical slot for export. The device inverse
+    marks the duplicate rows dead so no two updates can touch the same cell.
+    """
+    o = tree.sharing
+    slots = [[[] for _ in range(49)] for _ in range(2)]
+    for s, slot, card, arity, _ in tree.dec:
+        slots[s][card].append((slot, arity))
+    tree.rivers = {}
+    for k, turn in enumerate(o.cards):
+        perms = [p for p in o.perms if _card(turn, p) == turn]
+        if len(perms) == 1:
+            continue
+        cards = [r for r in game.cards if r != turn]
+        mapping = [min((cards.index(_card(r, p)), p) for p in perms) for r in cards]
+        skip = {i for i, (j, _) in enumerate(mapping) if i != j}
+        if not skip:
+            continue
+        total, split, src, inv = tree.infos[k]
+        index = [x[:] for x in src]
+        mapped = [x[:] for x in inv]
+        # Each row is contiguous. Assign offsets to live rows, then point
+        # omitted rows at the corresponding slot of the canonical subtree.
+        pos = 0
+        for s, slot, card, arity, _ in tree.dec:
+            if card-1 not in skip:
+                index[s][2*slot] = pos
+                pos += arity * (index[s][2*slot+1] & 65535)
+        gpu = []
+        for s, width in enumerate(game.widths):
+            device = inv[s][:]
+            lookup = array("I")
+            for i, (j, p) in enumerate(mapping):
+                hands = o.maps[p][s]
+                lookup.extend((j << 16) | h for h in hands)
+                if i == j:
+                    continue
+                for (a, na), (b, nb) in zip(slots[s][i+1], slots[s][j+1], strict=True):
+                    check(na == nb and (index[s][2*a+1] & 65535) ==
+                          (index[s][2*b+1] & 65535), "river symmetry mismatch")
+                    index[s][2*a] = index[s][2*b]
+                part = slice((i+1)*width, (i+2)*width)
+                mapped[s][part] = array("H", (inv[s][(j+1)*width+h] for h in hands))
+                device[part] = array("H", [65535])*width
+            # Force identical turn policies across suit-equivalent hands
+            # before the opponent sweep, including near rounding ties.
+            canonical = map(min, zip(*(o.maps[p][s] for p in perms), strict=True))
+            sync = array("H", (inv[s][h] for i, h in enumerate(canonical) if inv[s][i] != 65535))
+            offsets = array("I")
+            for slot, arity in slots[s][0]:
+                offsets.extend(index[s][2*slot] + a*len(sync) for a in range(arity))
+            extra = 4*(len(lookup)+len(offsets)) + 2*len(sync)
+            tree.map_bytes += extra
+            tree.estimate += extra
+            gpu.append((device, lookup, sync, offsets))
+        tree.rivers[k] = skip, gpu
+        tree.infos[k] = pos, split-(total-pos), index, mapped
+        tree.river_cells -= total-pos
+
+
+def prepare(game, physical, iso, compact, batches=False, g6=False, fused=False, river_iso=False):
     """Keep the physical tree intact for RLP validation, reader and Study."""
     physical.layouts(game.masks, game.cards)
     train = copy(physical)
@@ -202,16 +264,41 @@ def prepare(game, physical, iso, compact, batches=False):
     if batches:
         check(hasattr(train, "sharing"), "frontier batches require active turn sharing")
         _batch(train)
+    if river_iso:
+        check(fused and hasattr(train, "sharing"), "river sharing requires fused reach and active turn sharing")
+        _rivers(game, train)
     train.e6m9 = compact
     if compact:
         size = 8 * (train.units[0] + sum(e6m9.words(r[0]) for r in train.infos))
         train.estimate += size - train.state
         train.state = size
+    check(not fused or g6, "fused reach requires G6")
+    if g6:
+        check(compact and max(game.widths) <= 800 and train.n < 2**21, "G6 layout unsupported")
+        check(not fused or all(len(n.edges) <= 11 for n in train.group if n.kind == "d"),
+              "unsupported fused arity")
+        train.g6, train.fused = True, fused
+        scratch = 4 * 1024 * 4 * (3 * max(game.widths) + 53)
+        lookup = 4 * 1176 * sum(2*v + 27 - (v+2)//3 + 2*h
+                                for h, v in (game.widths, game.widths[::-1]))
+        groups = len(train.infos)
+        leaf = sum({"f": 24, "s": 12}.get(n.kind, 0) for n in train.group)
+        reduction = 2 * (groups-1) * leaf - groups * (49*8+48*4)
+        train.descriptors -= reduction
+        train.workspace -= scratch
+        train.static -= lookup
+        train.estimate -= scratch + lookup + reduction
     return train
 
 
 def description(physical, train, iso, compact):
     extra = {}
+    if hasattr(train, "rivers"):
+        extra["riverMapping"] = "exact-suits/1"
+        extra["riverGroups"] = 48 * len(train.infos) - sum(len(skip) for skip, _ in train.rivers.values())
+    if getattr(train, "g6", False):
+        extra["showdown"] = "g6-no-rake/1"
+        extra["propagation"] = "parent-fused/1" if train.fused else "edge/1"
     if hasattr(train, "batches"):
         extra["frontierBatches"] = [hi-lo for lo, hi, _ in train.batches]
     return dict(**extra, version="resident-dcfr-layout/1", turnMapping="exact-suits/1" if iso else "physical/1",
@@ -227,7 +314,9 @@ def validate(game, physical, summary):
         check(not compact, "missing E6M9 layout")
         return
     iso = info["turnMapping"] == "exact-suits/1"
-    train = prepare(game, physical, iso, compact, "frontierBatches" in info)
+    train = prepare(game, physical, iso, compact, "frontierBatches" in info,
+                    "showdown" in info, info.get("propagation") == "parent-fused/1",
+                    "riverMapping" in info)
     check((iso or compact) and info == description(physical, train, iso, compact)
           and summary["gpu"]["state_bytes"] == train.state
           and summary["estimatedGpuBufferBytes"] == train.estimate, "invalid training layout")

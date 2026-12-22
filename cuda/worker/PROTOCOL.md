@@ -4,7 +4,7 @@
 
 给 `plan`、`preflight` 和 `solve` 传入相同的开关。默认保留原有 FP32 路径。
 `--turn-iso` 与 `--e6m9` 均须搭配 `--dcfr`，可单独或组合开启。锁定训练入口不接受这两个选项。
-保持无抽水、交替 DCFR(1.5,0,2)、原摊牌核、动作顺序和平方折扣。
+保持无抽水、交替 DCFR(1.5,0,2)、动作顺序和平方折扣。
 
 - `--turn-iso` 逐张固定翻牌，置换须保持双方转换到 FP32 之前的每个组合权重。
   菜单只由街和座位决定。物理发牌概率仍为 1/45、1/44。按手牌逆映射累加翻牌边界值，
@@ -15,6 +15,20 @@
 - `--e6m9` 使用 `alternating-dcfr-1.5-0-2-f32-packed-e6m9-weyl/1`。
   翻牌和计算保留 FP32，转河遗憾和平均策略每项 16 位，每个数组按 32 位对齐。
   舍入由轮次、动作数和动作下标确定，溢出触发设备错误。见 [e6m9.py](e6m9.py)。
+- `--g6` 需要 `--e6m9` 和 NumPy，双方各至多 800 个组合。无抽水，训练以 FP32 扫描，
+  对阻断后剩余质量很小、权重极小或接近相消的手牌，以 FP64 直接枚举相容对手。
+  冻结策略检查使用 FP64 前缀和，输出仍为 FP32。舍入可能改变迭代轨迹和达标轮数。
+  `trainingLayout.showdown` 为 `g6-no-rake/1`。
+- `--fused-reach` 需要 `--g6`。转河按父节点传播，支持 1 至 11 个动作。
+  对手到达在发牌时应用阻断，己方到达只供合法手牌更新使用。先按旧策略传播，
+  再融合逆向求值和平方折扣更新。`propagation` 从 `edge/1` 变为 `parent-fused/1`。
+- `--fast-export` 需要 `--e6m9`、NumPy 和重新构建的原生 DLL。
+  `policyExport` 为 `physical-pipeline/1`。在主机上按固定顺序流水解码、置换和校验，
+  CUDA 读回仍在主线程。写后完整复读、逐段摘要和数值检查保持启用。
+- `--river-iso` 需要已生效的转牌同构、`--fused-reach` 和 `--fast-export`。
+  固定代表转牌后再检查花色对称性。每个河牌等价类只更新一份表，按手牌反向置换
+  汇总全部 48 个发牌分支，每席完成后同步同构转牌策略。`riverMapping` 为
+  `exact-suits/1`，`riverGroups` 为所有代表转牌下实际保留的河牌数之和。
 - `trainingLayout` 的版本为 `resident-dcfr-layout/1`。其中 `turnMapping`、`turnGroups`、
   `turnRiverStorage` 描述映射和编码。`residentTableBytes` 等于求解回执的 `gpu.state_bytes`。
   `fp32TableBytes` 始终表示全物理双表基准，`trainingLayout.physicalPolicyBytes` 为其一半。

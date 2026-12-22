@@ -24,6 +24,8 @@ python -B cuda/worker/test_reader_session.py
 | [worker.py](worker.py) | CLI 默认值、请求规划、检查点计划与停止、资源生命周期和原子提交。 |
 | [game.py](game.py) | 冻结输入、合法行动与布局，以及 CLI、训练和档案共同使用的轮数上限。 |
 | [training.py](training.py)、[discount.py](discount.py) | CUDA 图、设备轮次推进与折扣形式。 |
+| [river_fast.py](river_fast.py)、[resident_layout.py](resident_layout.py) | 可选无抽水 G6、父节点传播、转河同构与显存预算。 |
+| [export_fast.py](export_fast.py)、[native.cpp](native.cpp) | 有界物理策略导出与复读校验。 |
 | [audit.py](audit.py) | 主机牌力、策略段大小和写档前逐段校验。 |
 | [reader.py](reader.py) | 档案尾部编码、只读完整性校验、查询和长会话。 |
 | [driver.py](driver.py)、[monitor.py](monitor.py)、[build.py](build.py) | 驱动调用、资源监控和主机 DLL 构建。 |
