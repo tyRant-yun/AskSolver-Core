@@ -253,7 +253,8 @@ def _rivers(game, tree):
         tree.river_cells -= total-pos
 
 
-def prepare(game, physical, iso, compact, batches=False, g6=False, fused=False, river_iso=False):
+def prepare(game, physical, iso, compact, batches=False, g6=False, fused=False, river_iso=False,
+            *, auto_layout=False):
     """Keep the physical tree intact for RLP validation, reader and Study."""
     physical.layouts(game.masks, game.cards)
     train = copy(physical)
@@ -261,6 +262,13 @@ def prepare(game, physical, iso, compact, batches=False, g6=False, fused=False, 
         _reduce(game, train)
         if len(train.infos) < 49:
             train.sharing = train.iso
+    if auto_layout:
+        # Both preflight and solve use the actual tree and weighted suit orbits.
+        # Explicit research flags keep their original strict requirements.
+        g6 = max(game.widths) <= 800 and train.n < 2**21
+        fused = g6 and all(len(n.edges) <= 11 for n in train.group if n.kind == "d")
+        batches = hasattr(train, "sharing") and bool(train.frontier)
+        river_iso = fused and batches
     if batches:
         check(hasattr(train, "sharing"), "frontier batches require active turn sharing")
         _batch(train)

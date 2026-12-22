@@ -158,6 +158,11 @@ def execute(args, cleanup):
     game = Game(loads(raw.decode("utf-8")))
     t = Tree(game)
     cap = integer(args.cap, LIMIT)
+    if args.auto_layout:
+        check(args.dcfr and not any((args.g6, args.fused_reach, args.frontier_batches,
+                                     args.river_iso, args.e6m9, args.fast_export, args.turn_iso)),
+              "automatic layout requires DCFR without manual layout flags")
+        args.turn_iso = args.e6m9 = args.fast_export = True
     optimized = args.turn_iso or args.e6m9
     check(not optimized or args.dcfr, "turn sharing and E6M9 require --dcfr")
     check(not args.frontier_batches or args.turn_iso, "frontier batches require --turn-iso")
@@ -167,7 +172,8 @@ def execute(args, cleanup):
     check(not args.river_iso or (args.fused_reach and args.turn_iso and args.fast_export),
           "river sharing requires --turn-iso --fused-reach --fast-export")
     train = resident_layout.prepare(game, t, args.turn_iso, args.e6m9, args.frontier_batches,
-                                    args.g6, args.fused_reach, args.river_iso) if optimized else t
+                                    args.g6, args.fused_reach, args.river_iso,
+                                    auto_layout=args.auto_layout) if optimized else t
     summary = dict(inputSha256=sha256(raw).hexdigest(), **plan(game, train, cap))
     if optimized:
         summary["fp32TableBytes"] = t.state
@@ -214,9 +220,9 @@ def execute(args, cleanup):
             algorithm=e6m9.ALGORITHM if args.e6m9 else policy_algorithm(args.delay, DCFR if args.dcfr else None),
             workerPid=os.getpid()
         )
-        if args.g6:
+        if getattr(train, "g6", False):
             from river_fast import RiverEngine
-            e = RiverEngine(game, ranks, m, d, fused=args.fused_reach)
+            e = RiverEngine(game, ranks, m, d, fused=train.fused)
         else:
             e = Engine(game, ranks, m, d, dcfr=args.dcfr, compact=args.e6m9)
         sleep(0.25)
@@ -319,6 +325,8 @@ def main():
         p.add_argument("--cancel", type=Path)
         p.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT_SECONDS)
         p.add_argument("--dcfr", action="store_true", help="alternating DCFR(1.5, 0, 2)")
+        p.add_argument("--auto-layout", action="store_true",
+                       help="DCFR E6M9 and physical export with compatible G6 and suit sharing")
         p.add_argument("--turn-iso", action="store_true", help="exact suit sharing for DCFR")
         p.add_argument("--frontier-batches", action="store_true", help="reuse workspace across independent flop lines")
         p.add_argument("--fast-export", action="store_true", help="bounded native physical export")

@@ -27,6 +27,22 @@ def fixture():
 
 
 class LayoutTests(unittest.TestCase):
+    def test_auto_layout_respects_weighted_symmetry(self):
+        spec = fixture()
+        for shared in (True, False):
+            if not shared:
+                spec["ranges"][0]["AdKd"] = .5
+            g = Game(spec)
+            t = Tree(g)
+            train = layout.prepare(g, t, True, True, auto_layout=True)
+            info = layout.description(t, train, True, True)
+            self.assertEqual(info["propagation"], "parent-fused/1")
+            self.assertEqual("riverMapping" in info, shared)
+            self.assertEqual("frontierBatches" in info, shared)
+            layout.validate(g, Tree(g), dict(algorithm=e6m9.ALGORITHM, trainingLayout=info,
+                                            estimatedGpuBufferBytes=train.estimate,
+                                            gpu=dict(state_bytes=train.state)))
+
     def test_physical_separation_and_identity(self):
         g = Game(fixture())
         for iso in (False, True):
