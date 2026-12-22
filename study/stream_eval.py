@@ -15,13 +15,31 @@ import numpy as np
 def _library():
     # Link just the worker's host hand scorer. No CUDA, driver or training imports.
     source = Path(__file__).resolve().with_suffix(".cpp")
+    if not source.is_file():
+        # The optional offline viewer carries the host library built on the
+        # distribution machine. Never load executable code from a Study.
+        from importlib.resources import files
+        import atexit
+        import _ctypes
+        binary = files("study").joinpath("replay.bin")
+        if not binary.is_file():
+            raise ValueError("physical S3 requires a viewer built with --physical")
+        tmp = TemporaryDirectory()
+        path = Path(tmp.name) / ("replay.dll" if os.name == "nt" else "replay.so")
+        path.write_bytes(binary.read_bytes())
+        lib = CDLL(str(path))
+        atexit.register(tmp.cleanup)
+        if os.name == "nt":
+            atexit.register(_ctypes.FreeLibrary, lib._handle)
+        return lib
     root = source.parents[1]
     scorer = root / "cuda/worker/native.cpp"
     directory = root / "target/study"
     directory.mkdir(parents=True, exist_ok=True)
     flags = ["-std=c++20", "-O3", "-ffp-contract=off", "-Wall", "-Wextra", "-Werror", "-shared"]
     flags += ["-static"] if os.name == "nt" else ["-fPIC", "-D__declspec(x)="]
-    version = sha256(source.read_bytes() + scorer.read_bytes() + repr(flags).encode()).hexdigest()
+    version = sha256(source.read_bytes() + (source.parent / 'policy_codec.hpp').read_bytes()
+                     + scorer.read_bytes() + repr(flags).encode()).hexdigest()
     path = directory / ("stream-" + version + (".dll" if os.name == "nt" else ".so"))
     stamp = path.with_suffix(".sha256")
     if not (path.exists() and stamp.exists() and stamp.read_text() == sha256(path.read_bytes()).hexdigest()):

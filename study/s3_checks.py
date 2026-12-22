@@ -1,0 +1,142 @@
+"""CI storage gates. Public test vectors only, no trained private strategy."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from . import analysis, reports, storage, store, stream
+from .audit_s3 import audit
+from .capacity import Budget, LIMITS, MIB, publish, recover
+from .test_evaluate import spot
+from .test_store import fixture as s1_reports
+from .test_stream_eval import fixture
+
+
+class Study3(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(TemporaryDirectory()))
+
+    def test_s1_and_limits(self):
+        source = self.folder / "one"
+        dest = self.folder / "two"
+        digest = store.write(source, {}, s1_reports())
+        self.assertEqual(LIMITS, dict(compact=512*MIB, standard=1024*MIB, full=3072*MIB))
+        plan = storage.migrate(source, digest, dest, preview=True)
+        self.assertEqual(plan["libraryBytes"], source.stat().st_size)
+        self.assertEqual(plan["mode"], "standard")
+        for budget in (Budget(cache_bytes=128*MIB+1), Budget(library_bytes=1),
+                       Budget(study_bytes=1), Budget(global_cache_bytes=2048*MIB+1)):
+            with self.assertRaises(ValueError):
+                storage.migrate(source, digest, dest, budget=budget)
+        with patch("study.capacity.disk_usage") as disk:
+            disk.return_value.free = 0
+            with self.assertRaisesRegex(ValueError, "disk"):
+                storage.migrate(source, digest, dest)
+        with self.assertRaises(InterruptedError):
+            storage.migrate(source, digest, dest, cancel=lambda: True)
+        with self.assertRaisesRegex(ValueError, "during write"):
+            with publish(dest, "standard", 10, Budget(study_bytes=12)) as sink:
+                sink.write(bytes(5))
+        self.assertEqual(list(self.folder.iterdir()), [source])
+        result = storage.migrate(source, digest, dest)
+        with store.open_study(source, digest) as old, store.open_study(dest, result["manifestSha256"]) as new:
+            self.assertEqual(old.page([], 0), new.page([], 0))
+            self.assertTrue(new.verify())
+        with self.assertRaises(FileExistsError):
+            storage.migrate(source, digest, dest)
+
+    def test_round_trip_all_modes_and_independent_replay(self):
+        game = spot("50%,jam")
+        game["ranges"] = [{"AcAd": 1, "QcQd": .75, "9sAs": .2},
+                          {"AcAd": 1, "AhKh": .1, "KcKd": .5}]
+        rlp = self.folder / "source.rlp"
+        digest = fixture(rlp, game)
+        legacy = self.folder / "two.rls"
+        old = stream.produce_s2(rlp, digest, legacy)
+        outputs = []
+        with store.open_study(legacy, old["manifestSha256"]) as baseline:
+            for mode in LIMITS:
+                dest = self.folder / mode
+                if mode == "compact":
+                    receipt = storage.migrate(legacy, old["manifestSha256"], dest, mode=mode)
+                else:
+                    receipt = stream.produce(rlp, digest, dest, mode=mode)
+                self.assertLess(receipt["totalBytes"], 512*1024)
+                self.assertEqual(receipt["archiveBytes"], dest.stat().st_size)
+                outputs.append((dest, receipt["manifestSha256"]))
+                with store.open_study(*outputs[-1]) as db:
+                    self.assertTrue(db.verify())
+                    self.assertEqual(db.summary([]), baseline.summary([]))
+                    for card in ["2d", "Ac", "Qd"]:
+                        path = [0, 0, card, 0, 0, "4h"]
+                        expected = baseline.page(path, 0)
+                        got = db.page(path, 0)
+                        if mode == "full":
+                            self.assertEqual(expected, got)
+                        for x, y in zip(expected["rows"], got["rows"]):
+                            self.assertEqual(x["ev"] is None, y["ev"] is None)
+                            self.assertEqual(x["strategy"] is None, y["strategy"] is None)
+                            if x["ev"] is not None:
+                                self.assertAlmostEqual(x["ev"], y["ev"], delta=.001)
+                    path = [0, 0, "2d", 0, 0, "4h"]
+                    player = next(r["combo"] for r in db.page(path, 0)["rows"] if r["jointMass"])
+                    dist = analysis.distribution(db, path, 0, "eq", [.25, .5, .75])
+                    self.assertAlmostEqual(sum(b["share"] for b in dist["buckets"]), 1)
+                    self.assertTrue(analysis.blockers(db, path, "AcAd")["excluded"])
+                    parts = analysis.contributions(db, path, 0, player)
+                    self.assertAlmostEqual(parts["nodeEv"], parts["totalEv"], delta=.001)
+                    with self.assertRaises(InterruptedError):
+                        analysis.contributions(db, path, 0, player, cancel=lambda: True)
+                    with self.assertRaises(InterruptedError):
+                        reports.chance(db, [0, 0], cancel=lambda: True)
+                    self.assertLessEqual(db._blocks.used, 32*MIB)
+                    self.assertEqual(len(reports.chance(db, [0, 0])["cards"]), 49)
+        canonical = self.folder / "from-rlp"
+        direct = stream.produce(rlp, digest, canonical, mode="compact")
+        self.assertEqual(direct["manifestSha256"], outputs[0][1])
+        self.assertEqual(canonical.read_bytes(), outputs[0][0].read_bytes())
+        old_path, old_digest = outputs[-1]
+        with patch("study.archive.source", side_effect=AssertionError):
+            self.assertTrue(storage.save_once(rlp, digest, old_path, mode="full")["reused"])
+            with self.assertRaises(ValueError):
+                storage.save_once(rlp, "0"*64, old_path, mode="full")
+        from .cross_check import cross_check
+        cross_check(rlp, digest, old_path, old_digest, [0, 0, "2d"])
+        result = audit(rlp, digest, outputs)
+        self.assertEqual(result["full"]["ev"], result["source"]["ev"])
+        self.assertEqual(result["full"]["br"], result["source"]["br"])
+        viewer = self.folder / "physical.pyz"
+        subprocess.run([sys.executable, "-B", "tools/study/pack.py", viewer, "--physical"], check=True)
+        page = subprocess.check_output([sys.executable, "-B", viewer, *outputs[-1], "page",
+                                        "--path", '[0,0,"2d",0,0,"4h"]'], cwd=self.folder)
+        self.assertEqual(len(json.loads(page)["rows"]), 3)
+        with store.open_study(*outputs[-1]) as db:
+            with outputs[-1][0].open("r+b") as fp:
+                fp.seek(10)
+                b = fp.read(1)
+                fp.seek(10)
+                fp.write(bytes([b[0] ^ 1]))
+            with self.assertRaises(ValueError):
+                db.verify()
+
+    def test_crash_recovery(self):
+        target = self.folder / "result"
+        target.write_bytes(b"preserve")
+        program = ("from study.capacity import publish,Budget;import os,sys\n"
+                   "with publish(sys.argv[1],'full',10,Budget()) as s: os._exit(7)")
+        child = subprocess.run([sys.executable, "-B", "-c", program, self.folder / "next"])
+        self.assertEqual(child.returncode, 7)
+        self.assertTrue(recover(self.folder))
+        self.assertFalse(recover(self.folder))
+        self.assertEqual(list(self.folder.iterdir()), [target])
+        self.assertEqual(target.read_bytes(), b"preserve")
+
+    def test_cancelled_physical(self):
+        path = self.folder / "job.rlp"
+        digest = fixture(path, spot("jam"))
+        with self.assertRaises(InterruptedError):
+            stream.produce(path, digest, self.folder / "out", cancel=lambda: True)
+        self.assertEqual([path], list(self.folder.iterdir()))

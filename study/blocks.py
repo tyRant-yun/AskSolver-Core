@@ -128,7 +128,7 @@ def _index(data, end):
                 _check(isinstance(block, list) and len(block) == 2, "invalid block")
                 n, digest = block
                 raw = 4 * min(FLOATS, count - i * FLOATS)
-                _check(type(n) is int and 0 < n <= raw + 1024 and isinstance(digest, str)
+                _check(type(n) is int and 0 < n <= raw + raw // 8 + 1024 and isinstance(digest, str)
                        and len(digest) == 64 and offset + n <= end, "invalid chunk size or digest")
                 parts.append((offset, n, raw, digest))
                 offset += n

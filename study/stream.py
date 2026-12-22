@@ -15,8 +15,9 @@ from .model import Game, Node
 
 
 def _meta(game, tree, summary):
+    rounds = summary["rounds"] if "rounds" in summary else summary["gpu"]["rounds"]
     provenance = dict(inputSha256=summary["inputSha256"], manifestSha256=summary["manifestSha256"],
-                      algorithm=summary["algorithm"], rounds=summary["gpu"]["rounds"], prefix=[],
+                      algorithm=summary["algorithm"], rounds=rounds, prefix=[],
                       absoluteReach=1.0, nodes=tree.nodes, sourceBoard=game.spec["board"])
     provenance["contextId"] = rlp._digest({k: v for k, v in game.spec.items() if k != "board"})
     board = tuple(game.spec["board"])
@@ -63,7 +64,7 @@ def _planes(fp, game, tree, identity, reader, shapes, progress):
         raise ValueError("source changed during evaluation")
 
 
-def produce(source, digest, output, *, algorithm=None, workers=4, progress=None):
+def produce_s2(source, digest, output, *, algorithm=None, workers=4, progress=None):
     """No implicit algorithm substitution, partial street export or tree expansion."""
     source, output = Path(source), Path(output)
     if not isinstance(digest, str) or len(digest) != 64:
@@ -94,6 +95,20 @@ def produce(source, digest, output, *, algorithm=None, workers=4, progress=None)
                 validateSeconds=checked-begin, evaluateAndWriteSeconds=end-checked, totalSeconds=end-begin)
 
 
+def produce(source, digest, output, *, algorithm=None, workers=4, progress=None,
+            mode="standard", **options):
+    """S3 defaults to Standard. Keep the old one-argument bank callback."""
+    from .archive import save_tree
+    if type(workers) is not int or not 1 <= workers <= 16:
+        raise ValueError("invalid worker count")
+
+    def done(current, total):
+        progress(0 if current == total else current // 49)
+
+    return save_tree(source, digest, output, mode=mode, algorithm=algorithm,
+                     progress=done if progress else None, **options)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rlp", type=Path)
@@ -102,6 +117,7 @@ def main():
     parser.add_argument("--algorithm")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--progress", action="store_true")
+    parser.add_argument("--storage", choices=("standard", "compact", "full"), default="standard")
     args = parser.parse_args()
 
     def done(group):
@@ -109,7 +125,7 @@ def main():
 
     try:
         receipt = produce(args.rlp, args.digest, args.output, algorithm=args.algorithm,
-                          workers=args.workers, progress=done if args.progress else None)
+                          workers=args.workers, mode=args.storage, progress=done if args.progress else None)
     except (ValueError, OSError, KeyError, TypeError, OverflowError) as exc:
         parser.error(str(exc))
     print(json.dumps(receipt, allow_nan=False))

@@ -1,4 +1,4 @@
-"""Random-access Study reports from two worker templates and S2 float planes."""
+"""Random-access Study reports over the common physical template."""
 from __future__ import annotations
 
 from array import array
@@ -6,6 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from functools import lru_cache
 from math import fsum, isfinite
+from pathlib import Path
 
 from cuda.worker import game
 
@@ -63,8 +64,13 @@ def _actions(node):
 class StreamStudy:
     """Keep only the templates, selected path prefixes and recent reports."""
 
-    def __init__(self, path, digest):
-        self._blocks = Blocks(path, digest)
+    def __init__(self, path, digest, *, backend=None):
+        if backend is None and Path(path).is_file():
+            with open(path, "rb") as fp:
+                if fp.read(8) == b"RLSTUDY3":
+                    from .physical import PhysicalBlocks
+                    backend = PhysicalBlocks
+        self._blocks = (backend or Blocks)(path, digest)
         try:
             self.meta = self._blocks.meta
             if self.meta.get("currency") != "bb" or any(
@@ -76,6 +82,8 @@ class StreamStudy:
             except (KeyError, TypeError) as exc:
                 raise ValueError("invalid study game") from exc
             self._tree = game.Tree(self._game)
+            if backend:
+                self._blocks.bind(self._game, self._tree)
             masks, weights = self._game.masks, self._game.weights
             self._initial = game.joint(masks, weights)
             if self._initial <= _TINY * fsum(weights[0]) * fsum(weights[1]):

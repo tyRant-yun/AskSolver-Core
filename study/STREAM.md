@@ -3,8 +3,7 @@
 [Study](README.md) · [Evaluation / 求值](STREAM-EVAL.md) · [Lock bridge / 请求生成](GPU-BRIDGE.md) · [CUDA training / 约束训练](../cuda/worker/NODELOCK.md)
 
 A verified worker policy can cover all three streets. The producer evaluates
-one turn bank at a time. A consumer needs only a trusted manifest digest,
-the resulting file and a Python 3.11+ standard-library reader. This works
+one turn bank at a time. The default writer uses [S3 Standard](S3.md). Physical replay requires NumPy, zstandard and the native CPU library. This works
 for ordinary and locked policies. Training stays on the originating machine.
 
 完整翻后树使用 `study.stream`，CPU 有界重求解仍用 `study.build`。两种研究档
@@ -20,12 +19,12 @@ When importing a historical W4 gamma-3 policy, append
 
 ```powershell
 $source = Get-Content target/base.json -Raw | ConvertFrom-Json
-$result = python -B -m study.stream target/base.rlp $source.manifestSha256 target/full.rls --workers 4 --progress | ConvertFrom-Json
+$result = python -B -m study.stream target/base.rlp $source.manifestSha256 target/full.rls --storage full --progress | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'Study production failed' }
 $result | ConvertTo-Json | Set-Content target/full.json -Encoding utf8
-python -B tools/study/pack.py target/viewer.pyz
-python -I -S -B target/viewer.pyz target/full.rls $result.manifestSha256 node
-python -I -S -B target/viewer.pyz target/full.rls $result.manifestSha256 verify
+python -B tools/study/pack.py target/viewer.pyz --physical
+python -I -B target/viewer.pyz target/full.rls $result.manifestSha256 node
+python -I -B target/viewer.pyz target/full.rls $result.manifestSha256 verify
 ```
 
 For a re-solve use that Study and its digest with the lock bridge, and the
@@ -35,7 +34,9 @@ like-for-like paths. A fixed-policy export evaluates the strategy as saved.
 Inspect `meta.nodeLock` for constraints, both best-response diagnostics and
 the reference/live frequency distinction. The export provides no convergence guarantee.
 
-## Storage and limits / 存储与边界
+## Legacy S2 storage and limits / 旧 S2 存储与边界
+
+The following describes the legacy produce_s2 path. See [S3](S3.md) for current limits.
 
 - [生产端](stream.py)先校验来源。按 49 个转牌分组求值，最后写翻牌主干。每组保留
   双席展示 EV、摊牌权益、行动者原始平均策略累计量和动作 EV。按需归一化一次，

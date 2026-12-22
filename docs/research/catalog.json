@@ -4,6 +4,15 @@
   "path_base": "repository_root",
   "experiments": [
     {
+      "id": "STUDY-S3",
+      "status": "measured_exploratory",
+      "stage": "storage",
+      "report": "study/S3-RESULTS.md",
+      "runner": "study/audit_s3.py",
+      "data": ["study/s3-results.json"],
+      "reproduction": "public_fixture_and_private_pinned_policy_replay"
+    },
+    {
       "id": "P1",
       "status": "measured_exploratory",
       "stage": "hu-flop-pair",
