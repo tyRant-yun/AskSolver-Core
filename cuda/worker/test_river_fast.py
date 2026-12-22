@@ -142,6 +142,63 @@ class FastTests(unittest.TestCase):
                     with store.open_study(dst, study["manifestSha256"]) as db:
                         self.assertTrue(db.verify())
 
+    @unittest.skipUnless(os.getenv("RUN_CUDA") == "1", "requires CUDA and Study")
+    def test_direct_full(self):
+        from study import codec, gpu_bridge, parallel_full, store
+
+        with TemporaryDirectory() as folder:
+            p = Path(folder)
+            src = p/"game.json"
+            src.write_text(json.dumps(fixture()))
+
+            def solve(path, *flags, ok=True):
+                result = subprocess.run([sys.executable, "-B", HERE/"worker.py", "solve",
+                                         src, path, "--rounds", "8", "--dcfr", *flags],
+                                        capture_output=True)
+                self.assertEqual(result.returncode, 0 if ok else 1, (result.stdout, result.stderr))
+                row = json.loads(result.stdout)
+                self.assertEqual(row["ok"], ok)
+                self.assertFalse(list(p.glob("*.partial")))
+                self.assertFalse((p/".study-save.lock").exists())
+                return row
+
+            direct = p/"direct.rls"
+            flags = ["--e6m9", "--fast-export"]
+            for extra in (["--full-workers", "0"], ["--full-limit-mib", "0"],
+                          ["--target-half-pct", "0.000001"]):
+                solve(direct, *flags, "--direct-full", *extra, ok=False)
+                self.assertFalse(direct.exists())
+
+            # The lease appears only once publication starts. A bad trace
+            # directory fails later, after verification and CUDA shutdown.
+            cancelled = solve(direct, *flags, "--direct-full", "--cancel", p/".study-save.lock", ok=False)
+            self.assertEqual(cancelled["code"], "cancelled")
+            self.assertFalse(direct.exists())
+            solve(direct, *flags, "--direct-full", "--trace", p/"absent"/"trace.gz", ok=False)
+            self.assertFalse(direct.exists())
+
+            for i, extra in enumerate(([], ["--turn-iso", "--g6", "--fused-reach",
+                                             "--frontier-batches", "--river-iso", "--hand-iso"])):
+                src_policy, reference = p/f"{i}.rlp", p/f"{i}.rls"
+                result = solve(direct, *flags, *extra, "--direct-full", "--full-workers", "2")
+                self.assertEqual(list(p.glob("*.rlp")), [] if not i else [p/"0.rlp"])
+                policy = solve(src_policy, *flags, *extra)
+                expected = parallel_full.save(src_policy, policy["manifestSha256"], reference, workers=2)
+                self.assertEqual(result["quality"], expected["quality"])
+                self.assertEqual(result["study"]["representativeBanks"], 36 if i else 49)
+                with store.open_study(direct, result["manifestSha256"]) as a, \
+                     store.open_study(reference, expected["manifestSha256"]) as b:
+                    self.assertNotIn("manifestSha256", a.meta["provenance"])
+                    with self.assertRaisesRegex(ValueError, "RLP manifestSha256"):
+                        gpu_bridge._reference(a)
+                    self.assertEqual(a.meta["gameId"], b.meta["gameId"])
+                    self.assertTrue(a.verify())
+                    self.assertEqual(len(a._blocks.index), 2402)
+                    for key in b._blocks.index:
+                        self.assertEqual(codec.unpack(a._blocks._raw(key), 8 << 20),
+                                         codec.unpack(b._blocks._raw(key), 8 << 20), key)
+                direct.unlink()
+
 
 if __name__ == "__main__":
     unittest.main()

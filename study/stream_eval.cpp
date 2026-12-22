@@ -168,7 +168,7 @@ struct Evaluator {
         // Preserve raw FP32 accumulators so the consumer can normalize once
         // in FP64 and reproduce the original worker policy exactly.
         auto dest = strategy + n.output;
-        std::fill_n(dest, n.count * w, 0.f);
+        if (dest != data) std::fill_n(dest, n.count * w, 0.f);
         for (const auto& h : live) {
             double sum = 0;
             for (int k = 0; k < n.count; ++k) {
@@ -330,7 +330,10 @@ extern "C" __declspec(dllexport) int full_bank(
     float* values, float* strategy, float* actions) {
     try {
         Evaluator e{{a, b}, a+b, false, nodes, edges, raw, sums, values,
-                    strategy, actions, {}, {}, false, false, true};
+                    strategy, actions, {}, {}, raw == strategy, false, true};
+        // Direct Full supplies the physical accumulator rows already in
+        // output order. Preserve their padding and normalize only into mix.
+        require(!e.dense || length == dense);
         for (int i = 0; i < count; ++i) {
             const auto& n = nodes[i];
             require(n.board >= 0 && n.board <= 48);

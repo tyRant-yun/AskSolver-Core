@@ -120,6 +120,11 @@ int expand_average(float *out, const uint16_t *codes, const float *decode,
         for (size_t a=0; a<n; ++a) {
             for (size_t i=0; i<width; ++i) {
                 unsigned pos=order[start+i];
+                // Direct Full expands into a padded physical row.
+                if (pos==65535u) {
+                    out[dst+i]=0.f;
+                    continue;
+                }
                 if (pos>=pitch) return 0;
                 out[dst+i]=decode[codes[src+pos]];
             }

@@ -592,6 +592,29 @@ class Solver:
             wall_s=now() - self.start,
         )
 
+    def retain_averages(self):
+        """End packed training permanently before allocating CPU Full buffers."""
+        from e6m9 import words
+        d, e = self.d, self.e
+        check(self.tree.e6m9 and self.stream is not None, "packed training required")
+        stream, self.stream = self.stream, None
+        stream.close()
+        d.sync()
+        keep = {ptr.value for ptr in self.avg}
+        sizes = [self.tree.units[0], *(words(n) for n, *_ in self.tree.infos)]
+        check(len(keep) == len(sizes), "missing policy bank")
+        owned = e.static["owned"] + 4*sum(sizes)
+        # Update the residency floor before freeing, so concurrent PDH
+        # samples continue enforcing the entire remaining allocation.
+        e.monitor.owned = owned
+        for i in reversed(range(e.base, len(d.buffers))):
+            if d.buffers[i].value not in keep:
+                call("cuMemFree_v2", [Q], d.buffers[i])
+                del d.buffers[i]
+        check(keep == {p.value for p in d.buffers[e.base:]}, "unexpected export buffers")
+        d.bytes["owned"] = owned
+        e.sample()
+
     def close(self):
         if self.stream:
             self.stream.close()

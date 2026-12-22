@@ -59,12 +59,15 @@ class Encoder:
 
     def encode(self, group, raw, digest):
         _authenticate(raw, digest)
+        return self.evaluate(group, raw)
+
+    def evaluate(self, group, raw, *, direct=False):
         r = self.replay
         turn = r.game.cards[group-1]
         dead = r.flop | (1 << turn)
         cards = np.array([dead]+[dead | (1 << x) for x in r.game.cards if x != turn], "<u8")
         sums = np.empty((2, *r.weights.shape), "<f8")
-        policy = np.empty(self.length, "<f4")
+        policy = raw if direct else np.empty(self.length, "<f4")
         front = int(self.ends[0])
         values = np.empty((self.turn, 2, len(r.hands)), "<f4")
         actions = np.empty(front, "<f4")
@@ -79,7 +82,7 @@ class Encoder:
             # Copy once in C order. ndarray.tobytes on a strided transpose
             # otherwise executes the slower general iterator.
             plane = policy[start:end].view("u1").reshape(-1, 4).T.copy()
-            frames.append(codec.pack(plane.tobytes()))
+            frames.append(codec.pack(plane if direct else plane.tobytes(), level=1 if direct else 5))
         return sums, [(data, sha256(data).hexdigest()) for data in frames]
 
 
