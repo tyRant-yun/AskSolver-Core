@@ -30,6 +30,9 @@ GROUPS = (*range(1, 50), 0)
 
 def _compress(chunk):
     data = zlib.compress(chunk, level=1)
+    # zlib-ng level 1 can exceed the legacy framing allowance for noisy FP32.
+    if len(data) > len(chunk) + 1024:
+        data = zlib.compress(chunk, level=0)
     return data, sha256(data).hexdigest()
 
 
