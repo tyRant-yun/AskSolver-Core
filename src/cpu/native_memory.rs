@@ -75,6 +75,35 @@ mod win {
         }
     }
     impl Limit {
+        #[cfg(feature = "compact-cpu")]
+        #[allow(dead_code)]
+        pub fn available() -> Result<usize, String> {
+            #[repr(C)]
+            #[derive(Default)]
+            struct Status {
+                length: u32,
+                load: u32,
+                ram: u64,
+                free: u64,
+                commit: u64,
+                headroom: u64,
+                virtual_size: u64,
+                virtual_free: u64,
+                extended: u64,
+            }
+            extern "system" {
+                fn GlobalMemoryStatusEx(status: *mut Status) -> i32;
+            }
+            let mut status = Status {
+                length: size_of::<Status>() as u32,
+                ..Default::default()
+            };
+            // SAFETY: writable MEMORYSTATUSEX with dwLength initialized for this ABI.
+            if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 {
+                return Err("cannot read host memory".into());
+            }
+            Ok(status.free.min(status.headroom) as usize)
+        }
         pub fn install(bytes: usize) -> Result<Self, String> {
             let os = |stage| format!("memory-limit: {stage}: {}", std::io::Error::last_os_error());
             // SAFETY: use unnamed Win32 object, documented input/output structs,
@@ -146,6 +175,11 @@ pub use win::Limit;
 pub struct Limit;
 #[cfg(not(all(windows, target_pointer_width = "64")))]
 impl Limit {
+    #[cfg(feature = "compact-cpu")]
+    #[allow(dead_code)]
+    pub fn available() -> Result<usize, String> {
+        Err("no verified host memory probe".into())
+    }
     pub fn install(_: usize) -> Result<Self, String> {
         Err("memory-limit: no verified native guard on this platform".into())
     }

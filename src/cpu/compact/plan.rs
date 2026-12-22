@@ -1,0 +1,257 @@
+//! The action IR depends on commitments, not on which public card is drawn.
+//! Compile it once. Only the numeric banks are per (public history, deal).
+use super::*;
+use crate::cards::rank;
+use crate::ir::{two_street::TurnTree, Kind, Tree};
+
+pub(super) enum Op {
+    Act(usize, Vec<Op>),
+    Turn(usize),
+    River(Box<Op>),
+    Fold(usize, f32),
+    Show(f32),
+}
+
+fn compile(
+    tree: &Tree,
+    i: usize,
+    next: &mut impl FnMut(usize, f32) -> Result<Op, String>,
+) -> Result<Op, String> {
+    let n = &tree.nodes()[i];
+    let pot = tree.pot as f32 * 0.5;
+    Ok(match n.kind {
+        Kind::Decision(_) if n.edges.len() == 1 => return compile(tree, n.edges[0].1, next),
+        Kind::Decision(p) => Op::Act(
+            p,
+            n.edges
+                .iter()
+                .map(|e| compile(tree, e.1, next))
+                .collect::<Result<_, _>>()?,
+        ),
+        Kind::Folded(p) => Op::Fold(p, pot + n.paid[p] as f32),
+        Kind::Showdown => next(i, pot + n.paid[0] as f32)?,
+    })
+}
+fn turn_ops(turn: &TurnTree) -> Result<Op, String> {
+    let river = (0..52).find(|c| !turn.board.contains(c)).unwrap();
+    compile(&turn.turn, 0, &mut |i, value| {
+        let edge = turn.river_edge(i, river).ok_or("missing river")?;
+        let child = if let Some(r) = edge.betting {
+            compile(r, 0, &mut |_, v| Ok(Op::Show(v)))?
+        } else {
+            Op::Show(value)
+        };
+        Ok(Op::River(Box::new(child)))
+    })
+}
+pub(super) fn program(tree: &FlopTree) -> Result<(Op, Vec<Op>), String> {
+    let t = (0..52).find(|c| !tree.board().contains(c)).unwrap();
+    let mut turns = vec![];
+    let root = compile(&tree.flop, 0, &mut |i, v| {
+        let k = turns.len();
+        turns.push(match tree.turn_tree(i, t)? {
+            Some(turn) => turn_ops(&turn)?,
+            None => Op::River(Box::new(Op::Show(v))),
+        });
+        Ok(Op::Turn(k))
+    })?;
+    Ok((root, turns))
+}
+
+#[derive(Default, Clone, Copy)]
+pub(super) struct Count {
+    pub cells: usize,
+    pub rows: usize,
+    pub scratch: usize,
+}
+impl Op {
+    pub fn count(&self, board: &Board, out: &mut Count, depth: usize) {
+        let h = board.width();
+        match self {
+            Self::Act(p, kids) => {
+                let n = kids.len();
+                out.cells += n * h[*p];
+                out.rows += 1;
+                let next = depth + scratch(n, h[0].max(h[1]));
+                out.scratch = out.scratch.max(next);
+                for child in kids {
+                    child.count(board, out, next);
+                }
+            }
+            Self::River(op) => {
+                let next = depth + 2 * (h[0] + h[1]);
+                out.scratch = out.scratch.max(next);
+                for r in &board.deals {
+                    op.count(r, out, next);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+pub(super) fn scratch(n: usize, h: usize) -> usize {
+    (3 * n + 2) * h
+}
+
+pub(super) fn switch(c: u8, a: u8, b: u8) -> u8 {
+    match c % 4 {
+        s if s == a => c - c % 4 + b,
+        s if s == b => c - c % 4 + a,
+        _ => c,
+    }
+}
+fn swapped(h: Combo, a: u8, b: u8) -> Combo {
+    let mut both = h.map(|c| switch(c, a, b));
+    both.sort_unstable();
+    both
+}
+fn allowed(flop: [u8; 3], hands: &[Vec<Hand>; 2]) -> [[bool; 4]; 4] {
+    let weights = hands.each_ref().map(|row| {
+        row.iter()
+            .copied()
+            .collect::<std::collections::BTreeMap<_, _>>()
+    });
+    std::array::from_fn(|a| {
+        std::array::from_fn(|b| {
+            let (a, b) = (a as u8, b as u8);
+            flop.iter().all(|&c| flop.contains(&switch(c, a, b)))
+                && weights.iter().all(|row| {
+                    row.iter()
+                        .all(|(&h, w)| row.get(&swapped(h, a, b)) == Some(w))
+                })
+        })
+    })
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Entry {
+    pub cards: Combo,
+    pub same: u16,
+    pub lower: u16,
+    pub upper: u16,
+}
+pub(super) struct Board {
+    pub hands: [Vec<Entry>; 2],
+    pub parent: [Vec<u16>; 2],
+    pub aliases: Vec<[Vec<u16>; 2]>,
+    pub represented: Vec<u8>,
+    pub deals: Vec<Board>,
+    pub card: u8,
+}
+impl Board {
+    pub fn width(&self) -> [usize; 2] {
+        self.hands.each_ref().map(Vec::len)
+    }
+    pub fn root(flop: [u8; 3], ranges: &[Vec<Hand>; 2], iso: bool) -> Self {
+        let maps = if iso {
+            allowed(flop, ranges)
+        } else {
+            [[false; 4]; 4]
+        };
+        let cards = ranges.each_ref().map(|r| r.iter().map(|v| v.0).collect());
+        Self::make(&flop, &cards, &maps)
+    }
+    fn make(board: &[u8], parent: &[Vec<Combo>; 2], maps: &[[bool; 4]; 4]) -> Self {
+        let card = *board.last().unwrap();
+        let mut indices: [Vec<(u32, u16)>; 2] = parent.each_ref().map(|row| {
+            let mut order: Vec<_> = row
+                .iter()
+                .enumerate()
+                .filter(|(_, h)| !h.contains(&card))
+                .map(|(i, &h)| {
+                    (
+                        if board.len() == 5 {
+                            rank(board.try_into().unwrap(), h)
+                        } else {
+                            0
+                        },
+                        i as u16,
+                    )
+                })
+                .collect();
+            if board.len() == 5 {
+                order.sort_unstable();
+            }
+            order
+        });
+        let mut lookup = [[u16::MAX; 52 * 52]; 2];
+        let key = |[a, b]: Combo| a as usize * 52 + b as usize;
+        let cards: [Vec<Combo>; 2] = std::array::from_fn(|p| {
+            indices[p]
+                .iter()
+                .enumerate()
+                .map(|(j, &(_, i))| {
+                    let h = parent[p][i as usize];
+                    lookup[p][key(h)] = j as u16;
+                    h
+                })
+                .collect()
+        });
+        let hands = std::array::from_fn(|p| {
+            let other = &indices[1 - p];
+            indices[p]
+                .iter()
+                .zip(&cards[p])
+                .map(|(&(r, _), &h)| Entry {
+                    cards: h,
+                    same: lookup[1 - p][key(h)],
+                    lower: other.partition_point(|v| v.0 < r) as u16,
+                    upper: other.partition_point(|v| v.0 <= r) as u16,
+                })
+                .collect()
+        });
+        let mut deals: Vec<Board> = vec![];
+        if board.len() < 5 {
+            for c in 0..52u8 {
+                if board.contains(&c) {
+                    continue;
+                }
+                // A later deal may only exchange suits that also fix the turn.
+                let a = c % 4;
+                if let Some(rep) = deals.iter_mut().find(|d| {
+                    let b = d.card % 4;
+                    c / 4 == d.card / 4
+                        && maps[a as usize][b as usize]
+                        && (board.len() == 3 || switch(board[3], a, b) == board[3])
+                }) {
+                    rep.represented.push(c);
+                    let b = rep.card % 4;
+                    rep.aliases.push(std::array::from_fn(|p| {
+                        rep.hands[p]
+                            .iter()
+                            .map(|h| {
+                                let j = lookup[p][key(swapped(h.cards, a, b))];
+                                assert_ne!(j, u16::MAX);
+                                j
+                            })
+                            .collect()
+                    }));
+                } else {
+                    let mut next = board.to_vec();
+                    next.push(c);
+                    deals.push(Self::make(&next, &cards, maps));
+                }
+            }
+        }
+        Self {
+            hands,
+            parent: indices.each_mut().map(|r| r.iter().map(|v| v.1).collect()),
+            aliases: vec![],
+            represented: vec![card],
+            deals,
+            card,
+        }
+    }
+    pub fn project(&self, p: usize, from: &[f32], to: &mut [f32]) {
+        for (v, &j) in to.iter_mut().zip(&self.parent[p]) {
+            *v = from[j as usize];
+        }
+    }
+    pub fn scatter(&self, p: usize, from: &[f32], to: &mut [f32]) {
+        for map in std::iter::once(&self.parent[p]).chain(self.aliases.iter().map(|m| &m[p])) {
+            for (&i, &v) in map.iter().zip(from) {
+                to[i as usize] += v;
+            }
+        }
+    }
+}

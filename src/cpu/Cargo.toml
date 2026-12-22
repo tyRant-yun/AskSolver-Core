@@ -4,6 +4,14 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+compact-cpu = []
+
+[[bin]]
+name = "compact-cpu"
+path = "compact_cpu.rs"
+required-features = ["compact-cpu"]
+
 [lib]
 path = "lib.rs"
 

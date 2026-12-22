@@ -4,6 +4,8 @@
 
 ## Follow a result from input to archive
 
+The opt-in [compact CPU experiment](COMPACT.md) stops after training and in-memory evaluation. It has its own executable and does not change the archive or the default worker.
+
 | Layer | Entry points | Invariant |
 |---|---|---|
 | Interpret request | [CLI](independent_cli.rs), [request parser](postflop_args.rs), [native guard](native_memory.rs) | Cap failures reject the unchanged request; they do not prune an action or range. |
