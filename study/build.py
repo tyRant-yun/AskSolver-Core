@@ -10,7 +10,7 @@ from . import locks, rlp
 from .evaluate import reports
 from .model import at
 from .solve import solve
-from .store import write
+from .storage import save_rows
 
 
 def _digest(obj):
@@ -78,7 +78,8 @@ def compile_locks(game, policy, rules):
     return [requests[path] for path in by_path]
 
 
-def produce(output, game, policy, *, train=0, rules=None, rounds=0, mode="equilibrium"):
+def produce(output, game, policy, *, train=0, rules=None, rounds=0, mode="equilibrium",
+            storage="standard", **options):
     """Optionally train the reference, apply a batch of constraints, and publish."""
     if any(type(n) is not int or n < 0 for n in (train, rounds)):
         raise ValueError("iterations must be nonnegative integers")
@@ -114,8 +115,8 @@ def produce(output, game, policy, *, train=0, rules=None, rounds=0, mode="equili
         "rules": rules or [], "constraints": requests,
         "quality": results, "capabilities": ["strategy", "eq", "ev", "actionEv", "reports"],
     }
-    digest = write(output, meta, reports(game, policy))
-    return {"manifestSha256": digest, "gameId": game_id, "nodes": source["nodes"],
+    saved = save_rows(output, meta, reports(game, policy), mode=storage, **options)
+    return {**saved, "gameId": game_id, "nodes": source["nodes"],
             "mode": meta["mode"], "quality": results}
 
 
@@ -132,6 +133,7 @@ def main():
     parser.add_argument("--locks", type=Path, help="JSON rules relative to the window")
     parser.add_argument("--mode", choices=("response", "equilibrium"), default="equilibrium")
     parser.add_argument("--rounds", type=int, default=0, help="constrained run iterations")
+    parser.add_argument("--storage", choices=("standard", "compact", "full"), default="standard")
     args = parser.parse_args()
     if args.spec and (args.algorithm or args.manifest):
         parser.error("--manifest and --algorithm apply only to --rlp")
@@ -149,7 +151,7 @@ def main():
         else:
             game, policy = rlp.load(args.rlp, args.manifest, prefix, algorithm=args.algorithm)
         result = produce(args.output, game, policy, train=args.train, rules=rules,
-                         rounds=args.rounds, mode=args.mode)
+                         rounds=args.rounds, mode=args.mode, storage=args.storage)
         print(json.dumps(result, allow_nan=False))
     except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError) as exc:
         parser.error(str(exc))

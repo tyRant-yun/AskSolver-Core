@@ -1,5 +1,7 @@
 # Riverline Study · 离线策略研究
 
+[Study S3 · Standard 默认存储与物理整树运行依赖](S3.md)。以下标准库说明适用于 S1、S2 与 S3 显式子树。
+
 [简体中文](#中文) · [English](#english) · [Data contract / 数据契约](CONTRACT.md)
 
 ## 中文

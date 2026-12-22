@@ -158,14 +158,24 @@ def range_report(db, path, seat):
     return dict(node=summary, seat=seat, jointMass=total, classes=classes, rows=rows)
 
 
-def chance(db, path):
+def chance(db, path, *, progress=None, cancel=None):
     """Report physical deals conditional on reaching this chance node."""
     parent = node(db, path)
     if parent["kind"] != "chance":
         raise ValueError("expected a chance node")
     reach = parent["absoluteReach"]
     cards = []
-    for child in db.children(path):
+    if progress or cancel:
+        from cuda.worker.game import DECK
+        legal = [card for card in DECK if card not in parent["board"]]
+        children = (db.summary([*path, c]) for c in legal)
+    else:
+        children = db.children(path)
+    for i, child in enumerate(children, 1):
+        if cancel and cancel():
+            raise InterruptedError("board report cancelled")
+        if progress:
+            progress(i, len(legal))
         card = child["path"][-1]
         cards.append(dict(_summary(child), card=card,
                           probability=_ratio(child["absoluteReach"], reach)))

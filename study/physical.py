@@ -1,0 +1,171 @@
+"""Address S3 through the same node, page and report API as S2."""
+from array import array
+from collections import OrderedDict
+from hashlib import sha256
+import struct
+from threading import RLock
+
+import numpy as np
+
+from . import codec
+from .codec import EQ_STEP, EV_STEP
+from .capacity import directory, FORMAT, MIB
+from .replay import Layout, Replay
+from .store import _check
+from .stream_reader import StreamStudy
+
+
+class PhysicalBlocks:
+    def __init__(self, path, digest):
+        self.fp = open(path, "rb", buffering=0)
+        self.lock = RLock()
+        self.cache = OrderedDict()
+        self.used = 0
+        try:
+            obj, end, self.digest = directory(self.fp, digest)
+            self.meta = obj["meta"]
+            self.mode = obj["storageMode"]
+            _check(obj["layout"] == "physical" and self.meta["storage"] == FORMAT and
+                   self.mode == self.meta["storageMode"], "bad physical layout")
+            self.index = {}
+            offset = 8
+            for group, river, length, checksum in obj["blocks"]:
+                _check(all(type(n) is int for n in (group, river, length)) and
+                       0 <= group <= 49 and 0 <= river <= (48 if group else 0)
+                       and (group, river) not in self.index and 0 < length <= 128*MIB
+                       and isinstance(checksum, str) and len(checksum) == 64, "bad S3 block")
+                self.index[group, river] = offset, length, checksum
+                offset += length
+            _check(offset == end and len(self.index) == 2402, "missing block or trailing bytes")
+        except BaseException:
+            self.fp.close()
+            raise
+
+    def bind(self, game, tree):
+        self.game, self.tree = game, tree
+        self.width = sum(tree.widths)
+        self.geometry = []
+        for nodes in (tree.trunk, tree.group):
+            counts, slots = [0]*49, [0]*49
+            locations, actions = [], {}
+            offset = 0
+            for n in nodes:
+                c = n.card + 1
+                locations.append((c, counts[c]))
+                counts[c] += 1
+                if n.kind == "d":
+                    actions[offset] = c, slots[c]
+                    size = len(n.edges) * tree.widths[n.seat]
+                    slots[c] += size
+                    offset += size
+            self.geometry.append((locations, actions, counts, slots))
+        self.slice = self.replay = None
+
+    def size(self, group, name):
+        trunk = group == 0
+        if name == "values":
+            return 2*self.width*len(self.tree.trunk if trunk else self.tree.group)
+        return self.tree.units[int(not trunk)]
+
+    def _raw(self, key):
+        pos, size, checksum = self.index[key]
+        with self.lock:
+            self.fp.seek(pos)
+            data = self.fp.read(size)
+        _check(len(data) == size and sha256(data).hexdigest() == checksum, "corrupt S3 block")
+        return data
+
+    def verify(self, check=None):
+        with self.lock:
+            directory(self.fp, self.digest)
+        for key in self.index:
+            if check:
+                check()
+            self._raw(key)
+        return True
+
+    def _decode(self, group, river):
+        data = self._raw((group, river))
+        _, _, counts, slots = self.geometry[int(bool(group))]
+        size = slots[river]
+        total = counts[river]*2*self.width
+        if not river:
+            n = (2*size+total)*4
+            raw = memoryview(codec.unpack(data, n))
+            _check(len(raw) == n, "wrong front block length")
+            return (codec.unshuffle(raw[:4*size], "<f4"),
+                    codec.unshuffle(raw[4*size:4*(size+total)], "<f4"),
+                    codec.unshuffle(raw[4*(size+total):], "<f4"))
+        if self.slice is None:
+            self.slice = Layout(self.tree, river=1)
+            self.replay = Replay(self.game, self.tree, self._block(0, 0)[0])
+        layout = self.slice
+        rows, ix = layout.rows[1], layout.slots[1]
+        _check(size == len(ix) and total == len(rows)*2*self.width, "river shape mismatch")
+        if self.mode == "full":
+            raw = codec.unpack(data, size*4)
+            _check(len(raw) == size*4, "wrong policy length")
+            policy = codec.unshuffle(raw, "<f4")
+        else:
+            length, = struct.unpack_from("<I", data)
+            _check(0 < length < len(data)-4, "bad policy size")
+            policy = np.zeros(size, "<f4")
+            codec.policy(self.replay, group, river, layout.nodes[rows], policy,
+                         self.mode, data[4:4+length])
+        combined = np.empty(layout.length, "<f4")
+        combined[layout.slots[0]] = self._block(group, 0)[0]
+        combined[ix] = policy
+        self.replay.sums.fill(0)
+        v, a = self.replay.run(layout, group, combined, river)
+        values, actions = v[rows], a[ix]
+        if self.mode != "full":
+            residual = memoryview(codec.unpack(data[4+length:], 12+8*(total+size)))
+            residual = codec.restore(residual, values[:, 0], EV_STEP)
+            residual = codec.restore(residual, values[:, 1], EQ_STEP)
+            residual = codec.restore(residual, actions, EV_STEP)
+            _check(not residual, "extra correction bytes")
+            np.clip(values[:, 1], 0, 1, out=values[:, 1])
+        return policy, values.ravel(), actions
+
+    def _block(self, group, river):
+        key = group, river
+        if key in self.cache:
+            self.cache.move_to_end(key)
+            return self.cache[key]
+        block = self._decode(group, river)
+        size = sum(a.nbytes for a in block)
+        while self.cache and self.used + size > 32*MIB:
+            _, old = self.cache.popitem(last=False)
+            self.used -= sum(a.nbytes for a in old)
+        if size <= 32*MIB:
+            self.cache[key] = block
+            self.used += size
+        return block
+
+    def read(self, group, name, offset, count):
+        locations, actions, _, _ = self.geometry[int(bool(group))]
+        if name == "values":
+            river, row = locations[offset // (2*self.width)]
+            pos = 2*self.width*row
+        else:
+            river, pos = actions[offset]
+        with self.lock:
+            plane = self._block(group, river)[("strategies", "values", "action_ev").index(name)]
+            result = array("f")
+            result.frombytes(plane[pos:pos+count].tobytes())
+            return result
+
+    def close(self):
+        self.cache.clear()
+        self.used = 0
+        self.fp.close()
+
+
+class Physical(StreamStudy):
+    def __init__(self, path, digest):
+        super().__init__(path, digest, backend=PhysicalBlocks)
+
+    def verify(self, check=None):
+        if self._blocks is None:
+            raise ValueError("closed study")
+        return self._blocks.verify(check)

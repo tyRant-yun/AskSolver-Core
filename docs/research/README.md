@@ -4,6 +4,10 @@
 
 [Engineering guide / 工程导航](../README.md) · [Benchmark atlas](../../benchmarks/README.md) · [中文图集](../../benchmarks/README.zh-CN.md) · [JSON catalog](catalog.json)
 
+## Study S3
+
+[Format / 格式](../../study/S3.md) · [Storage, query and precision results / 验收记录](../../study/S3-RESULTS.md)
+
 ## Published three-street benchmark / 发布三街基准
 
 | Stage / 阶段 | Evidence / 证据 | Scope / 边界 |

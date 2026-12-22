@@ -17,6 +17,8 @@ def _reference(db):
     source = meta.get("provenance")
     if not isinstance(source, dict):
         raise ValueError("missing RLP provenance")
+    if "cpu" in source:
+        raise ValueError("GPU locks require an original RLP reference")
     for key in ("inputSha256", "manifestSha256"):
         digest = source.get(key)
         if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):

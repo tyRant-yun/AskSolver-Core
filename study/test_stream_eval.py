@@ -138,3 +138,10 @@ class StreamEvaluation(unittest.TestCase):
                 self.assertEqual(row["eq"], 1)
                 self.assertEqual(row["ev"], 2.25)
                 self.assertEqual(row["actionEv"], [0, 4.5])
+
+
+def load_tests(loader, tests, pattern):
+    # Include the same gates in local discovery and the existing Study CI job.
+    from . import s3_checks
+    tests.addTests(loader.loadTestsFromModule(s3_checks))
+    return tests

@@ -1,0 +1,92 @@
+"""Lossless planes and positive-support river simplex codes."""
+from ctypes import c_int, c_uint64, c_void_p
+import struct
+
+import numpy as np
+try:
+    import zstandard as zstd
+except ImportError:
+    zstd = None
+
+from .stream_eval import _library
+from .store import _check
+
+EV_STEP = .00196
+EQ_STEP = .000196
+
+
+def shuffle(a):
+    return np.ascontiguousarray(a).view('u1').reshape(-1, a.dtype.itemsize).T.tobytes()
+
+
+def unshuffle(data, dtype):
+    d = np.dtype(dtype)
+    return np.frombuffer(data, 'u1').reshape(d.itemsize, -1).T.copy().view(d).ravel()
+
+
+def policy(replay, group, river, nodes, values, mode, data=None):
+    _check(values.dtype == "<f4" and values.ndim == 1 and values.flags.c_contiguous
+           and values.flags.writeable and nodes.dtype == "<i4" and nodes.ndim == 2
+           and nodes.shape[1] == 8 and nodes.flags.c_contiguous and
+           len(values) < (1 << 28), "unsupported policy buffer")
+    turn = replay.game.cards[group-1]
+    card = [r for r in replay.game.cards if r != turn][river-1]
+    dead = replay.flop | (1 << turn) | (1 << card)
+    errors = np.zeros(2)
+    read = data is not None
+    buf = np.frombuffer(data, 'u1') if read else np.empty(values.nbytes*2 + 64, 'u1')
+    fn = _library().policy_codec
+    fn.argtypes = [c_int]*7 + [c_void_p]*2 + [c_uint64] + [c_void_p]*3
+    n = fn(*replay.game.widths, len(nodes), len(values), int(mode == "standard"),
+           int(read), len(buf), nodes.ctypes.data, replay.hands.ctypes.data, dead,
+           values.ctypes.data, buf.ctypes.data, errors.ctypes.data)
+    _check(n > 0 and errors[0] <= .0001 and errors[1] <= .000001,
+           "invalid policy code or precision exceeds limit")
+    return (None if read else buf[:n].tobytes()), errors
+
+
+def corrections(ref, actual, unit):
+    # Delta codes are monotone positions plus signed multiples of the unit.
+    delta = np.rint((ref-actual) / unit)
+    indices = np.flatnonzero(delta)
+    changes = delta.flat[indices]
+    _check(np.all(np.abs(changes) < 2**31), "correction overflow")
+    actual.flat[indices] += changes * unit
+    error = float(np.max(np.abs(ref-actual), initial=0))
+    _check(error <= (.0001 if unit < .001 else .001), "value precision exceeds limit")
+    distance = np.diff(indices, prepend=0).astype("<u4")
+    return (struct.pack("<I", len(indices)) + shuffle(distance) +
+            shuffle(changes.astype("<i4"))), error
+
+
+def restore(data, target, unit):
+    _check(len(data) >= 4, "missing correction count")
+    n, = struct.unpack_from("<I", data)
+    _check(n <= target.size and len(data) >= 4 + 8*n, "invalid correction count")
+    if n:
+        pos = unshuffle(data[4:4+4*n], "<u4").cumsum(dtype=np.int64)
+        _check(pos[-1] < target.size and np.all(np.diff(pos) > 0), "bad correction offsets")
+        target.flat[pos] += unshuffle(data[4+4*n:4+8*n], "<i4").astype("<f4") * unit
+    return data[4+8*n:]
+
+
+def pack(data):
+    if zstd is None:
+        from .system_zstd import compress
+        return compress(data)
+    return zstd.ZstdCompressor(level=5).compress(data)
+
+
+def unpack(data, limit):
+    if zstd is None:
+        from .system_zstd import decompress
+        return decompress(data, limit)
+    try:
+        size = zstd.frame_content_size(data)
+        _check(0 <= size <= limit, "oversize frame")
+        result = zstd.ZstdDecompressor().decompress(data, max_output_size=limit,
+                                                    allow_extra_data=False)
+        _check(len(result) == size, "frame length mismatch")
+        return result
+    except zstd.ZstdError as exc:
+        raise ValueError("invalid frame") from exc

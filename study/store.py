@@ -200,6 +200,34 @@ def _index(manifest, data_size):
     return summaries, children, chunks
 
 
+def _write_rows(tmp, meta, reports):
+    base = tmp.tell()
+    nodes, hands = [], None
+    for report in reports:
+        _check(isinstance(report, dict), "invalid report")
+        node = report.copy()
+        rows = node.pop("rows", None)
+        _steps(node)
+        _check(isinstance(rows, list) and len(rows) == 2 and
+               all(isinstance(v, list) for v in rows), "missing seat rows")
+        if hands is None:
+            hands = [[r.get("combo") if isinstance(r, dict) else None for r in v] for v in rows]
+            _validate_hands(hands)
+        blocks = []
+        for seat, vector in enumerate(rows):
+            _validate_rows(vector, hands[seat], node, seat)
+            for first in range(0, len(vector), _PAGE):
+                raw = _encode(vector[first:first + _PAGE])
+                _check(len(raw) <= _MAX_BLOCK, "page too large")
+                block = zlib.compress(raw, level=3)
+                tmp.write(block)
+                blocks.append([len(block), len(raw), sha256(block).hexdigest()])
+        nodes.append([deepcopy(node), blocks])
+    manifest = dict(format=_VERSION, meta=meta, hands=hands, nodes=nodes)
+    _index(manifest, tmp.tell() - base)
+    return manifest
+
+
 def write(path, meta, reports):
     """Stream reports to a new path. Return the SHA-256 hex digest to retain separately."""
     path = Path(path)
@@ -207,32 +235,10 @@ def write(path, meta, reports):
         raise FileExistsError(path)
     _check(isinstance(meta, dict), "expected metadata object")
     meta = _decode(_encode(meta))  # snapshot, including tuple-to-array conversion
-    nodes, hands = [], None
     tmp = NamedTemporaryFile(dir=path.parent, delete=False)
     try:
         with tmp:
-            for report in reports:
-                _check(isinstance(report, dict), "invalid report")
-                node = report.copy()
-                rows = node.pop("rows", None)
-                _steps(node)
-                _check(isinstance(rows, list) and len(rows) == 2 and
-                       all(isinstance(v, list) for v in rows), "missing seat rows")
-                if hands is None:
-                    hands = [[r.get("combo") if isinstance(r, dict) else None for r in v] for v in rows]
-                    _validate_hands(hands)
-                blocks = []
-                for seat, vector in enumerate(rows):
-                    _validate_rows(vector, hands[seat], node, seat)
-                    for first in range(0, len(vector), _PAGE):
-                        raw = _encode(vector[first:first + _PAGE])
-                        _check(len(raw) <= _MAX_BLOCK, "page too large")
-                        block = zlib.compress(raw, level=3)
-                        tmp.write(block)
-                        blocks.append([len(block), len(raw), sha256(block).hexdigest()])
-                nodes.append([deepcopy(node), blocks])
-            manifest = dict(format=_VERSION, meta=meta, hands=hands, nodes=nodes)
-            _index(manifest, tmp.tell())
+            manifest = _write_rows(tmp, meta, reports)
             data = _encode(manifest)
             _check(len(data) <= _MAX_MANIFEST, "manifest too large")
             tmp.write(data)
@@ -267,8 +273,16 @@ def open_study(path, digest):
     from .blocks import MAGIC
 
     with open(path, "rb") as fp:
-        streamed = fp.read(len(MAGIC)) == MAGIC
-    if streamed:
+        magic = fp.read(len(MAGIC))
+        if magic == b"RLSTUDY3":
+            from .capacity import directory
+            obj, _, digest = directory(fp, digest)
+            if obj.get("layout") == "physical":
+                from .physical import Physical
+                return Physical(path, digest)
+            _check(obj.get("layout") == "rows", "unknown S3 layout")
+            return Study(path, digest, s3=True)
+    if magic == MAGIC:
         from .stream_reader import StreamStudy
         return StreamStudy(path, digest)
     return Study(path, digest)
@@ -277,13 +291,20 @@ def open_study(path, digest):
 class Study:
     """Authenticate summaries on open and each row block before use."""
 
-    def __init__(self, path, digest):
+    def __init__(self, path, digest, *, s3=False):
+        self._s3 = s3
         self._digest = digest
         self._lock = Lock()
         self._fp = open(path, "rb", buffering=0)
         try:
-            data, offset = _manifest(self._fp, digest)
-            manifest = _decode(data)
+            if s3:
+                from .capacity import directory
+                manifest, offset, _ = directory(self._fp, digest)
+                manifest["format"] = _VERSION
+                offset -= 8
+            else:
+                data, offset = _manifest(self._fp, digest)
+                manifest = _decode(data)
             self._nodes, self._children, self._chunks = _index(manifest, offset)
             self._hands = manifest["hands"]
             self.meta = manifest["meta"]
@@ -295,7 +316,7 @@ class Study:
     def _read(self, key, seat, first):
         offset, size, raw_size, digest = self._chunks[key, seat, first]
         with self._lock:
-            self._fp.seek(offset)
+            self._fp.seek(offset + (8 if self._s3 else 0))
             block = self._fp.read(size)
         _check(len(block) == size and sha256(block).hexdigest() == digest, "corrupt block")
         decoder = zlib.decompressobj()
@@ -311,7 +332,11 @@ class Study:
     def verify(self):
         """Reauthenticate the open file, bypassing cached pages."""
         with self._lock:
-            _manifest(self._fp, self._digest)
+            if self._s3:
+                from .capacity import directory
+                directory(self._fp, self._digest)
+            else:
+                _manifest(self._fp, self._digest)
         for chunk in self._chunks:
             self._read(*chunk)
         return True

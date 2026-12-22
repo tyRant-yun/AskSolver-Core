@@ -54,8 +54,10 @@ struct Evaluator {
     vector<Board> boards;
     vector<int> offsets;
 
-    void prepare(const Mask* hands, const Mask* dead, int count, int length) {
-        boards.resize(trunk ? 1177 : 49);
+    bool dense = false;
+    bool best = false;
+    void prepare(const Mask* hands, const Mask* dead, int count, int length, int boardCount = 0) {
+        boards.resize(boardCount ? boardCount : (trunk ? 1177 : 49));
         for (int s : {0, 1}) {
             auto me = hands + (s ? width[0] : 0);
             auto opp = hands + (s ? 0 : width[0]);
@@ -77,6 +79,7 @@ struct Evaluator {
                 });
             }
         }
+        if (dense) return;
         // RLP stores the flop postorder, but subsequent banks are compact
         // preorder, river decisions before turn decisions.
         offsets.resize(count);
@@ -156,8 +159,8 @@ struct Evaluator {
         const auto& n = nodes[id];
         int w = width[n.actor];
         const auto& live = boards[n.board].live[n.actor];
-        int pitch = int(live.size());
-        auto data = raw + offsets[id];
+        int pitch = dense ? w : int(live.size());
+        auto data = raw + (dense ? n.output : offsets[id]);
         Vec mix(n.count * w, 1. / n.count);
         // Preserve raw FP32 accumulators so the consumer can normalize once
         // in FP64 and reproduce the original worker policy exactly.
@@ -166,12 +169,12 @@ struct Evaluator {
         for (const auto& h : live) {
             double sum = 0;
             for (int k = 0; k < n.count; ++k) {
-                float val = data[k*pitch+h.compact];
+                float val = data[k*pitch+(dense ? h.i : h.compact)];
                 dest[k*w+h.i] = val;
                 sum += val;
             }
             if (sum) for (int k = 0; k < n.count; ++k)
-                mix[k*w+h.i] = data[k*pitch+h.compact] / sum;
+                mix[k*w+h.i] = data[k*pitch+(dense ? h.i : h.compact)] / sum;
         }
 
         return mix;
@@ -225,7 +228,8 @@ struct Evaluator {
                 auto ev = actions + n.output + k*w;
                 for (int i = 0; i < w; ++i) {
                     auto x = child[start+i];
-                    out[start+i] += prob[i] * x;
+                    if (best) out[start+i] = k ? std::max(out[start+i], x) : x;
+                    else out[start+i] += prob[i] * x;
                     double m = stats[s]->mass[i];
                     ev[i] = m && move != -2 ? (x/m + base[s]) / 100. : 0;
                 }
@@ -270,3 +274,36 @@ extern "C" __declspec(dllexport) int evaluate_bank(
         return 1;
     }
 }
+
+// Dense template order for offline replay. The caller supplies either a full
+// bank, a single turn/river slice, or the trunk with FP64 frontier sums.
+extern "C" __declspec(dllexport) int replay_bank(
+    int a, int b, int trunk, int count, int roots, int length, int boardCount, int best,
+    const Node* nodes, const Edge* edges, const int* starts, const Mask* hands,
+    const Mask* boards, const double* weights, const float* raw, double* sums,
+    float* values, float* strategy, float* actions, double* root) {
+    try {
+        Evaluator e{{a, b}, a+b, bool(trunk), nodes, edges, raw, sums, values,
+                    strategy, actions, {}, {}, true, bool(best)};
+        for (int i = 0; i < count; ++i) {
+            const auto& n = nodes[i];
+            require(n.board >= 0 && n.board < boardCount);
+            if (n.kind == 'd') require(n.output >= 0 &&
+                n.output <= length - n.count * e.width[n.actor]);
+        }
+        e.prepare(hands, boards, count, length, boardCount);
+        for (int j = 0; j < (trunk ? 1 : roots); ++j) {
+            int id = trunk ? 0 : starts[j];
+            double base = nodes[id].amount2 / 4.;
+            auto reach = weights + j * e.size;
+            auto out = e.visit(id, {reach, reach+a}, {base, base});
+            if (trunk) std::copy(out.begin(), out.end(), root);
+            if (!trunk) for (int i = 0; i < e.size; ++i) sums[j*e.size+i] += out[i];
+        }
+        return 0;
+    } catch (...) {
+        return 1;
+    }
+}
+
+#include "policy_codec.hpp"

@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCES = (
     "study/__init__.py",
     "study/store.py",
+    "study/capacity.py",
     "study/blocks.py",
     "study/stream_reader.py",
     "cuda/worker/game.py",
@@ -27,7 +28,7 @@ raise SystemExit(main())
 """
 
 
-def pack(output):
+def pack(output, physical=False):
     if output.suffix != ".pyz":
         raise ValueError("output must have a .pyz extension")
     payload = BytesIO()
@@ -35,6 +36,13 @@ def pack(output):
         archive.writestr("__main__.py", ENTRY)
         archive.writestr("cuda/__init__.py", "")
         archive.writestr("cuda/worker/__init__.py", "")
+        if physical:
+            sys.path.insert(0, str(ROOT))
+            from study.stream_eval import _library
+            archive.writestr("study/replay.bin", Path(_library()._name).read_bytes())
+            for module in ("physical", "replay", "stream_eval", "codec", "system_zstd"):
+                name = f"study/{module}.py"
+                archive.writestr(name, (ROOT / name).read_bytes())
         for name in SOURCES:
             archive.writestr(name, (ROOT / name).read_bytes())
 
@@ -51,9 +59,10 @@ def pack(output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, metavar="OUTPUT.pyz")
+    parser.add_argument("--physical", action="store_true")
     args = parser.parse_args()
     try:
-        pack(args.output)
+        pack(args.output, args.physical)
     except (OSError, ValueError) as exc:
         parser.exit(1, f"pack: {exc}\n")
     print(args.output)
