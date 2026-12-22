@@ -8,21 +8,27 @@ The opt-in Windows x64 executable consumes the [capacity frame](flop_capacity_st
 $env:RIVERLINE_INDEPENDENT_SOURCE_COMMIT = git rev-parse HEAD
 cargo +1.85.1 test --manifest-path src/cpu/Cargo.toml --offline --locked --release --features compact-cpu
 cargo +1.85.1 build --manifest-path src/cpu/Cargo.toml --offline --locked --release --features compact-cpu --bin compact-cpu
-python -c "import subprocess,sys; subprocess.run(['src/cpu/target/release/compact-cpu.exe',*sys.argv[1:]],stdin=open('input.frame','rb'),check=True)" v1 16 1 0 1024 iso
+python -c "import subprocess,sys; subprocess.run(['src/cpu/target/release/compact-cpu.exe',*sys.argv[1:]],stdin=open('input.frame','rb'),check=True)" v2 16 1 0 auto iso
 ```
 
 Supply a private LF-terminated ASCII input.frame. Its ten lines contain `riverline-flop-capacity/1`, three comma-separated cards, pot, effective stack, minimum bet (all in cbb), OOP and IP weighted combinations, then the three street menus. The [parser tests](flop_capacity_stdin.rs) include a public example. Preserve the exact frame and executable hashes, source commit, compiler, RUSTFLAGS and arguments with each local measurement. Native CPU builds are machine-specific.
 
 | Argument in order | Meaning |
 |---|---|
-| v1 or verify-v1 | Both evaluate the average policy and two best responses after training. Verification additionally expands the physical deals in the separate FP64 evaluator. |
-| 16 or 32 | Two scaled 16-bit banks or two FP32 banks. Both use FP32 for training arithmetic. |
+| v2 or verify-v2 | Both evaluate the average policy and two best responses after training. Verification additionally expands the physical deals in the separate FP64 evaluator. |
+| 8, 16 or 32 | Scaled signed regret and unsigned average banks at 8 or 16 bits, or FP32 banks. All use FP32 arithmetic. Select 8 explicitly for capacity experiments. Small positive mass can round to zero. The engine never changes precision to fit. |
 | threads | 1 through the smaller of available parallelism and 64. |
 | rounds | 0 plans and checks capacity only. 1 to 1000 run the requested number of two-seat alternating updates. |
-| MiB | 256 to 4096. The [Windows guard](native_memory.rs) lowers this ceiling to preserve the larger of 512 MiB and 25% of the smaller of free RAM and available commit. |
+| auto or MiB | Use available memory, optionally capped by a numeric process limit of at least 256 MiB. The [Windows guard](native_memory.rs) uses a process commit ceiling. |
 | iso or full | Share only verified suit permutations or enumerate physical deals. |
 
-Require a successful exit. The first line reports the plan even on a subsequent memory refusal. The public node ceiling is 8 million. The resident plan counts action cells and scales, then adds estimated map, scratch and stack costs. Verification adds an allowance for the expanded arena. The OS enforces a hard process commit limit. This estimate cannot guarantee allocation under unrelated concurrent memory pressure. Training time excludes preparation, audit and any downstream queries. Compare process peak working set and peak commit separately, with verification disabled for timing runs.
+## Capacity admission
+
+The v2 runner reads free physical RAM and remaining commit before parsing and again after planning. It retains the smaller budget, rounded down to 64 KiB. It reserves the greater of 768 MiB and one eighth of available RAM, and separately the greater of 1 GiB and one eighth of commit headroom. The lower of those two remaining amounts and the optional user ceiling controls admission. Below 256 MiB it fails before planning. A new run always checks again. This is a point-in-time estimate. Concurrent processes can exhaust memory after a successful check.
+
+The first line of a completed plan reports byte counts. `free` and `commit` are the initial sample. `recheck_free` and `recheck_commit` are the second. `bound` identifies the limiting resource. `nodes` counts all physical public histories. `decisions` counts stored, non-forced decision rows across representative deals. `cells` counts their legal hand-action slots. `banks` is exactly two scalars per cell plus two FP32 scales per decision. `workspace` estimates job metadata, allocation rounding, worker stacks, scratch, board maps and action templates. `verify-v2` also budgets the expanded reference arena at 256 bytes per public node plus 192 MiB. A refusal prints `admitted=false` when the plan completes. Always require successful exit. The training timer excludes allocation and evaluation.
+
+The public topology bound is the existing compact census ceiling of 100 million nodes. Actual admission depends on memory. The planner counts actions once per template and weights them by exact legal hand counts across the represented boards. No full river walk or training bank allocation is needed in a zero-round preflight. The [IR](../ir/mod.rs) and [menu parser](postflop_args.rs) still enforce their own structural guards. Legacy `v1` and `verify-v1` retain their 8 million public node ceiling, 16/32-bit modes and numeric 256–4096 MiB limit with the previous memory reserve policy. Workspace estimates include the current allocator allowances on both versions.
 
 ## Implementation and controls
 

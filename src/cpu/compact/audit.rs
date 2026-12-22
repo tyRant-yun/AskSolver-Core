@@ -220,7 +220,11 @@ impl<T: Cell> Kernel<T> {
 impl Solver<'_> {
     pub fn audit_physical(&self) -> Result<([f64; 2], [f64; 2]), String> {
         let model = self.model;
+        if model.expanded_nodes > V1_PUBLIC_NODES && !self.replay_admitted {
+            return Err("memory-limit: expanded physical replay was not admitted".into());
+        }
         match &self.storage {
+            Storage::Byte(k) => k.audit(&self.plan, model),
             Storage::Compact(k) => k.audit(&self.plan, model),
             Storage::Float(k) => k.audit(&self.plan, model),
         }

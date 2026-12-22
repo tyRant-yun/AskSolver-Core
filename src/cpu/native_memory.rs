@@ -77,7 +77,7 @@ mod win {
     impl Limit {
         #[cfg(feature = "compact-cpu")]
         #[allow(dead_code)]
-        pub fn available() -> Result<usize, String> {
+        pub fn available() -> Result<(usize, usize), String> {
             #[repr(C)]
             #[derive(Default)]
             struct Status {
@@ -102,7 +102,7 @@ mod win {
             if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 {
                 return Err("cannot read host memory".into());
             }
-            Ok(status.free.min(status.headroom) as usize)
+            Ok((status.free as usize, status.headroom as usize))
         }
         pub fn install(bytes: usize) -> Result<Self, String> {
             let os = |stage| format!("memory-limit: {stage}: {}", std::io::Error::last_os_error());
@@ -177,7 +177,7 @@ pub struct Limit;
 impl Limit {
     #[cfg(feature = "compact-cpu")]
     #[allow(dead_code)]
-    pub fn available() -> Result<usize, String> {
+    pub fn available() -> Result<(usize, usize), String> {
         Err("no verified host memory probe".into())
     }
     pub fn install(_: usize) -> Result<Self, String> {
