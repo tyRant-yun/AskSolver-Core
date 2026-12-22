@@ -60,6 +60,56 @@ class Contract(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("COMPACT_STUDY_EXE"), "requires pinned Windows build")
 class Delivery(unittest.TestCase):
+    def test_current_streets(self):
+        from . import analysis, decoded, reports
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        pinfile, cancel = folder / "pin", folder / "stop"
+        cmd = [sys.executable, "-B", "-m", "study.candidate"]
+        base = [os.environ["COMPACT_STUDY_EXE"], pinfile, "--request-id", "direct"]
+        pin = json.loads(subprocess.check_output([*cmd, "seal", *base]))["pin"]
+        for n in (4, 5):
+            lines = FRAME.splitlines()
+            lines[:2] = [b"riverline-current/2", b"Jh,9d,2d,3c" + (b",4d" if n == 5 else b"")]
+            lines[7:] = [b"2/3300,7500/5000/@1:20000x/@2:jam"] + [b"0/-/-/-/-"]*(5-n)
+            frozen = set()
+            for mode in ("compact", "standard", "full", "cancel", "check"):
+                output = folder / f"{n}-{mode}.rls"
+                args = [*cmd, "run", *base, "--pin", pin, "--output", output,
+                        "--cancel-file", cancel, "--rounds", "10", "--threads", "2"]
+                if mode in ("standard", "full"):
+                    args.extend(["--mode", mode])
+                if mode == "check":
+                    lines[7] = b"0/-/-/-/-"
+                with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+                    proc.stdin.write(b"\n".join(lines)+b"\n")
+                    proc.stdin.close()
+                    for line in proc.stdout:
+                        event = json.loads(line)
+                        if event["stage"] == "planning" and mode == "cancel":
+                            cancel.touch()
+                    proc.wait()
+                if mode == "cancel":
+                    self.assertEqual(event["stage"], "cancelled")
+                    self.assertFalse(output.exists())
+                    cancel.unlink()
+                    continue
+                self.assertEqual(event["stage"], "saved", event)
+                receipt = event["result"]
+                if mode != "check":
+                    frozen.add(receipt["provenance"]["policySha256"])
+                with open_study(output, receipt["manifestSha256"]) as db:
+                    self.assertTrue(db.verify())
+                    self.assertEqual(decoded.quality(db)["br"], receipt["quality"]["source"]["br"])
+                    self.assertEqual(len(db.summary([])["board"]), n)
+                    self.assertEqual(db.meta["provenance"]["prefix"], [])
+                    result = analysis.contributions(db, [], 0, "AdKc")
+                    self.assertAlmostEqual(result["nodeEv"], result["totalEv"], delta=.00001)
+                    if n == 4:
+                        self.assertEqual(len(reports.chance(db, [0, 0])["cards"]), 48)
+                        self.assertTrue(any(r["blocked"] for r in
+                                            reports.range_report(db, [0, 0, "Ad"], 0)["rows"]))
+            self.assertEqual(len(frozen), 1)
+
     def test_export_reopen_abort_and_pin(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)

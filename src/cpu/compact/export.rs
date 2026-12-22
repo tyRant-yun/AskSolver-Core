@@ -138,7 +138,80 @@ fn flop_rows(tree: &Tree, i: usize, map: &Map, cursor: &mut usize, out: &mut Vec
     }
 }
 
+impl Start<'_> {
+    pub fn witness(self, mut w: impl Write) -> io::Result<()> {
+        match self {
+            Start::Flop(m) => return topology(m, w),
+            Start::River(r, _) => {
+                for n in r.nodes() {
+                    witness(&mut w, r, n, true)?;
+                }
+            }
+            Start::Turn(t) => {
+                for n in t.turn.nodes() {
+                    witness(&mut w, &t.turn, n, false)?;
+                }
+                let card = (0..52).find(|c| !t.board.contains(c)).unwrap();
+                for (i, n) in t.turn.nodes().iter().enumerate() {
+                    if let Some(e) = t.river_edge(i, card) {
+                        if let Some(r) = e.betting {
+                            for leaf in r.nodes() {
+                                witness(&mut w, r, leaf, true)?;
+                            }
+                        } else {
+                            witness(&mut w, &t.turn, n, true)?;
+                        }
+                    }
+                }
+            }
+        }
+        w.flush()
+    }
+}
+
+// Direct roots use physical preorder. A child bank contains every river
+// continuation for that card, without the hands it blocks.
+fn emit_tree<T: Cell>(
+    tree: &Tree,
+    map: &Map,
+    bank: &Bank<T>,
+    w: &mut impl Write,
+) -> io::Result<()> {
+    let mut pos = 0;
+    for n in tree.nodes() {
+        if let Some(row) = take(n, map, &mut pos) {
+            row.emit(w, &bank.average, map)?;
+        }
+    }
+    assert_eq!(pos, bank.average.len());
+    Ok(())
+}
 impl<T: Cell> Kernel<T> {
+    fn write_start(&self, model: Start, root: &Board, mut w: impl Write) -> io::Result<()> {
+        let map = projection(root, (0, 0), (0, 0));
+        match model {
+            Start::Flop(m) => return self.freeze(m, root, w),
+            Start::River(r, _) => emit_tree(r, &map, &self.flop, &mut w)?,
+            Start::Turn(t) => {
+                emit_tree(&t.turn, &map, &self.flop, &mut w)?;
+                for card in (0..52).filter(|c| !t.board.contains(c)) {
+                    let (d, r, swap) = deal(root, card);
+                    let map = projection(r, swap, (0, 0));
+                    let mut branch = 0;
+                    for i in 0..t.turn.nodes().len() {
+                        if let Some(e) = t.river_edge(i, card) {
+                            let job = &self.jobs[branch * root.deals.len() + d];
+                            if let Some(tree) = e.betting {
+                                emit_tree(tree, &map, &job.bank, &mut w)?;
+                            }
+                            branch += 1;
+                        }
+                    }
+                }
+            }
+        }
+        w.flush()
+    }
     fn freeze(&self, model: &FlopTree, root: &Board, mut w: impl Write) -> io::Result<()> {
         let map = projection(root, (0, 0), (0, 0));
         let mut cursor = 0;
@@ -222,9 +295,9 @@ impl Solver<'_> {
         }
         let board = &self.plan.board;
         match &self.storage {
-            Storage::Byte(k) => k.freeze(self.model, board, w),
-            Storage::Compact(k) => k.freeze(self.model, board, w),
-            Storage::Float(k) => k.freeze(self.model, board, w),
+            Storage::Byte(k) => k.write_start(self.model, board, w),
+            Storage::Compact(k) => k.write_start(self.model, board, w),
+            Storage::Float(k) => k.write_start(self.model, board, w),
         }
     }
 }

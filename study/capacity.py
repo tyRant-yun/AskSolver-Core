@@ -33,7 +33,7 @@ class Budget:
         root = Path(self.library or path.parent).resolve()
         _check(path.is_relative_to(root) and root.is_dir(), "output outside library")
         _check(mode in LIMITS, "invalid storage mode")
-        cap = LIMITS[mode] if self.study_bytes is None else self.study_bytes
+        cap = self.library_bytes if self.study_bytes is None else self.study_bytes
         _check(all(type(n) is int and n >= 0 for n in (
             estimate, self.library_bytes, cap, self.cache_bytes, self.global_cache_bytes,
             self.checkpoint_bytes)), "invalid budget")
@@ -44,13 +44,14 @@ class Budget:
         if self.cache_bytes > 128*MIB or self.global_cache_bytes > 2048*MIB:
             reasons.append("persistent cache limit")
             remaining = -1
-        if estimate + self.cache_bytes > cap:
+        if self.study_bytes is not None and estimate + self.cache_bytes > cap:
             reasons.append("study byte limit")
         if estimate + used > self.library_bytes:
             reasons.append("library byte limit")
         if estimate > free:
             reasons.append("insufficient free disk")
-        return dict(mode=mode, limitBytes=cap, availableBytes=free, libraryBytes=used,
+        return dict(mode=mode, limitBytes=cap, explicitLimit=self.study_bytes,
+                    targetBytes=LIMITS[mode], aboveTarget=estimate+self.cache_bytes > LIMITS[mode], availableBytes=free, libraryBytes=used,
                     libraryLimitBytes=self.library_bytes, estimatedFileBytes=estimate,
                     estimatedTotalBytes=estimate+self.cache_bytes, temporaryPeakBytes=estimate,
                     checkpointBytes=self.checkpoint_bytes, cacheBytes=self.cache_bytes,

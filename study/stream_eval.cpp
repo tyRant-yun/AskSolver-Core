@@ -56,7 +56,9 @@ struct Evaluator {
 
     bool dense = false;
     bool best = false;
+    int rootCards = 3;
     void prepare(const Mask* hands, const Mask* dead, int count, int length, int boardCount = 0) {
+        rootCards = std::popcount(dead[0]);
         boards.resize(boardCount ? boardCount : (trunk ? 1177 : 49));
         for (int s : {0, 1}) {
             auto me = hands + (s ? width[0] : 0);
@@ -72,9 +74,9 @@ struct Evaluator {
                     if (m & dead[c]) continue;
                     int a = std::countr_zero(m), b = 63-std::countl_zero(m);
                     live.push_back({i, int(live.size()), index[a][b]-1, a, b,
-                                    c ? strength(m | dead[c]) : 0, m});
+                                    (c || rootCards == 5) ? strength(m | dead[c]) : 0, m});
                 }
-                if (c) std::sort(live.begin(), live.end(), [](const Hand& x, const Hand& y) {
+                if (c || rootCards == 5) std::sort(live.begin(), live.end(), [](const Hand& x, const Hand& y) {
                     return x.rank < y.rank;
                 });
             }
@@ -144,14 +146,14 @@ struct Evaluator {
             stats.mass[h.i] = m;
         }
         if (n.kind == 'f') return;
-        if (n.board) {
+        if (n.board || rootCards == 5) {
             sweep(board, seat, opp, stats, tiny);
         } else {
             // Check down with current opponent reach. Each compatible private
             // deal has 44 legal rivers, or C(45,2) unordered flop runouts.
             for (size_t c = 1; c < boards.size(); ++c)
                 sweep(boards[c], seat, opp, stats, tiny);
-            for (double& x : stats.difference) x /= trunk ? 990. : 44.;
+            for (double& x : stats.difference) x /= rootCards == 3 ? 990. : 44.;
         }
     }
 
@@ -201,7 +203,7 @@ struct Evaluator {
         } else if (n.kind == 'c') {
             if (trunk) {
                 const auto src = frontier + n.offset * size;
-                for (int i = 0; i < size; ++i) out[i] = src[i] / 45.;
+                for (int i = 0; i < size; ++i) out[i] = src[i] / (rootCards == 3 ? 45. : 44.);
             } else {
                 for (int k = 0; k < n.count; ++k) {
                     auto child = visit(edges[n.first+k].child, reach, base);

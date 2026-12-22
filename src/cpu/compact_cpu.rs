@@ -3,8 +3,10 @@
 mod flop_capacity_stdin;
 mod native_memory;
 use riverline_river_cpu::{
-    compact::{Layout, Precision, MAX_PUBLIC_NODES, V1_PUBLIC_NODES},
+    cards::card,
+    compact::{Layout, Precision, Start, MAX_PUBLIC_NODES, V1_PUBLIC_NODES},
     flop_factored_train::diagnose_compact_capacity,
+    ir::{two_street::TurnTree, Tree},
 };
 use std::time::Instant;
 const MIB: usize = 1 << 20;
@@ -24,6 +26,10 @@ fn headroom(free: usize, commit: usize, requested: usize) -> (usize, &'static st
 fn main() -> Result<(), String> {
     let start = Instant::now();
     let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if args == ["--describe-v2"] {
+        println!("compact-study/2 source={} average=physical-average/2 rounds=1000 bits=8,16,32 streets=3,4,5",option_env!("RIVERLINE_INDEPENDENT_SOURCE_COMMIT").unwrap_or("unbound"));
+        return Ok(());
+    }
     if args == ["--describe"] {
         println!(
             "compact-study/1 source={} average=physical-average/1 rounds=1000 bits=8,16,32",
@@ -52,7 +58,8 @@ fn main() -> Result<(), String> {
             .min(64),
     )?;
     let rounds = parse(rounds, 0, 1000)?;
-    let study = version == "study-v1";
+    let unified = version == "study-v2";
+    let study = unified || version == "study-v1";
     let (time_ms, target, every, physical) = match rest {
         [ms, cbb, interval, check] if study => (
             parse(ms, 0, 86400000)?,
@@ -108,13 +115,71 @@ fn main() -> Result<(), String> {
         V1_PUBLIC_NODES
     };
     let fields = flop_capacity_stdin::fields(std::io::stdin().lock())?;
-    let (model, h) =
-        flop_capacity_stdin::build_input(&fields, node_limit, "invalid amount", "invalid range")?;
-    let ranges = [h[0].as_slice(), h[1].as_slice()];
-    let total = diagnose_compact_capacity(&model, ranges)?
-        .totals
-        .live_action_slots;
-    let layout = Layout::build(&model, ranges, threads, iso)?;
+    let n = fields[0].split(',').count();
+    let (flop, turn, river);
+    let (model, h, total) = if n == 3 {
+        let (m, h) = flop_capacity_stdin::build_input(
+            &fields,
+            node_limit,
+            "invalid amount",
+            "invalid range",
+        )?;
+        flop = m;
+        let total = diagnose_compact_capacity(&flop, [&h[0], &h[1]])?
+            .totals
+            .live_action_slots;
+        (Start::Flop(&flop), h, total)
+    } else {
+        if !unified || !(4..=5).contains(&n) || fields[6..6 + n - 3].iter().any(|s| s != "-") {
+            return Err("invalid start street".into());
+        }
+        use flop_capacity_stdin::postflop_args::{range, street};
+        let board = fields[0]
+            .split(',')
+            .map(card)
+            .collect::<Result<Vec<_>, _>>()?;
+        let amount = |i: usize| {
+            fields[i]
+                .parse::<u32>()
+                .ok()
+                .filter(|v| (1..=1000000).contains(v))
+                .ok_or("invalid amount")
+        };
+        let rules = |i: usize| street(&fields[i], amount(1)?, amount(2)?, amount(3)?);
+        let h = [range(&fields[4])?, range(&fields[5])?];
+        if h.iter().any(|side| side.len() > 1326) {
+            return Err("invalid range".into());
+        }
+        let slots = |tree: &Tree| {
+            tree.nodes()
+                .iter()
+                .map(|node| match node.kind {
+                    riverline_river_cpu::ir::Kind::Decision(p) => node.edges.len() * h[p].len(),
+                    _ => 0,
+                })
+                .sum::<usize>()
+        };
+        if n == 4 {
+            let r = (0..52).find(|c| !board.contains(c)).unwrap();
+            turn = TurnTree::build(
+                board.try_into().unwrap(),
+                &rules(7)?,
+                &rules(8)?,
+                node_limit,
+            )?;
+            let total = slots(&turn.turn)
+                + 46 * (0..turn.turn.nodes().len())
+                    .filter_map(|i| turn.river_edge(i, r)?.betting)
+                    .map(slots)
+                    .sum::<usize>();
+            (Start::Turn(&turn), h, total)
+        } else {
+            river = Tree::build(&rules(8)?)?;
+            let total = slots(&river);
+            (Start::River(&river, board.try_into().unwrap()), h, total)
+        }
+    };
+    let layout = Layout::from_start(model, [&h[0], &h[1]], threads, iso)?;
     let (turns, rivers) = layout.deals();
     let extra = if review { layout.replay_bytes() } else { 0 };
     let resident = layout.resident_bytes(kind);
@@ -132,9 +197,9 @@ fn main() -> Result<(), String> {
     };
     let elapsed = start.elapsed().as_secs_f64();
     if dynamic {
-        println!("compact/2 bits={store} threads={threads} nodes={} oop={} ip={} full_cells={total} cells={} decisions={} turns={turns} rivers={rivers} banks={} workspace={} replay={extra} required={required} budget={budget} free={free} commit={commit} recheck_free={recheck_free} recheck_commit={recheck_commit} bound={bound} admitted={} plan_s={elapsed:.6}",model.expanded_nodes,h[0].len(),h[1].len(),layout.cells,layout.scale_rows,resident-layout.plan_bytes,layout.plan_bytes,required<=budget);
+        println!("compact/2 bits={store} threads={threads} nodes={} oop={} ip={} full_cells={total} cells={} decisions={} turns={turns} rivers={rivers} banks={} workspace={} replay={extra} required={required} budget={budget} free={free} commit={commit} recheck_free={recheck_free} recheck_commit={recheck_commit} bound={bound} admitted={} plan_s={elapsed:.6}",model.nodes(),h[0].len(),h[1].len(),layout.cells,layout.scale_rows,resident-layout.plan_bytes,layout.plan_bytes,required<=budget);
     } else {
-        println!("compact/1 bits={store} threads={threads} nodes={} full_cells={total} cells={} turns={turns} rivers={rivers} required={required} budget={budget} plan_s={elapsed:.6}",model.expanded_nodes,layout.cells);
+        println!("compact/1 bits={store} threads={threads} nodes={} full_cells={total} cells={} turns={turns} rivers={rivers} required={required} budget={budget} plan_s={elapsed:.6}",model.nodes(),layout.cells);
     }
     if required > budget {
         return Err(format!(
@@ -147,7 +212,8 @@ fn main() -> Result<(), String> {
             .map_err(|e| format!("output: {e}"))
     };
     if study {
-        riverline_river_cpu::compact::topology(&model, output("topology.tsv")?)
+        model
+            .witness(output("topology.tsv")?)
             .map_err(|e| format!("output: {e}"))?;
     }
     if rounds == 0 {
@@ -212,7 +278,7 @@ fn main() -> Result<(), String> {
     {
         return Err("numerical consistency failure".into());
     }
-    if review {
+    if review && n == 3 {
         let (other, responses) = solver.audit_physical()?;
         println!(
             "physical_ev={other:?} physical_br={responses:?} half_cbb={:.9}",

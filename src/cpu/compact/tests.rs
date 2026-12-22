@@ -150,7 +150,7 @@ fn four_actions_preserve_reach_and_discount_history() {
 fn showdown_sweep_matches_physical_pairs() {
     let h = fixture();
     let m = game(30);
-    let b = Board::root(m.board(), &h, false);
+    let b = Board::root(&m.board(), &h, false);
     for t in &b.deals {
         for r in &t.deals {
             let [a, b, c] = m.board();
@@ -243,4 +243,115 @@ fn byte_banks_replay_and_preserve_signed_endpoints() {
         }
         previous = Some((e, b));
     }
+}
+
+#[test]
+fn direct_frozen_profiles_match_pair_oracles() {
+    use crate::ir::{two_street::TurnTree, Kind, Tree};
+    use crate::turn_policy::{evaluate, PublicNode};
+    use std::collections::BTreeMap;
+    let mut h = fixture();
+    for side in &mut h {
+        for (pair, _) in side.iter_mut() {
+            pair.sort_unstable();
+        }
+        side.sort_by_key(|x| x.0);
+    }
+    let hands = h.each_ref().map(Vec::as_slice);
+    let rules = Rules {
+        pot: 201,
+        stacks: [760; 2],
+        minimum: 5,
+        raise_cap: 2,
+        bets: [vec![3300, 7500], vec![5000]],
+        raises: [vec![5000], vec![7500]],
+    };
+    let run = |start| {
+        let mut solver = Layout::from_start(start, hands, 3, true)
+            .unwrap()
+            .allocate_precision(Precision::Packed16, 512 << 20)
+            .unwrap();
+        for _ in 0..8 {
+            solver.step();
+        }
+        let mut bytes = vec![];
+        solver.write_average_v1(&mut bytes).unwrap();
+        let data = bytes
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes(b.try_into().unwrap()) as f64)
+            .collect::<Vec<_>>();
+        (solver.evaluate(), data)
+    };
+    let compare = |(ev, br): ([f64; 2], [f64; 2]), x: [f64; 2], y: [f64; 2]| {
+        for (a, b) in ev.into_iter().chain(br).zip(x.into_iter().chain(y)) {
+            assert!((a - b).abs() < 0.005, "{a} vs {b}");
+        }
+    };
+    let board = ["Jh", "9d", "2d", "4h", "8s"].map(|c| card(c).unwrap());
+    let river = Tree::build(&rules).unwrap();
+    let (actual, raw) = run(Start::River(&river, board));
+    let mut oracle = crate::Solver::new(Tree::build(&rules).unwrap(), board, h.clone()).unwrap();
+    let mut it = raw.into_iter();
+    for node in &mut oracle.sum {
+        if let Some(row) = node.first() {
+            for action in 0..row.len() {
+                for hand in node.iter_mut() {
+                    hand[action] = it.next().unwrap();
+                }
+            }
+        }
+    }
+    assert!(it.next().is_none());
+    compare(actual, oracle.values(false), oracle.values(true));
+
+    let turn = TurnTree::build(
+        board[..4].try_into().unwrap(),
+        &rules,
+        &rules,
+        MAX_PUBLIC_NODES,
+    )
+    .unwrap();
+    let (actual, raw) = run(Start::Turn(&turn));
+    let mut it = raw.into_iter();
+    let mut rows = BTreeMap::new();
+    let mut load = |tree: &Tree, key: &dyn Fn(usize) -> PublicNode, dead: Option<u8>| {
+        for (id, node) in tree.nodes().iter().enumerate() {
+            if let Kind::Decision(p) = node.kind {
+                for _ in &node.edges {
+                    for (cards, _) in hands[p] {
+                        if !dead.is_some_and(|c| cards.contains(&c)) {
+                            rows.entry((key(id), *cards))
+                                .or_insert_with(Vec::new)
+                                .push(it.next().unwrap());
+                        }
+                    }
+                }
+            }
+        }
+    };
+    load(&turn.turn, &PublicNode::Turn, None);
+    for card in 0..52 {
+        for turn_terminal in 0..turn.turn.nodes().len() {
+            if let Some(r) = turn.river_edge(turn_terminal, card).and_then(|e| e.betting) {
+                load(
+                    r,
+                    &|node| PublicNode::River {
+                        turn_terminal,
+                        card,
+                        node,
+                    },
+                    Some(card),
+                );
+            }
+        }
+    }
+    assert!(it.next().is_none());
+    let v = evaluate(
+        &turn,
+        hands,
+        &|key, _, cards, _| crate::mix(&rows[&(key, cards)]),
+        100_000_000,
+    )
+    .unwrap();
+    compare(actual, v.ev, v.best_response);
 }

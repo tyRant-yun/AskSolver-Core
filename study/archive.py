@@ -18,6 +18,11 @@ from .stream import _meta, _planes, _shapes
 def estimate(tree, mode):
     # Calibrated on physical (non-blocked) action cells. Advisory only.
     cells = tree.turn_cells + tree.river_cells
+    if tree.groups in (0, 48):
+        # Current layouts are identical in all modes. Estimate the lossless
+        # front plus shuffled river policies, with no on-disk value planes.
+        front = 8 * (tree.units[0] + tree.ntrunk * sum(tree.widths))
+        return (1 << 15) + front // 2 + int(1.25 * tree.river_cells)
     return (1 << 19) + int(cells * {"compact": 1.04, "standard": 1.65, "full": 3.3}[mode])
 
 
@@ -121,7 +126,7 @@ def save_tree(path, digest, output, *, mode="standard", budget=Budget(),
 
 
 def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=Budget(),
-               progress=None, cancel=None, preview=False):
+               progress=None, cancel=None, preview=False, validate=None):
     """Product handoff from an authenticated CPU or GPU bank provider."""
     begin = perf_counter()
     _check(meta["spec"] == game.spec and meta["provenance"]["nodes"] == tree.nodes,
@@ -131,14 +136,16 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
     if preview:
         return budget.plan(output, mode, expected)
     with publish(output, mode, expected, budget, cancel) as sink:
-        layout = Layout(tree)
+        direct = len(game.board) > 3
+        layout = Layout(tree) if tree.groups else None
+        count = 1 + (tree.groups if direct else 49*49)
         replay = Replay(game, tree, top)
         errors = np.zeros(5)
         index = []
         seen = set()
         shapes = tuple(_shapes(tree))
         for group, values, policy, actions in banks:
-            _check(type(group) is int and 0 <= group < 50 and group not in seen,
+            _check(type(group) is int and 0 <= group <= tree.groups and group not in seen,
                    "duplicate or invalid bank")
             seen.add(group)
             for plane, shape in zip((values, policy, actions), shapes[int(bool(group))]):
@@ -146,22 +153,30 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                        and np.isfinite(plane).all(), "invalid bank")
             _check(not np.any(policy < 0), "negative strategy")
             del plane
-            if group:
+            if group and direct:
+                recovered, ev = replay.run(layout, group, policy)
+                _check(np.array_equal(recovered, values) and np.array_equal(ev, actions),
+                       "invalid river bank")
+                blocks = [codec.pack(codec.shuffle(policy))]
+                del recovered, ev
+            elif group:
                 blocks = _encode(layout, group, replay, mode, values,
                                  policy.copy() if mode != "full" else policy, actions, errors, sink)
             else:
-                _check(np.array_equal(top, policy), "flop strategy mismatch")
+                _check(np.array_equal(top, policy), "initial strategy mismatch")
                 trunk_values = values.copy()
                 blocks = [_front(policy, values, actions)]
             for river, data in enumerate(blocks):
                 sink.write(data)
                 index.append([group, river, len(data), sha256(data).hexdigest()])
             if progress:
-                progress(len(index), 1+49*49)
+                progress(len(index), count)
             del values, policy, actions, blocks
-        _check(len(index) == 1+49*49, "incomplete S3")
+        _check(len(index) == count and len(seen) == tree.groups+1, "incomplete S3")
         # Gate the actual stored policy as well as the lossless trunk display.
         root, _ = replay.run(Layout(tree, trunk=True), 0, top)
+        if direct:
+            _check(np.array_equal(root, trunk_values), "incorrect current street values")
         from cuda.worker.game import compatible
         at = 0
         for seat, weights in enumerate(game.weights):
@@ -172,14 +187,16 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
             _check(abs(np.dot(joint, diff)) <= .0001*joint.sum(), "root EV exceeds limit")
             at += len(weights)
         meta = dict(meta, storage=FORMAT, storageMode=mode, strategyEncoding=(
-            "raw-average-fp32" if mode == "full" else "river-positive-simplex/1"))
+            "raw-average-fp32" if mode == "full" or direct else "river-positive-simplex/1"))
         stats = dict(zip(("strategy", "normalization", "evBb", "eq", "actionEvBb"), errors.tolist()))
-        manifest = sink.finish(dict(storageMode=mode, meta=meta, layout="physical",
+        manifest = sink.finish(dict(storageMode=mode, meta=meta, layout="current-1" if direct else "physical",
                                     blocks=index, maximumError=stats))
         size = sink.tell()
         from .physical import Physical
         with Physical(sink.fp.name, manifest) as db:
             db.verify(sink.check)
+        if validate:
+            validate(sink.fp.name, manifest)
         sink.check()
     return dict(manifestSha256=manifest, mode=mode, gameId=meta["gameId"], nodes=tree.nodes,
                 sourceManifestSha256=meta["provenance"].get("manifestSha256"),

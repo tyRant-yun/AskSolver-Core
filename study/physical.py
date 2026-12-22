@@ -25,7 +25,8 @@ class PhysicalBlocks:
             obj, end, self.digest = directory(self.fp, digest)
             self.meta = obj["meta"]
             self.mode = obj["storageMode"]
-            _check(obj["layout"] == "physical" and self.meta["storage"] == FORMAT and
+            self.current = obj["layout"] == "current-1"
+            _check((self.current or obj["layout"] == "physical") and self.meta["storage"] == FORMAT and
                    self.mode == self.meta["storageMode"], "bad physical layout")
             self.index = {}
             offset = 8
@@ -36,12 +37,16 @@ class PhysicalBlocks:
                        and isinstance(checksum, str) and len(checksum) == 64, "bad S3 block")
                 self.index[group, river] = offset, length, checksum
                 offset += length
-            _check(offset == end and len(self.index) == 2402, "missing block or trailing bytes")
+            count = (49 if len(self.meta["spec"]["board"]) == 4 else 1) if self.current else 2402
+            _check(offset == end and len(self.index) == count, "missing block or trailing bytes")
         except BaseException:
             self.fp.close()
             raise
 
     def bind(self, game, tree):
+        _check(self.current == (len(game.board) > 3), "layout and start street disagree")
+        if self.current:
+            _check(set(self.index) == {(i,0) for i in range(tree.groups+1)}, "bad current banks")
         self.game, self.tree = game, tree
         self.width = sum(tree.widths)
         self.geometry = []
@@ -89,6 +94,16 @@ class PhysicalBlocks:
         _, _, counts, slots = self.geometry[int(bool(group))]
         size = slots[river]
         total = counts[river]*2*self.width
+        if self.current and group:
+            if self.slice is None:
+                self.slice = Layout(self.tree)
+                self.replay = Replay(self.game, self.tree, self._block(0, 0)[0])
+            raw = codec.unpack(data, size*4)
+            _check(len(raw) == size*4, "wrong policy length")
+            policy = codec.unshuffle(raw, "<f4")
+            self.replay.sums.fill(0)
+            values, actions = self.replay.run(self.slice, group, policy)
+            return policy, values.ravel(), actions
         if not river:
             n = (2*size+total)*4
             raw = memoryview(codec.unpack(data, n))

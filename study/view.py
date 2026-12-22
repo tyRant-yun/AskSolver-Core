@@ -12,7 +12,8 @@ from study import reports
 from study.store import open_study as Study
 
 
-_OPS = ("meta", "node", "hand", "range", "page", "chance", "compare", "verify", "inspect")
+_OPS = ("meta", "node", "hand", "range", "page", "chance", "compare", "verify", "inspect",
+        "evaluate", "contributions", "blockers")
 _CLI_OPS = (*_OPS, "serve", "aggregate")
 _FIELDS = {"op", "path", "seat", "start", "combo"}
 _CARDS = {rank + suit for rank in "23456789TJQKA" for suit in "cdhs"}
@@ -69,7 +70,7 @@ def _validate(request, operations=_OPS):
     if type(start) is not int or start < 0:
         raise ValueError("invalid start")
     combo = request.get("combo")
-    if op == "hand" or "combo" in request:
+    if op in ("hand", "contributions", "blockers") or "combo" in request:
         if (not isinstance(combo, str) or combo[:2] not in _CARDS
                 or combo[2:] not in _CARDS or combo[:2] == combo[2:]):
             raise ValueError("invalid combo")
@@ -77,6 +78,14 @@ def _validate(request, operations=_OPS):
 
 def _query(db, other, *, op, path=None, seat=0, start=0, combo=None):
     path = [] if path is None else path
+    if op == "evaluate":
+        if not hasattr(getattr(db, "_blocks", None), "geometry"):
+            raise ValueError("evaluation requires physical S3")
+        from study.decoded import quality
+        return quality(db)
+    if op in ("contributions", "blockers"):
+        from study.analysis import contributions, blockers
+        return blockers(db, path, combo) if op == "blockers" else contributions(db, path, seat, combo)
     if op == "meta":
         return db.meta
     if op == "node":

@@ -19,6 +19,27 @@ class Study3(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(TemporaryDirectory()))
 
+    def test_targets_are_advisory_and_enospc_rolls_back(self):
+        dest = self.folder / "out"
+        with patch("study.capacity.disk_usage") as disk:
+            disk.return_value.free = 8 * 1024 * MIB
+            for mode, target in LIMITS.items():
+                estimate = target + 256 * MIB
+                plan = Budget().plan(dest, mode, estimate)
+                self.assertTrue(plan["aboveTarget"])
+                self.assertFalse(plan["reasons"])
+                self.assertGreaterEqual(plan["writableBytes"], estimate)
+                self.assertIn("study byte limit", Budget(study_bytes=target).plan(
+                    dest, mode, estimate)["reasons"])
+                self.assertIn("library byte limit", Budget(library_bytes=target).plan(
+                    dest, mode, estimate)["reasons"])
+                with self.assertRaises(OSError):
+                    with publish(dest, mode, estimate, Budget()) as sink:
+                        sink.write(b"start")
+                        with patch.object(sink.fp, "write", side_effect=OSError(28, "disk full")):
+                            sink.write(b"end")
+                self.assertFalse(list(self.folder.iterdir()))
+
     def test_s1_and_limits(self):
         source = self.folder / "one"
         dest = self.folder / "two"
@@ -113,6 +134,8 @@ class Study3(unittest.TestCase):
         page = subprocess.check_output([sys.executable, "-B", viewer, *outputs[-1], "page",
                                         "--path", '[0,0,"2d",0,0,"4h"]'], cwd=self.folder)
         self.assertEqual(len(json.loads(page)["rows"]), 3)
+        decoded = subprocess.check_output([sys.executable, "-B", viewer, *outputs[0], "evaluate"])
+        self.assertEqual(json.loads(decoded)["br"], result["compact"]["br"])
         with store.open_study(*outputs[-1]) as db:
             with outputs[-1][0].open("r+b") as fp:
                 fp.seek(10)
