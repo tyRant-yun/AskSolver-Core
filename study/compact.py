@@ -9,7 +9,7 @@ import numpy as np
 from cuda.worker import game
 from . import blocks, rlp
 from .model import Game, Node
-from .public_tree import VERSION, study_game
+from .public_tree import VERSION, DIRECT, study_game, study_tree
 from .store import open_study
 from .stream import _shapes
 from .stream_eval import evaluate
@@ -28,10 +28,13 @@ def geometry(frame):
         if len(weights) != len(pairs) or not all(x > 0 for x in weights.values()):
             raise ValueError("invalid range")
         ranges.append(weights)
-    g = study_game(dict(format=VERSION, board=board.split(","), ranges=ranges,
+    skip = len(board.split(",")) - 3
+    if not 0 <= skip <= 2 or menus[:skip] != ["-"]*skip:
+        raise ValueError("unexpected prior street")
+    g = study_game(dict(format=DIRECT if skip else VERSION, board=board.split(","), ranges=ranges,
                         pot=int(pot), stack=int(stack), minBet=int(minimum),
-                        streetMenus=dict(zip(game.STREETS, menus))))
-    return g, game.Tree(g)
+                        streetMenus=dict(zip(game.STREETS[skip:], menus[skip:]))))
+    return g, study_tree(g)
 
 
 def witness(tree, path):
@@ -80,7 +83,8 @@ def source(frame, folder, provenance):
     """Common (game, tree, identity, top, banks) producer, scoped to one frozen job."""
     g, tree = geometry(frame)
     digest = witness(tree, folder / "topology.tsv")
-    tree.layouts(g.masks, g.cards)
+    if len(g.board) == 3:
+        tree.layouts(g.masks, g.cards)
     path = folder / "policy.f32"
     if path.stat().st_size != 4 * (tree.turn_cells + tree.river_cells):
         raise ValueError("invalid policy length")
@@ -97,12 +101,16 @@ def source(frame, folder, provenance):
         shapes = tuple(_shapes(tree))
 
         def banks():
-            for group, values, strategy, actions in evaluate(fp, g, tree):
+            producer = evaluate
+            if len(g.board) != 3:
+                from .remaining import evaluate_current
+                producer = evaluate_current
+            for group, values, strategy, actions in producer(fp, g, tree):
                 for data, shape in zip((values, strategy, actions), shapes[int(bool(group))]):
                     if data.shape != shape or not np.isfinite(data).all():
                         raise ValueError("invalid evaluation")
                 if group == 0 and not np.array_equal(top, strategy):
-                    raise ValueError("flop order mismatch")
+                    raise ValueError("root order mismatch")
                 yield group, values, strategy, actions
                 del data, values, strategy, actions
             fp.seek(0)
@@ -112,8 +120,8 @@ def source(frame, folder, provenance):
 
 
 def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None, progress=None,
-                preview=False):
-    """Optional S3 bridge. The common writer owns quotas, codec and atomic publication."""
+                preview=False, validate=None):
+    """Streaming S3 bridge. The common writer owns quotas, codec and atomic publication."""
     try:
         from .archive import save_banks
         from .capacity import FORMAT
@@ -123,7 +131,7 @@ def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None,
         raise ValueError("unsupported shared storage version or mode")
     with source(frame, folder, provenance) as inputs:
         return save_banks(output, *inputs, mode=mode, budget=budget, cancel=cancel,
-                          progress=progress, preview=preview)
+                          progress=progress, preview=preview, validate=validate)
 
 
 def save_reference(frame, folder, output, provenance, progress=lambda **k: None):

@@ -15,6 +15,7 @@ SOURCES = (
     "study/stream_reader.py",
     "study/public_tree.py",
     "study/inspection.py",
+    "study/analysis.py",
     "cuda/worker/game.py",
     "study/reports.py",
     "study/view.py",
@@ -42,7 +43,7 @@ def pack(output, physical=False):
             sys.path.insert(0, str(ROOT))
             from study.stream_eval import _library
             archive.writestr("study/replay.bin", Path(_library()._name).read_bytes())
-            for module in ("physical", "replay", "stream_eval", "codec", "system_zstd"):
+            for module in ("physical", "replay", "stream_eval", "codec", "system_zstd", "decoded", "cards"):
                 name = f"study/{module}.py"
                 archive.writestr(name, (ROOT / name).read_bytes())
         for name in SOURCES:

@@ -61,7 +61,16 @@ class Replay:
 
     def run(self, layout, group, strategy, river=None, best=False):
         g = self.game
-        if group:
+        if len(g.board) > 3:
+            if group:
+                boards = [self.flop | (1 << g.cards[group-1])]
+                reach = self.weights
+            else:
+                boards = [self.flop]
+                if len(g.board) == 4:
+                    boards += [self.flop | (1 << c) for c in g.cards]
+                reach = np.array([*g.weights[0], *g.weights[1]], dtype="<f8")
+        elif group:
             turn = g.cards[group-1]
             dead = self.flop | (1 << turn)
             boards = [dead | (1 << r) for r in g.cards if r != turn]

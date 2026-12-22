@@ -19,6 +19,27 @@ class Study3(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(TemporaryDirectory()))
 
+    def test_targets_are_advisory_and_enospc_rolls_back(self):
+        dest = self.folder / "out"
+        with patch("study.capacity.disk_usage") as disk:
+            disk.return_value.free = 8 * 1024 * MIB
+            for mode, target in LIMITS.items():
+                estimate = target + 256 * MIB
+                plan = Budget().plan(dest, mode, estimate)
+                self.assertTrue(plan["aboveTarget"])
+                self.assertFalse(plan["reasons"])
+                self.assertGreaterEqual(plan["writableBytes"], estimate)
+                self.assertIn("study byte limit", Budget(study_bytes=target).plan(
+                    dest, mode, estimate)["reasons"])
+                self.assertIn("library byte limit", Budget(library_bytes=target).plan(
+                    dest, mode, estimate)["reasons"])
+                with self.assertRaises(OSError):
+                    with publish(dest, mode, estimate, Budget()) as sink:
+                        sink.write(b"start")
+                        with patch.object(sink.fp, "write", side_effect=OSError(28, "disk full")):
+                            sink.write(b"end")
+                self.assertFalse(list(self.folder.iterdir()))
+
     def test_s1_and_limits(self):
         source = self.folder / "one"
         dest = self.folder / "two"
@@ -119,6 +140,8 @@ class Study3(unittest.TestCase):
         page = subprocess.check_output([sys.executable, "-B", viewer, *outputs[-1], "page",
                                         "--path", '[0,0,"2d",0,0,"4h"]'], cwd=self.folder)
         self.assertEqual(len(json.loads(page)["rows"]), 3)
+        decoded = subprocess.check_output([sys.executable, "-B", viewer, *outputs[0], "evaluate"])
+        self.assertEqual(json.loads(decoded)["br"], result["compact"]["br"])
         with store.open_study(*outputs[-1]) as db:
             with outputs[-1][0].open("r+b") as fp:
                 fp.seek(10)
@@ -127,6 +150,36 @@ class Study3(unittest.TestCase):
                 fp.write(bytes([b[0] ^ 1]))
             with self.assertRaises(ValueError):
                 db.verify()
+
+    def test_shared_policy_is_one_hop_and_authenticated(self):
+        source = self.folder / "uniform.rlp"
+        digest = fixture(source, spot("jam"), uniform=True)
+        output = self.folder / "compact.rls"
+        receipt = stream.produce(source, digest, output, mode="compact")
+        with store.open_study(output, receipt["manifestSha256"]) as db:
+            blocks = db._blocks
+            self.assertTrue(blocks.adaptive)
+            self.assertEqual(db.meta["strategyEncoding"], "river-positive-simplex/2")
+            raw = blocks._raw
+            ref = next(k for k in blocks.index if k[1] and raw(k)[:4] == bytes(4))
+            data = raw(ref)
+            owner = tuple(data[4:6])
+            self.assertLess(blocks.index[owner][0], blocks.index[ref][0])
+            self.assertNotEqual(raw(owner)[:4], bytes(4))
+            blocks._decode(*ref)
+            with patch.object(blocks, "_raw", side_effect=lambda k: (
+                    bytes(4)+bytes(ref)+data[6:] if k == ref else raw(k))):
+                with self.assertRaisesRegex(ValueError, "bad reference"):
+                    blocks._decode(*ref)
+            with patch.object(blocks, "_raw", side_effect=lambda k: (
+                    data if k == owner else raw(k))):
+                with self.assertRaisesRegex(ValueError, "invalid policy owner"):
+                    blocks._decode(*ref)
+            with output.open("r+b") as fp:
+                fp.seek(blocks.index[owner][0])
+                fp.write(bytes(4))
+            with self.assertRaisesRegex(ValueError, "corrupt S3 block"):
+                blocks._decode(*ref)
 
     def test_crash_recovery(self):
         target = self.folder / "result"

@@ -37,7 +37,15 @@ def policy(replay, group, river, nodes, values, mode, data=None):
     buf = np.frombuffer(data, 'u1') if read else np.empty(values.nbytes*2 + 64, 'u1')
     fn = _library().policy_codec
     fn.argtypes = [c_int]*7 + [c_void_p]*2 + [c_uint64] + [c_void_p]*3
-    n = fn(*replay.game.widths, len(nodes), len(values), int(mode == "standard"),
+    encoding = int(mode == "standard")
+    if mode == "compact-v2":
+        # Deterministic order for equal-strength hands. No inference of
+        # strategic symmetry: only identical coded bytes can be shared.
+        flop = replay.game.board
+        order = sorted(range(4), key=lambda s: (
+            tuple(c//4 for c in flop if c%4 == s), s != turn%4, s != card%4, s))
+        encoding = 2 | sum(order.index(s) << (2+2*s) for s in range(4))
+    n = fn(*replay.game.widths, len(nodes), len(values), encoding,
            int(read), len(buf), nodes.ctypes.data, replay.hands.ctypes.data, dead,
            values.ctypes.data, buf.ctypes.data, errors.ctypes.data)
     _check(n > 0 and errors[0] <= .0001 and errors[1] <= .000001,

@@ -219,7 +219,9 @@ impl<T: Cell> Kernel<T> {
 }
 impl Solver<'_> {
     pub fn audit_physical(&self) -> Result<([f64; 2], [f64; 2]), String> {
-        let model = self.model;
+        let Start::Flop(model) = self.model else {
+            return Err("later streets require independent Study replay".into());
+        };
         if model.expanded_nodes > V1_PUBLIC_NODES && !self.replay_admitted {
             return Err("memory-limit: expanded physical replay was not admitted".into());
         }

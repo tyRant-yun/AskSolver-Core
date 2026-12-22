@@ -2,7 +2,6 @@
 import argparse
 from contextlib import ExitStack
 import json
-from pathlib import Path
 
 import numpy as np
 
@@ -35,8 +34,14 @@ def _mix(data, index):
 
 
 def audit(rlp, digest, archives, progress=None, *, fixed=False):
+    with source(rlp, digest) as inputs:
+        return audit_inputs(inputs, archives, progress, fixed=fixed)
+
+
+def audit_inputs(inputs, archives, progress=None, *, fixed=False):
+    g, t, meta, top, banks = inputs
+    digest = meta["provenance"]["manifestSha256"]
     with ExitStack() as stack:
-        g, t, meta, top, banks = stack.enter_context(source(rlp, digest))
         studies = [stack.enter_context(open_study(p, d)) for p, d in archives]
         for db in studies:
             _check(db.meta["provenance"]["manifestSha256"] == digest and db.meta["spec"] == meta["spec"],
@@ -48,25 +53,30 @@ def audit(rlp, digest, archives, progress=None, *, fixed=False):
                    meta["provenance"]["algorithm"] == "alternating-dcfr-1.5-0-2-f32/1",
                    "wrong fixed benchmark")
             _check({db.meta["storageMode"] for db in studies} == set(LIMITS), "missing mode")
-            for db, (path, _) in zip(studies, archives):
-                _check(Path(path).stat().st_size <= LIMITS[db.meta["storageMode"]],
-                       "archive exceeds release budget")
+            # Mode byte targets are reported independently of numerical validity.
         initial = studies[0]._initial
         actual = [db._blocks._block(0, 0)[0] for db in studies]
-        _check(all(np.array_equal(p, top) for p in actual), "flop strategy mismatch")
+        _check(all(np.array_equal(p, top) for p in actual), "initial strategy mismatch")
         names = ["source"] + [db.meta["storageMode"] for db in studies]
         _check(len(set(names)) == len(names), "duplicate mode")
         runs = [(Replay(g, t, top), Replay(g, t, top)) for _ in names]
-        layout, trunk = Layout(t), Layout(t, True)
+        trunk = Layout(t, True)
+        layout = Layout(t) if t.groups else trunk
         errors = np.zeros((len(studies), 5))
+        current = len(g.board) > 3
         index = list(_rows(layout))
+        seen = set()
         for group, v, p, a in banks:
+            _check(group not in seen and 0 <= group <= t.groups, "bad audit bank")
+            seen.add(group)
             if progress:
                 progress(group)
             for j, db in enumerate(studies):
                 copy = np.empty_like(p)
                 for r, (rows, slots) in enumerate(zip((layout if group else trunk).rows,
                                                      (layout if group else trunk).slots)):
+                    if current and r:
+                        break
                     policy, values, actions = db._blocks._block(group, r)
                     copy[slots] = policy
                     diff = np.abs(values.reshape(-1, 2, sum(g.widths)) - v[rows])
@@ -74,11 +84,13 @@ def audit(rlp, digest, archives, progress=None, *, fixed=False):
                     peak.append(np.abs(actions-a[slots]).max(initial=0))
                     errors[j, 2:] = np.maximum(errors[j, 2:], peak)
                 if group:
-                    for ix in index:
-                        x, y = _mix(p, ix), _mix(copy, ix)
-                        _check(np.array_equal(x > 0, y > 0), "changed support")
-                        errors[j, :2] = np.maximum(errors[j, :2], [
-                            np.abs(x-y).max(), np.abs(y.sum(axis=1)-1).max()])
+                    for rows in index:
+                        for start in range(0, len(rows), 256):
+                            ix = rows[start:start+256]
+                            x, y = _mix(p, ix), _mix(copy, ix)
+                            _check(np.array_equal(x > 0, y > 0), "changed support")
+                            errors[j, :2] = np.maximum(errors[j, :2], [
+                                np.abs(x-y).max(), np.abs(y.sum(axis=1)-1).max()])
                     if db.meta["storageMode"] == "full":
                         _check(np.array_equal(copy, p), "raw policy mismatch")
                     for best, run in enumerate(runs[j+1]):
@@ -86,6 +98,8 @@ def audit(rlp, digest, archives, progress=None, *, fixed=False):
             if group:
                 for best, run in enumerate(runs[0]):
                     run.run(layout, group, p, best=best)
+            del v, p, a, copy
+        _check(len(seen) == t.groups+1, "missing audit bank")
         results = {}
         for i, (name, (profile, response)) in enumerate(zip(names, runs)):
             ev = _quality(profile, top, trunk, False, initial)
@@ -94,8 +108,14 @@ def audit(rlp, digest, archives, progress=None, *, fixed=False):
             if i:
                 item["maxErrors"] = errors[i-1].tolist()
                 item["rootDelta"] = max(abs(x-y) for x, y in zip(ev, results["source"]["ev"]))
-                limits = [0, 1e-6, 0, 0, 0] if name == "full" else [1e-4, 1e-6, .001, .0001, .001]
-                _check(np.all(errors[i-1] <= limits) and item["rootDelta"] <= (.0 if name == "full" else .0001),
+                item["nashDelta"] = abs(item["nashConv"]-results["source"]["nashConv"])
+                limits, tolerance = {
+                    "full": ([0, 1e-6, 0, 0, 0], 0.),
+                    "standard": ([1e-6, 1e-6, .0005, .00001, .0005], .00001),
+                    "compact": ([1e-4, 1e-6, .001, .0001, .001], .0001),
+                }[name]
+                _check(np.all(errors[i-1] <= limits) and
+                       max(item["rootDelta"], item["nashDelta"]) <= tolerance,
                        f"{name} failed precision gate {item}")
             results[name] = item
         return results

@@ -1,6 +1,6 @@
 //! Guarded, read-only capacity census from an exact bounded stdin frame.
 #[path = "postflop_args.rs"]
-mod postflop_args;
+pub(crate) mod postflop_args;
 use riverline_river_cpu::{
     cards::card,
     flop_factored_train::{diagnose_compact_capacity, diagnose_factored_capacity},

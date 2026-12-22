@@ -64,7 +64,11 @@ impl<T: Cell> Pass<'_, T> {
                         turn.scatter(p, &job.result[..turn.hands[p].len()], out);
                     }
                     for v in out {
-                        *v /= 45.;
+                        *v /= if board.deals[0].deals.is_empty() {
+                            44.
+                        } else {
+                            45.
+                        };
                     }
                 }
                 Stage::Turns => unreachable!(),
