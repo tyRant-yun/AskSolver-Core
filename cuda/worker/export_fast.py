@@ -100,9 +100,15 @@ class Decoder:
         return data, sha256(data).hexdigest()
 
 
-def write(fp, game, physical, train, ranks, solver, poll):
+def write(fp, game, physical, train, ranks, solver, poll, rounds):
     decoder = Decoder(game, train, ranks)
     hashes, pending = [], deque()
+
+    def decode(raw, n, index, k):
+        data, checksum = decoder.run(raw, n, index, k)
+        audit.validate_bank(ranks, data, n, rounds)
+        return data, checksum
+
     with ThreadPoolExecutor(2) as pool:
         for group, n in enumerate(audit.bank_sizes(physical)):
             poll()
@@ -111,7 +117,7 @@ def write(fp, game, physical, train, ranks, solver, poll):
             size = train.infos[k][0] if group else n
             check(size == n or k in getattr(train, "rivers", {}), "turn bank size mismatch")
             raw = solver.e.pull(solver.avg[k+1], e6m9.words(size) if group else n) if n else b""
-            pending.append(pool.submit(decoder.run, raw, n, index, k))
+            pending.append(pool.submit(decode, raw, n, index, k))
             del raw
             while len(pending) >= 2 or (group == 49 and pending):
                 data, checksum = pending.popleft().result()

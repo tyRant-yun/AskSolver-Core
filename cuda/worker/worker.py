@@ -282,15 +282,17 @@ def _execute(args, cleanup, publication):
                 else:
                     with stage.open("xb") as fp:
                         cleanup.callback(stage.unlink, missing_ok=True)
+                        rounds = record["rounds"] - args.delay
                         if args.fast_export:
                             import export_fast
-                            hashes = export_fast.write(fp, game, t, train, ranks, solver, m.check)
+                            hashes = export_fast.write(fp, game, t, train, ranks, solver, m.check, rounds)
                         else:
                             for group, n in enumerate(audit.bank_sizes(t)):
                                 m.check()
                                 data = resident_layout.bank(game, train, solver, group, n)
+                                audit.validate_bank(ranks, data, n, rounds)
                                 hashes.append(sha256(data).hexdigest())
-                                fp.write(data)
+                                check(fp.write(data) == 4 * n, "short policy write")
                                 del data
                         fp.flush()
                         os.fsync(fp.fileno())
@@ -311,16 +313,19 @@ def _execute(args, cleanup, publication):
     poll()
     if direct:
         return dict(**summary, manifestSha256=study["manifestSha256"], study=study,
-                    policyValidated=True, quality=study["quality"], stopReason=reason)
+                    policyValidated=True, archiveVerified=study["archiveVerified"],
+                    quality=study["quality"], stopReason=reason)
     audit_start = now()
     with stage.open("r+b") as fp:
-        if args.fast_export:
-            export_fast.verify(fp, t, ranks, hashes, record["rounds"] - args.delay, poll)
-        else:
-            audit.verify(t, ranks, fp, hashes, record["rounds"] - args.delay, poll)
-        check(fp.tell() == t.state // 2 == fp.seek(0, 2), "incomplete policy")
+        if args.audit:
+            if args.fast_export:
+                export_fast.verify(fp, t, ranks, hashes, rounds, poll)
+            else:
+                audit.verify(t, ranks, fp, hashes, rounds, poll)
+            check(fp.tell() == t.state // 2, "incomplete policy scan")
+        check(fp.seek(0, 2) == t.state // 2, "incomplete policy")
         summary.update(
-            validationSeconds=now() - audit_start,
+            archiveVerified=args.audit, validationSeconds=now() - audit_start,
             quality="not-evaluated",
             policyValidated=True,
             stopReason=reason,
@@ -372,6 +377,7 @@ def main():
         p.add_argument("--e6m9", action="store_true", help="pack DCFR turn and river banks")
         if cmd == "solve":
             p.add_argument("out", type=Path)
+            p.add_argument("--audit", action="store_true", help="reread all policy blocks before publication")
             p.add_argument("--direct-full", action="store_true", help="publish S3 Full without an RLP")
             p.add_argument("--full-workers", type=int)
             p.add_argument("--full-limit-mib", type=int)
