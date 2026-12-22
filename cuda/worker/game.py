@@ -13,6 +13,7 @@ STREETS = ("flop", "turn", "river")
 MIB = 1 << 20
 LIMIT, RESERVE, RUNTIME = 10240 * MIB, 512 * MIB, 384 * MIB
 VERSION = "riverline-resident-flop/1"
+CAPPED_VERSION = "riverline-resident-flop/2"
 # FP32 only. At 512 rounds the maximum linear sum is 131328, beyond
 # binary16 but exactly representable in our full-width accumulator.
 MAX_ROUNDS = 512
@@ -79,10 +80,19 @@ def scaled(number, digits):
 
 class Game:
     def __init__(self, spec):
-        exact(
-            spec, ("format", "board", "ranges", "pot", "stack", "minBet", "streetMenus")
-        )
-        check(spec["format"] == VERSION, "unknown game version")
+        fields = ("format", "board", "ranges", "pot", "stack", "minBet", "streetMenus")
+        check(type(spec) is dict, "expected game")
+        if spec.get("format") == CAPPED_VERSION:
+            exact(spec, (*fields, "raiseCaps"))
+            caps = spec["raiseCaps"]
+            exact(caps, STREETS)
+            self.raise_caps = tuple(caps[st] for st in STREETS)
+            check(all(type(n) is int and 0 <= n <= 4 for n in self.raise_caps),
+                  "invalid ordinary raise cap")
+        else:
+            exact(spec, fields)
+            check(spec["format"] == VERSION, "unknown game version")
+            self.raise_caps = (1, 1, 1)
         self.spec = spec
         board = spec["board"]
         check(
@@ -150,7 +160,7 @@ class Game:
         for kind, amt in self.menus[street][seat][int(high > 0)]:
             if kind == "jam":
                 to = cap
-            elif raised:
+            elif high and raised >= self.raise_caps[street]:
                 continue
             elif kind == "multiple":
                 to = (high * amt + 5000) // 10000
