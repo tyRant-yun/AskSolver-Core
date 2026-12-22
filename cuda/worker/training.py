@@ -23,13 +23,16 @@ SHOWDOWN_BATCH = 1024
 
 
 class Engine:
-    def __init__(self, game, ranks, monitor, d, dcfr=False):
+    def __init__(self, game, ranks, monitor, d, dcfr=False, compact=False):
         self.dcfr = dcfr
 
         def module(path):
             if not dcfr:
                 return d.module(path)
-            from discount import image
+            if compact:
+                from e6m9 import image
+            else:
+                from discount import image
             return d.module_data(image(path))
         self.monitor = monitor
         self.board, self.masks, self.initial = game.board, game.masks, game.weights
@@ -178,8 +181,13 @@ class Solver:
         self.avg.append(d.zeros(tree.units[0]))
         self.lookup = [((), ())]
         for n, _, index, inverse in tree.infos:
-            self.reg.append(d.zeros(max(n, 1)))
-            self.avg.append(d.zeros(max(n, 1)))
+            if getattr(tree, "e6m9", False):
+                from e6m9 import words
+                self.reg.append(d.zeros(words(n)))
+                self.avg.append(d.zeros(words(n)))
+            else:
+                self.reg.append(d.zeros(max(n, 1)))
+                self.avg.append(d.zeros(max(n, 1)))
             self.lookup.append(
                 [
                     (e.upload(x.tobytes()), e.upload(y.tobytes() or bytes(8)), U(0))
@@ -206,17 +214,28 @@ class Solver:
             self.shared = {}
             trunk = self.part(s, 0, tree.trunk, None)
             groups = []
+            sharing = getattr(tree, "sharing", None)
             for k, c in enumerate(e.cards):
+                if sharing:
+                    if c not in sharing.cards:
+                        continue
+                    k = sharing.indices[k]
                 e.monitor.check()
-                groups.append(self.part(s, k + 1, tree.group, c))
+                if hasattr(tree, "batches"):
+                    for lo, hi, frontier in tree.batches:
+                        groups.append((k, self.part(s, k + 1, tree.group[lo:hi], c, lo, frontier)))
+                else:
+                    groups.append((k, self.part(s, k + 1, tree.group, c)))
             fw, own, terms, back, upd = trunk
             seq = fw + own + terms
             audit = [(fw + terms, back, 0)]
             # Opponent reach is dead after value reduction. Own reach may now reuse it.
-            for k, (f, o, t, b, u) in enumerate(groups):
+            for k, (f, o, t, b, u) in groups:
                 seq.extend(f + t + b + o + u)
                 audit.append((f + t, b, k + 1))
             seq.extend(back + upd)
+            if sharing:
+                seq.append(sharing.sync_flop(self, s))
             self.train.extend(seq)
             self.frozen.append(audit)
         d.sync()
@@ -231,14 +250,14 @@ class Solver:
         self.peak = max(self.peak, e.sample())
         self.init = now() - self.start
 
-    def part(self, s, g, nodes, c):
+    def part(self, s, g, nodes, c, offset=0, frontier=None):
         e, d, t = self.e, self.d, self.tree
         a, b = e.widths[s], e.widths[1 - s]
         val, opp, own = self.val, self.opp[1 - s], self.own[s]
         reg, avg = self.reg[g], self.avg[g]
         h, v = e.hand[s], e.hand[1 - s]
-        pad = t.pad if g else 0
-        start = len(t.trunk) + pad if g else 0
+        pad = t.pad - offset if g else 0
+        start = len(t.trunk) + t.pad if g else 0
         cards = [z for z in e.cards if z != c] if g else []
         ranks = [e.pair[tuple(sorted((c, r)))] for r in cards]
         # Encode the public chance factors once at each leaf, including early folds.
@@ -249,8 +268,9 @@ class Solver:
         red = e.packed_reduce_level if g else e.reduce_level
         update = e.packed_update_cfr_plus if g else e.update_cfr_plus_counter
         me, them = self.lookup[g][s], self.lookup[g][1 - s]
-        key = bool(g)
-        frontier = t.frontier
+        key = (bool(g), offset)
+        if frontier is None:
+            frontier = t.frontier
         if key not in cache:
             levels = {}
             edges, up, kids = [], [], []
@@ -356,24 +376,27 @@ class Solver:
             bw = rev + bw
         if g and t.trunk:
             # Same local slots per turn group. First group clears each flop frontier.
-            rows = ints(
-                x
-                for i, _, _ in frontier
-                for x in [i] + [t.trunk[i].edges[0][1] + pad] * 49
-            )
-            bw.append(
-                inv(
-                    e.reduce_flop_cards,
-                    a,
-                    len(frontier),
-                    val,
-                    e.upload(rows),
-                    U(a),
-                    U(g - 1),
-                    U(1),
-                    U(0),
+            if getattr(t, "sharing", None):
+                bw.append(t.sharing.collect(self, s, g - 1, frontier, pad))
+            else:
+                rows = ints(
+                    x
+                    for i, _, _ in frontier
+                    for x in [i] + [t.trunk[i].edges[0][1] + pad] * 49
                 )
-            )
+                bw.append(
+                    inv(
+                        e.reduce_flop_cards,
+                        a,
+                        len(frontier),
+                        val,
+                        e.upload(rows),
+                        U(a),
+                        U(g - 1),
+                        U(1),
+                        U(0),
+                    )
+                )
         folds, shows = bytearray(), bytearray()
         for i, n in enumerate(nodes, start):
             if n.kind not in "fs":
@@ -446,8 +469,15 @@ class Solver:
         self.e.monitor.check()
 
     def run(self, until):
+        samples = getattr(self.e.monitor, "stats", [])
+        begin = len(samples)
         self._advance(until)
-        return self.evaluate()
+        split = len(samples)
+        record = self.evaluate()
+        for phase, rows in (("training", samples[begin:split]), ("evaluation", samples[split:])):
+            if rows:
+                record[phase + "LocalPeak"] = max(x[0] for x in rows)
+        return record
 
     def evaluate(self):
         e, d = self.e, self.d

@@ -110,18 +110,18 @@ def source(path, digest, algorithm=None):
 
 
 def save_tree(path, digest, output, *, mode="standard", budget=Budget(),
-              algorithm=None, progress=None, cancel=None, preview=False):
+              algorithm=None, progress=None, cancel=None, preview=False, verify_quality=False):
     begin = perf_counter()
     with source(path, digest, algorithm) as inputs:
         result = save_banks(output, *inputs, mode=mode, budget=budget, progress=progress,
-                            cancel=cancel, preview=preview)
+                            cancel=cancel, preview=preview, verify_quality=verify_quality)
     if not preview:
         result["seconds"] = perf_counter()-begin
     return result
 
 
 def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=Budget(),
-               progress=None, cancel=None, preview=False):
+               progress=None, cancel=None, preview=False, verify_quality=False):
     """Product handoff from an authenticated CPU or GPU bank provider."""
     begin = perf_counter()
     _check(meta["spec"] == game.spec and meta["provenance"]["nodes"] == tree.nodes,
@@ -133,6 +133,9 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
     with publish(output, mode, expected, budget, cancel) as sink:
         layout = Layout(tree)
         replay = Replay(game, tree, top)
+        response = Replay(game, tree, top) if verify_quality else None
+        audit_seconds = 0.
+        extra = {}
         errors = np.zeros(5)
         index = []
         seen = set()
@@ -147,8 +150,9 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
             _check(not np.any(policy < 0), "negative strategy")
             del plane
             if group:
-                blocks = _encode(layout, group, replay, mode, values,
-                                 policy.copy() if mode != "full" else policy, actions, errors, sink)
+                if mode != "full":
+                    policy = policy.copy()
+                blocks = _encode(layout, group, replay, mode, values, policy, actions, errors, sink)
             else:
                 _check(np.array_equal(top, policy), "flop strategy mismatch")
                 trunk_values = values.copy()
@@ -156,12 +160,33 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
             for river, data in enumerate(blocks):
                 sink.write(data)
                 index.append([group, river, len(data), sha256(data).hexdigest()])
+            if group and response is not None:
+                # _encode has installed the decoded strategy, including quantization.
+                start = perf_counter()
+                response.run(layout, group, policy, best=True)
+                audit_seconds += perf_counter() - start
             if progress:
                 progress(len(index), 1+49*49)
             del values, policy, actions, blocks
         _check(len(index) == 1+49*49, "incomplete S3")
         # Gate the actual stored policy as well as the lossless trunk display.
-        root, _ = replay.run(Layout(tree, trunk=True), 0, top)
+        trunk = Layout(tree, trunk=True)
+        root, _ = replay.run(trunk, 0, top)
+        if response is not None:
+            from cuda.worker.game import joint as joint_mass
+            start = perf_counter()
+            response.run(trunk, 0, top, best=True)
+            mass = joint_mass(game.masks, game.weights)
+            def scores(run):
+                return [float(np.dot(weights, row) / mass / 100)
+                        for weights, row in zip(game.weights, np.split(run.root, [game.widths[0]]))]
+            ev, br = scores(replay), scores(response)
+            gap = sum(br) - sum(ev)
+            _check(abs(sum(ev)) < 1e-7 and all(b >= v - 1e-7 for b, v in zip(br, ev)),
+                   "invalid physical FP64 replay")
+            extra["quality"] = dict(method="physical-fp64/1", evBb=ev, brBb=br,
+                                    nashConvBb=gap, halfPct=gap * 5000 / game.pot,
+                                    brSeconds=audit_seconds + perf_counter() - start)
         from cuda.worker.game import compatible
         at = 0
         for seat, weights in enumerate(game.weights):
@@ -185,4 +210,4 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                 sourceManifestSha256=meta["provenance"].get("manifestSha256"),
                 handCounts=tree.widths, archiveBytes=size, totalBytes=size+budget.cache_bytes,
                 checkpointBytes=budget.checkpoint_bytes, temporaryPeakBytes=size,
-                maximumError=stats, seconds=perf_counter()-begin)
+                maximumError=stats, seconds=perf_counter()-begin, **extra)

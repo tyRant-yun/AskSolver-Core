@@ -7,6 +7,8 @@ from math import fsum, isfinite
 import os
 
 from audit import bank_sizes
+import resident_layout
+import e6m9
 from game import (
     DCFR,
     DECK,
@@ -63,12 +65,15 @@ def metadata(fp, expected):
     t = Tree(game)
     delay = summary.get("schedule", {}).get("delay", 0)
     rounds = summary["gpu"]["rounds"]
-    dcfr = summary["algorithm"] == DCFR
+    dcfr = summary["algorithm"] in (DCFR, e6m9.ALGORITHM)
+    if "trainingLayout" in summary or summary["algorithm"] == e6m9.ALGORITHM:
+        check(dcfr and "nodeLock" not in summary, "unsupported training layout")
+        resident_layout.validate(game, t, summary)
     check(
         type(rounds) is int and valid_delay(delay, rounds)
         and rounds <= round_limit(delay, dcfr)
         and (not dcfr or delay == 0)
-        and summary["algorithm"] == policy_algorithm(delay, DCFR if dcfr else None)
+        and summary["algorithm"] == policy_algorithm(delay, summary["algorithm"] if dcfr else None)
         and summary["publicNodes"] == t.nodes
         and summary["handCounts"] == game.widths
         and summary["fp32TableBytes"] == t.state
@@ -80,7 +85,8 @@ def metadata(fp, expected):
         and manifest_start == t.state // 2,
         "inconsistent archive",
     )
-    t.layouts(game.masks, game.cards)
+    if not hasattr(t, "infos"):
+        t.layouts(game.masks, game.cards)
     fp.seek(0)
     check(len(m["banks"]) == 1 + len(game.cards), "missing banks")
     for count, checksum in zip(bank_sizes(t), m["banks"], strict=True):

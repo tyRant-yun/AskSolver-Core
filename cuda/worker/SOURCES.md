@@ -22,3 +22,12 @@ The fused showdown implementations are in `showdown.cu`, `showdown_w2.cu` and `s
 NumPy and the NVIDIA driver, NVRTC and CUPTI packages are external dependencies distributed under their respective licenses. Their binaries and headers are obtained separately. Source files adapted from this repository retain the provenance above.
 
 The separate [GPU NodeLock entry point](NODELOCK.md) loads [nodelock.ptx](nodelock.ptx), generated from [nodelock.cu](nodelock.cu) with the same pinned NVRTC 12.9.86 settings. This kernel implements sparse policy updates and constrained best responses. Keeping it outside `kernels/` preserves the original worker's build hash.
+
+## Optional DCFR storage
+
+[Turn sharing](resident_layout.py) derives from [ART8 orbits](../../benchmarks/art8/iso.py).
+[Packed state](e6m9.py) derives from [ART8 E6M9](../../benchmarks/art8/state.py) with
+the production quadratic discount and pinned input digest. Neither imports benchmark code.
+[Turn PTX](kernels/turn_iso.ptx) is the ASCII output of
+[compile_source](../../benchmarks/profiling/emit.py) on
+[iso.cu](../../benchmarks/art8/iso.cu) with NVRTC 12.9.86 and the default options.

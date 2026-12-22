@@ -19,6 +19,8 @@ def _meta(game, tree, summary):
     provenance = dict(inputSha256=summary["inputSha256"], manifestSha256=summary["manifestSha256"],
                       algorithm=summary["algorithm"], rounds=rounds, prefix=[],
                       absoluteReach=1.0, nodes=tree.nodes, sourceBoard=game.spec["board"])
+    if "trainingLayout" in summary:
+        provenance["trainingLayout"] = summary["trainingLayout"]
     provenance["contextId"] = rlp._digest({k: v for k, v in game.spec.items() if k != "board"})
     board = tuple(game.spec["board"])
     root = Node(board, (0., 0.))
@@ -116,6 +118,9 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--algorithm")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--verify-quality", action="store_true",
+                        help="independent physical FP64 EV and best responses during S3 write")
+    parser.add_argument("--limit-mib", type=int, help="override this study's storage budget")
     parser.add_argument("--progress", action="store_true")
     parser.add_argument("--storage", choices=("standard", "compact", "full"), default="standard")
     args = parser.parse_args()
@@ -124,8 +129,11 @@ def main():
         print(f"completed bank {group or 50}/50", file=sys.stderr, flush=True)
 
     try:
+        from .capacity import Budget, MIB
+        budget = Budget(study_bytes=None if args.limit_mib is None else args.limit_mib * MIB)
         receipt = produce(args.rlp, args.digest, args.output, algorithm=args.algorithm,
-                          workers=args.workers, mode=args.storage, progress=done if args.progress else None)
+                          workers=args.workers, mode=args.storage, budget=budget,
+                          verify_quality=args.verify_quality, progress=done if args.progress else None)
     except (ValueError, OSError, KeyError, TypeError, OverflowError) as exc:
         parser.error(str(exc))
     print(json.dumps(receipt, allow_nan=False))

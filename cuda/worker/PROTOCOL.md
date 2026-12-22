@@ -1,5 +1,45 @@
 # riverline-cuda-worker/1
 
+## 可选 DCFR 训练布局
+
+给 `plan`、`preflight` 和 `solve` 传入相同的开关。默认保留原有 FP32 路径。
+`--turn-iso` 与 `--e6m9` 均须搭配 `--dcfr`，可单独或组合开启。锁定训练入口不接受这两个选项。
+保持无抽水、交替 DCFR(1.5,0,2)、原摊牌核、动作顺序和平方折扣。
+
+- `--turn-iso` 逐张固定翻牌，置换须保持双方转换到 FP32 之前的每个组合权重。
+  菜单只由街和座位决定。物理发牌概率仍为 1/45、1/44。按手牌逆映射累加翻牌边界值，
+  同步翻牌同构槽位。无对称性时保留 49 组。物理还原使用 NumPy。
+- `--frontier-batches` 需要已生效的转牌同构。按独立的翻牌行动线分批复用到达和值缓冲区。
+  `frontierBatches` 记录各批模板行数。仅重定位临时行号。各批保留完整后续子树、共同的手牌映射和全局策略偏移。
+  对每席依次完成各批前向、后向和更新，再更新翻牌。预检和求解均显式指定此选项。
+- `--e6m9` 使用 `alternating-dcfr-1.5-0-2-f32-packed-e6m9-weyl/1`。
+  翻牌和计算保留 FP32，转河遗憾和平均策略每项 16 位，每个数组按 32 位对齐。
+  舍入由轮次、动作数和动作下标确定，溢出触发设备错误。见 [e6m9.py](e6m9.py)。
+- `trainingLayout` 的版本为 `resident-dcfr-layout/1`。其中 `turnMapping`、`turnGroups`、
+  `turnRiverStorage` 描述映射和编码。`residentTableBytes` 等于求解回执的 `gpu.state_bytes`。
+  `fp32TableBytes` 始终表示全物理双表基准，`trainingLayout.physicalPolicyBytes` 为其一半。
+  `estimatedGpuBufferBytes` 取实际训练布局，另计运行和设备余量。
+- RLP 仍按翻牌和 49 组物理 FP32 累计量写入。主机逐组解码并还原河牌、手牌和阻断。
+  旧档可重开。新算法身份需要新版读取器。S3 Full 无损保存解码后的物理累计量。
+  用于精确参考锁时保留来源 RLP 及其可信摘要。
+  `trainingLocalPeak`、`evaluationLocalPeak` 以各检查区间的 WDDM 采样为准，
+  `exportLocalPeak` 记录导出阶段。缺样时阶段字段可缺失或为空。
+
+~~~powershell
+python -B cuda/worker/build.py
+$flags = @("--dcfr", "--turn-iso", "--e6m9")
+python -B cuda/worker/worker.py plan input.json @flags
+python -B cuda/worker/worker.py preflight input.json @flags
+$r = python -B cuda/worker/worker.py solve input.json out.rlp @flags --rounds 64 --checkpoints 16,32 | ConvertFrom-Json
+if (!$r.ok) { throw ($r | ConvertTo-Json) }
+python -B -m study.stream out.rlp $r.manifestSha256 out.rls --storage full --verify-quality
+~~~
+
+S3 默认容量见 [S3](../../study/S3.md)。可传入 `--limit-mib` 显式指定单档上限。
+`--verify-quality` 在 CPU 上按物理发牌复算所存策略的双方最佳回应。
+回执 `quality` 给出居中 EV、BR、NashConv（bb）和半 NashConv（根底池百分比）。
+压缩模式使用解码后的策略，不使用显示修正。GPU 停止理由单列。
+
 ## 到达权重布局勘误
 
 IP 组合数多于 OOP 时，旧布局的第一个转牌缓冲区可能覆盖仍需读取的翻牌自身到达权重。现在每组先排较宽一席，逻辑座位、分配总量、CLI、档案布局和策略语义保持不变。构建摘要会改变。旧档仍可读取，但若 IP 更宽，应核查累计策略的逐手流量守恒并重训受影响的结果。浮点复算与已导出策略的 EV 一致，单独这一点无法发现训练时的重叠。

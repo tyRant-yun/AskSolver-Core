@@ -13,6 +13,8 @@ from time import sleep
 from uuid import UUID, uuid4
 
 import audit
+import e6m9
+import resident_layout
 from build import DLL
 from game import (
     DCFR,
@@ -58,6 +60,8 @@ def build_hash():
             "game",
             "training",
             "discount",
+            "e6m9",
+            "resident_layout",
             "monitor",
             "audit",
             "build",
@@ -152,7 +156,14 @@ def execute(args, cleanup):
     game = Game(loads(raw.decode("utf-8")))
     t = Tree(game)
     cap = integer(args.cap, LIMIT)
-    summary = dict(inputSha256=sha256(raw).hexdigest(), **plan(game, t, cap))
+    optimized = args.turn_iso or args.e6m9
+    check(not optimized or args.dcfr, "turn sharing and E6M9 require --dcfr")
+    check(not args.frontier_batches or args.turn_iso, "frontier batches require --turn-iso")
+    train = resident_layout.prepare(game, t, args.turn_iso, args.e6m9, args.frontier_batches) if optimized else t
+    summary = dict(inputSha256=sha256(raw).hexdigest(), **plan(game, train, cap))
+    if optimized:
+        summary["fp32TableBytes"] = t.state
+        summary["trainingLayout"] = resident_layout.description(t, train, args.turn_iso, args.e6m9)
     if args.cmd == "plan":
         return dict(**summary, admission="not-evaluated")
     from driver import BudgetedDriver
@@ -166,6 +177,10 @@ def execute(args, cleanup):
             args.out.suffix == ARCHIVE_SUFFIX and not args.out.exists(),
             "new .rlp destination required",
         )
+        if optimized:
+            from shutil import disk_usage
+            check(disk_usage(args.out.parent).free >= t.state // 2 + (4 << 20),
+                  "insufficient disk for physical policy")
         stage = args.out.with_name(uuid4().hex + ".partial")
         if args.trace:
             check(args.trace.suffix == ".gz" and not args.trace.exists(), "new trace.gz required")
@@ -173,7 +188,7 @@ def execute(args, cleanup):
     with closing(Watch(poll)) as m, closing(BudgetedDriver()) as d:
         summary["device"] = device(d, m)
         available = min(cap, m.rows[0][0] - RESERVE, d.free_at_start - RESERVE)
-        if t.estimate + RUNTIME > available:
+        if train.estimate + RUNTIME > available:
             return dict(
                 **summary, ok=False, code="gpu-out-of-memory", availableBytes=available
             )
@@ -181,19 +196,20 @@ def execute(args, cleanup):
             return dict(**summary, admission="estimated", availableBytes=available)
         m.cap = cap
         m.limit = available - RUNTIME
-        t.layouts(game.masks, game.cards)
+        if not optimized:
+            t.layouts(game.masks, game.cards)
         ranks = audit.Ranks(game)
         summary.update(
             buildSha256=build_hash(),
-            algorithm=policy_algorithm(args.delay, DCFR if args.dcfr else None),
+            algorithm=e6m9.ALGORITHM if args.e6m9 else policy_algorithm(args.delay, DCFR if args.dcfr else None),
             workerPid=os.getpid()
         )
-        e = Engine(game, ranks, m, d, dcfr=args.dcfr)
+        e = Engine(game, ranks, m, d, dcfr=args.dcfr, compact=args.e6m9)
         sleep(0.25)
         m.check()
         m.baseline = m.stats[-1][1]
         d.check_context()
-        with closing(Solver(e, t, game.weights)) as solver:
+        with closing(Solver(e, train, game.weights)) as solver:
             m.arm(d.bytes["owned"])
             try:
                 sleep(0.16)
@@ -210,18 +226,23 @@ def execute(args, cleanup):
                                                checkpoints=schedule, curve=curve)
                 d.check_context()
                 hashes = []
+                export_start = now()
+                export_sample = len(m.stats)
                 with stage.open("xb") as fp:
                     cleanup.callback(stage.unlink, missing_ok=True)
-                    for p, n in zip(solver.avg, audit.bank_sizes(t), strict=True):
+                    for group, n in enumerate(audit.bank_sizes(t)):
                         m.check()
-                        data = e.pull(p, n) if n else b""
+                        data = resident_layout.bank(game, train, solver, group, n)
                         hashes.append(sha256(data).hexdigest())
                         fp.write(data)
+                        del data
                     fp.flush()
                     os.fsync(fp.fileno())
                 e.sample()
                 d.check_context()
-                summary.update(gpu=record, readbackBytes=d.bytes["diagnostic_readback"])
+                summary.update(gpu=record, readbackBytes=d.bytes["diagnostic_readback"],
+                               exportSeconds=now() - export_start,
+                               exportLocalPeak=max((r[0] for r in m.stats[export_sample:]), default=None))
             finally:
                 m.owned = 0
     summary["memory"] = m.result()
@@ -276,12 +297,15 @@ def main():
         p.add_argument("--cap", type=int, default=LIMIT)
         p.add_argument("--cancel", type=Path)
         p.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT_SECONDS)
+        p.add_argument("--dcfr", action="store_true", help="alternating DCFR(1.5, 0, 2)")
+        p.add_argument("--turn-iso", action="store_true", help="exact suit sharing for DCFR")
+        p.add_argument("--frontier-batches", action="store_true", help="reuse workspace across independent flop lines")
+        p.add_argument("--e6m9", action="store_true", help="pack DCFR turn and river banks")
         if cmd == "solve":
             p.add_argument("out", type=Path)
             p.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS)
             p.add_argument("--trace", type=Path, help="optional new NVML/PDH CSV gzip file")
             p.add_argument("--delay", type=int, default=0)
-            p.add_argument("--dcfr", action="store_true", help="alternating DCFR(1.5, 0, 2)")
             p.add_argument("--checkpoints", default="", help="additional rounds, before --rounds")
             p.add_argument("--target-half-pct", type=float, help="GPU half NashConv target in percent of pot")
     for cmd in ("open", "query", "serve"):
