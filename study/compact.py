@@ -120,7 +120,7 @@ def source(frame, folder, provenance):
 
 
 def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None, progress=None,
-                preview=False):
+                preview=False, validate=None):
     """Optional S3 bridge. The common writer owns quotas, codec and atomic publication."""
     try:
         from .archive import save_banks
@@ -131,7 +131,7 @@ def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None,
         raise ValueError("unsupported shared storage version or mode")
     with source(frame, folder, provenance) as inputs:
         return save_banks(output, *inputs, mode=mode, budget=budget, cancel=cancel,
-                          progress=progress, preview=preview)
+                          progress=progress, preview=preview, validate=validate)
 
 
 def save_reference(frame, folder, output, provenance, progress=lambda **k: None):

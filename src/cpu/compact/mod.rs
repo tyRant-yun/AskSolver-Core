@@ -137,14 +137,10 @@ impl<'m> Layout<'m> {
         {
             return Err("invalid public cards".into());
         }
-        let threads = if public.len() == 5 && threads > 0 {
-            1
-        } else {
-            threads
-        };
         if usize::BITS < 64 || !(1..=64).contains(&threads) || model.nodes() > MAX_PUBLIC_NODES {
             return Err("compact CPU worker or public node bound exceeded".into());
         }
+        let threads = if public.len() == 5 { 1 } else { threads };
         let ban = public.iter().fold(0, |m, c| m | (1u64 << c));
         let ranges = [checked_hands(input[0], ban)?, checked_hands(input[1], ban)?];
         if ranges

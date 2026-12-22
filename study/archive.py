@@ -121,7 +121,7 @@ def save_tree(path, digest, output, *, mode="standard", budget=Budget(),
 
 
 def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=Budget(),
-               progress=None, cancel=None, preview=False):
+               progress=None, cancel=None, preview=False, validate=None):
     """Product handoff from an authenticated CPU or GPU bank provider."""
     begin = perf_counter()
     _check(meta["spec"] == game.spec and meta["provenance"]["nodes"] == tree.nodes,
@@ -190,6 +190,8 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
         from .physical import Physical
         with Physical(sink.fp.name, manifest) as db:
             db.verify(sink.check)
+        if validate:
+            validate(sink.fp.name, manifest)
         sink.check()
     return dict(manifestSha256=manifest, mode=mode, gameId=meta["gameId"], nodes=tree.nodes,
                 sourceManifestSha256=meta["provenance"].get("manifestSha256"),

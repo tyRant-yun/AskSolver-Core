@@ -2,6 +2,7 @@
 import argparse
 import ctypes
 from hashlib import sha256
+from dataclasses import replace
 import json
 import math
 import os
@@ -10,20 +11,25 @@ import re
 import shutil
 import subprocess
 import sys
+from time import monotonic
 from tempfile import TemporaryDirectory
 
 from cuda.worker import game
-from . import blocks, compact, stream_eval
+from . import blocks, compact, stream_eval, archive, audit_s3
+from .capacity import Budget, FORMAT, LIMITS
 from .stream import _shapes
 
-PROTOCOL = "compact-study/1"
-MODE = "s2-reference"
+PROTOCOL = "compact-study/2"
+MODE = "compact"
 MIB = 1 << 20
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ("study/candidate.py", "study/compact.py", "study/public_tree.py", "study/blocks.py",
+SOURCES = ("study/archive.py", "study/audit_s3.py", "study/capacity.py", "study/codec.py",
+           "study/physical.py", "study/remaining.py", "study/replay.py", "study/policy_codec.hpp",
+           "study/system_zstd.py", "study/candidate.py", "study/compact.py", "study/public_tree.py", "study/blocks.py",
            "study/stream.py", "study/stream_eval.py", "study/stream_eval.cpp", "study/model.py",
            "study/stream_reader.py", "study/store.py", "study/rlp.py", "cuda/worker/game.py",
-           "cuda/worker/native.cpp", "study/reports.py", "study/view.py", "study/inspection.py")
+           "cuda/worker/native.cpp", "study/reports.py", "study/view.py", "study/inspection.py",
+           "study/analysis.py")
 
 
 class Failure(Exception):
@@ -37,17 +43,17 @@ def digest(path):
 
 
 def manifest(exe):
-    info = subprocess.check_output([exe, "--describe"], timeout=10).decode().strip()
-    match = re.fullmatch(r"compact-study/1 source=([a-f0-9]{40}) average=physical-average/1 "
-                         r"rounds=1000 bits=8,16,32", info)
+    info = subprocess.check_output([exe, "--describe-v2"], timeout=10).decode().strip()
+    match = re.fullmatch(r"compact-study/2 source=([a-f0-9]{40}) average=physical-average/2 "
+                         r"rounds=1000 bits=8,16,32 streets=3,4,5", info)
     if not match:
         raise Failure("handshake")
     library = Path(stream_eval._library()._name)
     return dict(protocol=PROTOCOL, sourceCommit=match[1], executableSha256=digest(exe),
                 sources={name: digest(ROOT / name) for name in SOURCES},
                 evaluatorSha256=digest(library), evaluatorFile=library.name,
-                frame="riverline-flop-capacity/1", policy="physical-average/1",
-                modes=[MODE], storage=blocks.FORMAT, maxRounds=1000, bits=[8, 16, 32],
+                frame="riverline-current/2", streets=["flop", "turn", "river"], policy="physical-average/2",
+                modes=list(LIMITS), defaultMode=MODE, storage=FORMAT, maxRounds=1000, bits=[8, 16, 32],
                 nodeLock=False, resume=False, guardedJobStdin=False)
 
 
@@ -68,19 +74,21 @@ def authenticate(args):
     return expected
 
 
-def capacity(tree, native, disk, limit):
-    """Conservative admission for this explicit lossless reference path only."""
+def capacity(tree, native, disk, limit, mode=MODE):
+    """Estimate concurrent live buffers separately from the disk target."""
     trunk, bank = [4 * sum(math.prod(s) for s in shape) for shape in _shapes(tree)]
-    raw = trunk + 49*bank
+    raw = trunk + tree.groups*bank
     spool = 4 * (tree.turn_cells + tree.river_cells)
-    chunks = (raw + 4*blocks.FLOATS - 1) // (4*blocks.FLOATS) + 150
-    index = chunks*96 + MIB
-    persistent = raw + chunks*1024 + index
+    estimates = {k: archive.estimate(tree, k) for k in LIMITS}
+    index = MIB
+    persistent = estimates[mode]
     template = 128*MIB + tree.n*1024 + tree.map_bytes
     # Layouts + input bank + outputs + finite masks + host board scorer.
     evaluate = template + 2*max(trunk, bank) + 1177*sum(tree.widths)*40
     queue = 8*2*(4*blocks.FLOATS+1024)
     encode = evaluate + queue + index*6
+    # A verification pass holds one more physical bank and a replay slot map.
+    audit = encode + max(trunk, bank) + 12*max(tree.units)
     reopen = template + 32*MIB + index*12
     train = int(native["banks"]) + int(native["workspace"])
     replay = int(native["replay"])
@@ -88,31 +96,32 @@ def capacity(tree, native, disk, limit):
     # training. Scratch includes a bounded witness, row maps and writer buffer.
     restore = 32*MIB
     host = 96*MIB
-    peak = max(train + max(replay, restore) + host, encode, reopen)
+    peak = max(train + max(replay, restore) + host, audit, reopen)
     available = int(native["budget"])
-    need_disk = spool + persistent + 128*MIB
+    need_disk = spool + persistent
 
     def entry(need, have):
         return dict(required=need, available=have, deficit=max(0, need-have))
 
     checks = dict(memory=entry(peak, available), disk=entry(need_disk, disk),
-                  archive=entry(persistent, limit), index=entry(index, blocks.MAX_INDEX))
+                  archive=entry(persistent, limit if limit is not None else disk), index=entry(index, blocks.MAX_INDEX))
     trainable = train <= available
     blocked = [k for k, v in checks.items() if v["deficit"]]
-    return dict(mode=MODE, native=native, canTrain=trainable, canExport=not blocked,
+    return dict(mode=mode, native=native, estimatedBytes=estimates, auditBytes=audit,
+                saveBytes=encode, peakBytes=peak, targetBytes=LIMITS[mode], aboveTarget=persistent>LIMITS[mode], canTrain=trainable, canExport=not blocked,
                 canReopen=reopen <= available and index <= blocks.MAX_INDEX,
                 canComplete=not blocked, blocked=blocked, memoryBound=native["bound"],
                 checks=checks, trainBytes=train, replayBytes=replay, restoreBytes=restore,
                 controllerBytes=host, evaluationBytes=evaluate, encoderQueueBytes=queue,
                 reopenBytes=reopen, templateBytes=template, indexBound=index, spoolBytes=spool,
-                planeBytes=raw, largestBankBytes=max(trunk, bank), archiveBound=persistent,
+                temporaryPeakBytes=need_disk, planeBytes=raw, largestBankBytes=max(trunk, bank), archiveEstimate=persistent,
                 physicalActionSlots=tree.turn_cells+tree.river_cells, nodes=tree.nodes,
                 publicDecisions=sum(mult * sum(n.kind == "d" for n in nodes)
-                                    for mult, nodes in ((1, tree.trunk), (49, tree.group))),
+                                    for mult, nodes in ((1, tree.trunk), (tree.groups, tree.group))),
                 publicActions=sum(mult * sum(len(n.edges) for n in nodes if n.kind == "d")
-                                  for mult, nodes in ((1, tree.trunk), (49, tree.group))),
+                                  for mult, nodes in ((1, tree.trunk), (tree.groups, tree.group))),
                 advice=[{"memory": "free RAM or raise the explicit cap",
-                         "disk": "choose a larger volume", "archive": "review reference quota",
+                         "disk": "choose a larger volume", "archive": "review explicit storage quota",
                          "index": "requires a different writer"}[key] for key in blocked])
 
 
@@ -128,20 +137,19 @@ def available():
 
 
 def recheck(quote, room, free_disk, phase):
-    remaining = quote["archiveBound"] + 128*MIB
+    remaining = quote["archiveEstimate"]
     if phase == "train":
         remaining += quote["spoolBytes"]
     if free_disk < remaining:
         raise Failure("disk")
     if room < quote["checks"]["memory"]["required"] and phase == "train":
         raise Failure("memory")
-    if phase == "save" and room < max(quote["reopenBytes"], quote["evaluationBytes"]
-                                      + quote["encoderQueueBytes"] + 6*quote["indexBound"]):
+    if phase == "save" and room < quote["auditBytes"]:
         raise Failure("memory")
 
 
 def worker(args, frame, folder, rounds, emit):
-    cmd = [args.exe, "study-v1", str(args.bits), str(args.threads), str(rounds),
+    cmd = [args.exe, "study-v2", str(args.bits), str(args.threads), str(rounds),
            args.memory, args.symmetry, str(args.time_ms), str(args.target),
            str(args.interval), "1"]
     native = {}
@@ -157,6 +165,8 @@ def worker(args, frame, folder, rounds, emit):
                 if text.startswith("compact/2 "):
                     native = fields
                     emit(stage="native", census=fields)
+                    if rounds:
+                        emit(stage="allocate")
                 elif text.startswith("Error:"):
                     if "memory-limit" in text and native and not rounds:
                         continue
@@ -192,7 +202,16 @@ def plan(args, frame, folder, emit):
                     blocked=["unsupported-template"])
     if tree.nodes != int(native["nodes"]) or g.widths != [int(native[k]) for k in ("oop", "ip")]:
         raise Failure("topology")
-    result = capacity(tree, native, shutil.disk_usage(folder).free, args.archive_bytes)
+    result = capacity(tree, native, shutil.disk_usage(folder).free, args.archive_bytes, args.mode)
+    result.update(startStreet=game.STREETS[len(g.board)-3], hands=g.widths,
+                  activeThreads=1 if len(g.board) == 5 else args.threads)
+    result["library"] = args.budget.plan(args.output, args.mode, result["archiveEstimate"])
+    if result["library"]["reasons"] and not result["blocked"]:
+        result["blocked"].append("library")
+        result.update(canComplete=False, canExport=False)
+    if max(tree.units) >= 1 << 28 or 4*tree.units[0] + 8*tree.ntrunk*sum(g.widths) + 4*tree.units[0] > 128*MIB:
+        result["blocked"].append("format")
+        result.update(canComplete=False, canExport=False, canReopen=False)
     if native["admitted"] == "true":
         result["topologySha256"] = compact.witness(tree, folder / "topology.tsv")
     return result
@@ -201,11 +220,21 @@ def plan(args, frame, folder, emit):
 def run(args, frame, emit):
     if len(frame) > 256*1024:
         raise Failure("input-size")
-    if args.mode != MODE:
+    if frame.startswith(b"riverline-current/2\n"):
+        lines = frame.split(b"\n")
+        skip = lines[1].count(b",") - 2
+        if not 0 <= skip <= 2 or len(lines) != 11-skip:
+            raise Failure("input-street")
+        lines[0] = b"riverline-flop-capacity/1"
+        frame = b"\n".join(lines[:7] + [b"-"]*skip + lines[7:])
+    if args.mode not in LIMITS:
         raise Failure("unsupported-mode")
     dest = args.output.absolute()
     if os.path.lexists(dest):
         raise Failure("already-exists")
+    root = (args.library or dest.parent).resolve()
+    args.budget = Budget(library=root, library_bytes=args.library_bytes, study_bytes=args.archive_bytes)
+    emit(stage="planning", rounds=args.rounds, bits=args.bits, mode=args.mode)
     with TemporaryDirectory(dir=dest.parent) as temp:
         folder = Path(temp)
         preview = folder / "plan"
@@ -233,24 +262,45 @@ def run(args, frame, emit):
         provenance = dict(sourceCommit=args.source, candidateSha256=args.pin,
                           exeSha256=digest(args.exe), bits=args.bits, threads=args.threads,
                           rounds=int(stats["rounds"]), stop=stats["stop"], targetCbb=args.target,
-                          evCbb=json.loads(stats["physical_ev"]), brCbb=json.loads(stats["physical_br"]),
+                          evCbb=json.loads(stats.get("physical_ev", stats["ev"])),
+                          brCbb=json.loads(stats.get("physical_br", stats["br"])),
+                          trainingEvCbb=json.loads(stats["ev"]), trainingBrCbb=json.loads(stats["br"]),
+                          experimentalPrecision=args.bits == 8, startStreet=quote["startStreet"],
+                          activeThreads=quote["activeThreads"],
                           halfCbb=float(stats["half_cbb"]), symmetry=args.symmetry,
                           targetMet=args.target > 0 and float(stats["half_cbb"]) <= args.target,
                           solverTargetMet=stats["target_met"] == "true")
-        stage = folder / "study.rls"
+        checks = {}
+
+        def verify(path, digest):
+            emit(stage="verify")
+            with compact.source(frame, folder, provenance) as inputs:
+                quality = audit_s3.audit_inputs(inputs, [(path, digest)],
+                                               lambda group: emit(stage="replay", bank=group))
+            ref = quality["source"]
+            error = max(abs(100*x-y) for k in ("ev", "br")
+                        for x, y in zip(ref[k], provenance[k+"Cbb"], strict=True))
+            if error > .005:
+                raise Failure("numerical")
+            checks.update(quality=quality, maxRootErrorCbb=error)
+            emit(stage="publish")
+
+        # Only the actual current spool, created in our private directory,
+        # is temporary and outside the persistent library quota.
+        temporary = sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
+        budget = replace(args.budget, library_bytes=args.library_bytes+temporary)
         try:
-            receipt = compact.save_reference(frame, folder, stage, provenance, emit)
+            receipt = compact.save_shared(
+                frame, folder, dest, provenance, mode=args.mode, budget=budget,
+                cancel=lambda: bool(args.cancel_file and args.cancel_file.exists()),
+                progress=lambda i, n: emit(stage="write", completed=i, total=n), validate=verify)
+        except InterruptedError as exc:
+            raise Failure("cancelled") from exc
         except ValueError as exc:
+            if any(word in str(exc) for word in ("capacity", "limit", "disk")):
+                raise Failure("storage-limit") from exc
             raise Failure("verification") from exc
-        if receipt["archiveBytes"] > args.archive_bytes:
-            raise Failure("archive")
-        emit(stage="publish")
-        # Publish without replacement, on the same filesystem.
-        if os.name == "nt":
-            os.rename(stage, dest)
-        else:
-            os.link(stage, dest)
-        del receipt["planeHashes"]
+        receipt.update(checks, provenance=provenance)
         emit(stage="saved", result=receipt)
 
 
@@ -266,7 +316,9 @@ def main():
     p.add_argument("--threads", type=int, default=1)
     p.add_argument("--rounds", type=int, default=100)
     p.add_argument("--memory", default="auto")
-    p.add_argument("--archive-bytes", type=int, default=1024*MIB)
+    p.add_argument("--archive-bytes", type=int)
+    p.add_argument("--library", type=Path)
+    p.add_argument("--library-bytes", type=int, default=50*1024*MIB)
     p.add_argument("--symmetry", choices=["iso", "full"], default="iso")
     p.add_argument("--target", type=float, default=0.)
     p.add_argument("--interval", type=int, default=10)
@@ -278,10 +330,13 @@ def main():
         p.error("invalid request ID")
     args.exe = args.exe.resolve()
 
+    started = monotonic()
+
     def emit(**event):
-        if event["stage"] not in ("saved", "failed", "sealed") and args.cancel_file and args.cancel_file.exists():
+        if event["stage"] not in ("saved", "cancelled", "failed", "sealed") and args.cancel_file and args.cancel_file.exists():
             raise Failure("cancelled")
-        print(json.dumps(dict(protocol=PROTOCOL, requestId=args.request_id, **event),
+        print(json.dumps(dict(protocol=PROTOCOL, requestId=args.request_id,
+                              elapsedMs=int((monotonic()-started)*1000), **event),
                          allow_nan=False), flush=True)
 
     try:
@@ -298,7 +353,8 @@ def main():
             return 0
         if (not args.output or not 1 <= args.rounds <= 1000 or not 0 <= args.time_ms <= 86400000
                 or not 0 <= args.target <= 1000000 or not 1 <= args.interval <= 1000
-                or not 1 <= args.threads <= 64 or args.archive_bytes < 0):
+                or not 1 <= args.threads <= 64 or args.library_bytes < 0
+                or (args.archive_bytes is not None and args.archive_bytes < 0)):
             raise Failure("arguments")
         run(args, sys.stdin.buffer.read(256*1024+1), emit)
         return 0
@@ -314,7 +370,7 @@ def main():
         code = "memory"
     except (ValueError, TypeError, KeyError, OverflowError):
         code = "invalid-data"
-    emit(stage="failed", code=code)
+    emit(stage="cancelled" if code == "cancelled" else "failed", code=code)
     return 1
 
 

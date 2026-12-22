@@ -160,15 +160,13 @@ fn main() -> Result<(), String> {
                 .sum::<usize>()
         };
         if n == 4 {
+            let r = (0..52).find(|c| !board.contains(c)).unwrap();
             turn = TurnTree::build(
                 board.try_into().unwrap(),
                 &rules(7)?,
                 &rules(8)?,
                 node_limit,
             )?;
-            let r = (0..52)
-                .find(|c| !fields[0].split(',').any(|s| card(s).ok() == Some(*c)))
-                .unwrap();
             let total = slots(&turn.turn)
                 + 46 * (0..turn.turn.nodes().len())
                     .filter_map(|i| turn.river_edge(i, r)?.betting)
