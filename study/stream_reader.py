@@ -10,6 +10,7 @@ from math import fsum, isfinite
 from cuda.worker import game
 
 from .blocks import Blocks
+from .public_tree import study_game
 
 
 # Same relative cutoff as the producer's blocker subtraction in measure().
@@ -71,7 +72,7 @@ class StreamStudy:
                     for k in ("gameId", "contextId")):
                 raise ValueError("invalid study identity or currency")
             try:
-                self._game = game.Game(deepcopy(self.meta["spec"]))
+                self._game = study_game(deepcopy(self.meta["spec"]))
             except (KeyError, TypeError) as exc:
                 raise ValueError("invalid study game") from exc
             self._tree = game.Tree(self._game)
