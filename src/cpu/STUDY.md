@@ -88,8 +88,8 @@ for i, board in enumerate(["Jh,9d,2d", "Jh,9d,2d,3c", "Jh,9d,2d,3c,4d"]):
 
 * Read one JSON event per stdout line, keep stderr separate and correlate by
   requestId. handshake, planning, native, preflight, resources, allocate,
-  iteration, quality, solver, evaluate, write, verify, replay and publish
-  describe actual boundaries. Some repeat. elapsedMs is launcher wall time.
+  iteration, quality, solver, evaluate, write and publish describe actual
+  boundaries. Only audited runs emit verify and replay. Some repeat. elapsedMs is launcher wall time.
   Consume continuously. Only saved plus successful exit commits the receipt.
   failed or cancelled is terminal. A missing terminal result is a launcher
   failure. Create the job-specific cancel file for cooperative cancellation at
@@ -109,10 +109,25 @@ for i, board in enumerate(["Jh,9d,2d", "Jh,9d,2d,3c", "Jh,9d,2d,3c,4d"]):
   --interval. Distinguish provenance.stop, targetMet, solverTargetMet and
   experimentalPrecision. --bits 8 is experimental, 16 default, 32 optional.
   --mode compact (default), standard and full only change storage.
-* One job freezes a private physical FP32 policy and compares native and host
-  EV and best response. The writer streams S3 directly. Before publication
-  audit_inputs compares support, every report plane and actual decoded
-  strategy EV and best response to the same freeze. See receipt.quality.
+* By default the worker freezes a private physical FP32 policy after its
+  solver evaluation. No separate native physical replay, post-write block
+  scan or decoded-policy audit runs. The receipt has audited=false,
+  quality=null and maxRootErrorCbb=null. The provenance scoreSource is
+  training. It describes the solver's stopping check. A stored quantized
+  strategy can have a different score. The Full flop encoder computes
+  encodingQuality from its input while producing the display planes.
+  This field does not attest a subsequent read of the archive.
+* Pass --audit on both plan and run for the independent checks. On flop
+  starts this also enables native physical replay. The writer reopens the
+  temporary archive and checks every block before audit_inputs compares
+  support, report planes, EV and best responses with the freeze. Only
+  successful audited jobs have audited=true and populated quality and
+  maxRootErrorCbb. The same native executable supports both paths. Reseal
+  the adapter after the update, including study/parallel_full.py.
+* The plan reports encoderWorkers, saveBytes and auditBytes. The default
+  Full flop path consumes each native bank once, hashing the consumed bytes,
+  and uses up to eight threads within the requested thread count and host
+  memory estimate. Storage modes retain their existing wire formats.
   Raw training values are centred cbb. Replay quality is centred bb.
   Display EV includes half the initial pot. Preserve nulls and exact zeros.
 * Open with the independent physical viewer plus archive and trusted digest.

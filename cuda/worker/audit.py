@@ -53,6 +53,15 @@ def bank_sizes(t):
     return [t.units[0]] + [n for n, _, _, _ in t.infos]
 
 
+def validate_bank(ranks, data, count, rounds):
+    """Check the same contiguous FP32 buffer that is hashed and written."""
+    view = memoryview(data)
+    check(view.c_contiguous and view.nbytes == 4 * count, "wrong policy bank size")
+    if count:
+        check(ranks.lib.valid_bank(C.addressof(C.c_float.from_buffer(view)), count, rounds),
+              "invalid average policy")
+
+
 def read_bank(fp, n, digest):
     data = array("f")
     data.fromfile(fp, n)

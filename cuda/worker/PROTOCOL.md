@@ -30,7 +30,7 @@ Solver 负责选择 E6M9、精确花色同构、兼容的 G6 和融合传播路�
   再融合逆向求值和平方折扣更新。`propagation` 从 `edge/1` 变为 `parent-fused/1`。
 - `--fast-export` 需要 `--e6m9`、NumPy 和重新构建的原生 DLL。
   `policyExport` 为 `physical-pipeline/1`。在主机上按固定顺序流水解码、置换和校验，
-  CUDA 读回仍在主线程。写后完整复读、逐段摘要和数值检查保持启用。
+  CUDA 读回仍在主线程。写入时检查策略值域并生成逐段摘要。加 `--audit` 可在发布前复读。
 - `--river-iso` 需要已生效的转牌同构、`--fused-reach` 和 `--fast-export`。
   固定代表转牌后再检查花色对称性。每个河牌等价类只更新一份表，按手牌反向置换
   汇总全部 48 个发牌分支，每席完成后同步同构转牌策略。`riverMapping` 为
@@ -135,7 +135,7 @@ UTF-8 无 BOM，最大 512 KiB。[JSON Schema](input.schema.json) 描述结构�
 
 `query` 返回决策、机会或终态。动作对象给出 kind 和适用的 toCbb、jam，序号从 0 开始。机会节点列出 deals。决策页按行动席返回最多 100 个连续原始组合，包括已被发牌阻挡的行。阻挡行 strategy 为 null，其余归一化，累计量全零时均匀。reach 是自身权重乘路径行动频率，compatibleMass 是未撞牌的对手到达质量。absoluteReach 另含公共发牌概率。可供产品读取三街策略，不包含 StudyBundle 要求的逐手 equity、actionEv 和对象索引，不能直接登记为 `riverline-hu-study/1`。
 
-每段落盘后复读并比对 SHA-256，检查所有策略累计量为有限、非负且不超过实际累计轮数的线性权重和。`policyValidated` 表示这些检查已通过。`gpu` 中的根 EV 和 BR 来自最后一次实际执行的 CUDA 检查点，单位为 bb。`stopReason` 记录上述停止原因，`quality` 固定为 `not-evaluated`。产品须依独立验算判定收敛。`gpu.train_s` 只含训练提交与同步，`totalSeconds` 从命令开始处理至成功提交，含准备、训练、GPU 检查、读回、归档与完整性校验，不含解释器启动及之后的重开。
+`solve` 写入每段时检查长度，要求策略累计量有限、非负且不超过实际累计轮数的线性权重和。`policyValidated` 表示策略值域通过。默认 `archiveVerified=false`。加 `--audit` 后在追加清单前复读全部策略段，比对 SHA-256 并复验值域，成功才返回 `archiveVerified=true`。历史收据没有此字段。重开 RLP 仍检查全部策略段。`gpu` 中的根 EV 和 BR 来自最后一次实际执行的 CUDA 检查点，单位为 bb。`stopReason` 记录上述停止原因，`quality` 固定为 `not-evaluated`。产品须依独立验算判定收敛。`gpu.train_s` 只含训练提交与同步，`totalSeconds` 从命令开始处理至成功提交，含准备、训练、GPU 检查、读回、归档与完整性校验，不含解释器启动及之后的重开。
 
 ## GPU 直接生成 S3 Full
 
@@ -151,6 +151,9 @@ python -B cuda/worker/worker.py solve game.json study.rls --dcfr --turn-iso --e6
 - 仅 `solve` 接受 `--direct-full`。需要 `--dcfr --e6m9 --fast-export` 或 `--dcfr --auto-layout`。
   其余手工优化开关仍按各自条件生效。需要 NumPy、Study 源码、可用的 Zstandard 和主机求值库。
   Full 的 3072 MiB 是建议目标，示例显式设置单档上限 12288 MiB。训练前和写档时检查估算及实际字节上限。
+- 默认在生成物理策略时校验值域并记录块摘要，不重新扫描文件。加 `--audit` 可在发布前回读目录和全部块。
+  回执顶层与 `study.archiveVerified` 同步标记是否完成扫描。未扫描时 `study.verifySeconds=0`。
+  读取各块时仍检查摘要，未提前扫描的坏块可能在首次访问时才被发现。
 - 仅本路径返回 `policyExport=gpu-direct-full/1`。顶层和 `study` 内的 `manifestSha256` 均绑定
   S3 目录。使用 `study.store.open_study(path, digest)` 打开。需要策略锁定或 worker 的
   `open/query/serve` 时应保留常规 RLP 工作流。

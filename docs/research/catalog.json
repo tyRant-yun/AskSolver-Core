@@ -4,6 +4,16 @@
   "path_base": "repository_root",
   "experiments": [
     {
+      "id": "FLOP-PAIR-02",
+      "status": "measured_exploratory",
+      "stage": "hu-flop-pair",
+      "report": "benchmarks/flop_save/README.md",
+      "runner": "benchmarks/flop_save/fixture.py",
+      "data": ["benchmarks/flop_save/results.json"],
+      "reproduction": "public_input_generator_and_local_engine_protocol",
+      "related": ["GPU-DIRECT-FULL", "STUDY-S3"]
+    },
+    {
       "id": "STUDY-S3",
       "status": "measured_exploratory",
       "stage": "storage",

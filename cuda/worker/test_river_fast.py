@@ -128,6 +128,7 @@ class FastTests(unittest.TestCase):
                                     p/"game.json", out, "--rounds", "8", *flags], capture_output=True)
                 self.assertEqual(r.returncode, 0, (r.stdout, r.stderr))
                 row = json.loads(r.stdout)
+                self.assertFalse(row["archiveVerified"])
                 data = out.read_bytes()[:row["trainingLayout"]["physicalPolicyBytes"]]
                 if i in (1, 2, 4):
                     self.assertEqual(data, prev)
@@ -180,9 +181,14 @@ class FastTests(unittest.TestCase):
             for i, extra in enumerate(([], ["--turn-iso", "--g6", "--fused-reach",
                                              "--frontier-batches", "--river-iso", "--hand-iso"])):
                 src_policy, reference = p/f"{i}.rlp", p/f"{i}.rls"
-                result = solve(direct, *flags, *extra, "--direct-full", "--full-workers", "2")
+                audit_flag = ["--audit"] if i == 0 else []
+                result = solve(direct, *flags, *extra, "--direct-full", "--full-workers", "2", *audit_flag)
+                self.assertEqual(result["archiveVerified"], bool(audit_flag))
+                self.assertEqual(result["study"]["archiveVerified"], bool(audit_flag))
+                self.assertEqual(result["study"]["verifySeconds"] > 0, bool(audit_flag))
                 self.assertEqual(list(p.glob("*.rlp")), [] if not i else [p/"0.rlp"])
-                policy = solve(src_policy, *flags, *extra)
+                policy = solve(src_policy, *flags, *extra, *audit_flag)
+                self.assertEqual(policy["archiveVerified"], bool(audit_flag))
                 expected = parallel_full.save(src_policy, policy["manifestSha256"], reference, workers=2)
                 self.assertEqual(result["quality"], expected["quality"])
                 self.assertEqual(result["study"]["representativeBanks"], 36 if i else 49)

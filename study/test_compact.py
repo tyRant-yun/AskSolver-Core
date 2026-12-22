@@ -78,6 +78,8 @@ class Delivery(unittest.TestCase):
                         "--cancel-file", cancel, "--rounds", "10", "--threads", "2"]
                 if mode in ("standard", "full"):
                     args.extend(["--mode", mode])
+                if mode == "standard":
+                    args.append("--audit")
                 if mode == "check":
                     lines[7] = b"0/-/-/-/-"
                 with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
@@ -99,7 +101,14 @@ class Delivery(unittest.TestCase):
                     frozen.add(receipt["provenance"]["policySha256"])
                 with open_study(output, receipt["manifestSha256"]) as db:
                     self.assertTrue(db.verify())
-                    self.assertEqual(decoded.quality(db)["br"], receipt["quality"]["source"]["br"])
+                    actual = decoded.quality(db)["br"]
+                    self.assertEqual(receipt["audited"], mode == "standard")
+                    if receipt["audited"]:
+                        self.assertEqual(actual, receipt["quality"]["source"]["br"])
+                    else:
+                        self.assertIsNone(receipt["quality"])
+                        for host, native in zip(actual, receipt["provenance"]["brCbb"], strict=True):
+                            self.assertAlmostEqual(host*100, native, delta=.005)
                     self.assertEqual(len(db.summary([])["board"]), n)
                     self.assertEqual(db.meta["provenance"]["prefix"], [])
                     result = analysis.contributions(db, [], 0, "AdKc")
@@ -109,6 +118,39 @@ class Delivery(unittest.TestCase):
                         self.assertTrue(any(r["blocked"] for r in
                                             reports.range_report(db, [0, 0, "Ad"], 0)["rows"]))
             self.assertEqual(len(frozen), 1)
+
+    def test_default_and_audit_are_equivalent(self):
+        from . import decoded
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        common = [os.environ["COMPACT_STUDY_EXE"], folder/"pin", "--request-id", "fast"]
+        cli_args = [sys.executable, "-B", "-m", "study.candidate"]
+        pin = json.loads(subprocess.check_output([*cli_args, "seal", *common]))["pin"]
+        for mode in ("full", "compact", "standard"):
+            outputs = []
+            for audit in (False, True):
+                path = folder/f"{mode}-{audit}.rls"
+                cmd = [*cli_args, "run", *common, "--pin", pin, "--rounds", "5",
+                       "--mode", mode, "--threads", "2", "--output", path]
+                if audit:
+                    cmd.append("--audit")
+                rows = subprocess.check_output(cmd, input=FRAME).splitlines()
+                events = list(map(json.loads, rows))
+                receipt = events[-1]["result"]
+                self.assertEqual(receipt["audited"], audit)
+                self.assertEqual(receipt["quality"] is not None, audit)
+                self.assertEqual(receipt["maxRootErrorCbb"] is not None, audit)
+                self.assertEqual(any("physical_ev" in e.get("data", {}) for e in events), audit)
+                for stage in ("verify", "replay"):
+                    self.assertEqual(any(e["stage"] == stage for e in events), audit)
+                with open_study(path, receipt["manifestSha256"]) as db:
+                    self.assertEqual(db.meta["provenance"], receipt["provenance"])
+                    self.assertTrue(db.verify())
+                    result = decoded.quality(db)
+                    if not audit and mode == "full":
+                        self.assertEqual(receipt["encodingQuality"]["brBb"], result["br"])
+                    outputs.append((receipt["provenance"]["policySha256"], result,
+                                    {key: value[2] for key, value in db._blocks.index.items()}))
+            self.assertEqual(*outputs)
 
     def test_export_reopen_abort_and_pin(self):
         with TemporaryDirectory() as tmp:
@@ -149,7 +191,7 @@ class Delivery(unittest.TestCase):
                     ("8", ["--target", "10000", "--interval", "1"], "target"),
                     ("32", ["--time-ms", "1", "--symmetry", "full"], "time"),
                     ("16", [], "rounds")]:
-                event = run("--bits", bits, *flags)
+                event = run("--audit", "--bits", bits, *flags)
                 self.assertEqual(event["stage"], "saved", event)
                 result = event["result"]
                 self.assertEqual(result["provenance"]["stop"], reason)

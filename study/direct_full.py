@@ -135,8 +135,9 @@ def write(publication, args, plan_info, game, tree, train, ranks, solver, summar
     manifest = sink.finish(dict(storageMode="full", meta=meta, layout="physical",
                                 blocks=index, maximumError=errors))
     written = now()
-    with Physical(sink.fp.name, manifest) as db:
-        db.verify(check)
+    if args.audit:
+        with Physical(sink.fp.name, manifest) as db:
+            db.verify(check)
     check()
     return dict(manifestSha256=manifest, mode="full", gameId=meta["gameId"],
                 nodes=tree.nodes, archiveBytes=sink.tell(), quality=quality,
@@ -144,5 +145,6 @@ def write(publication, args, plan_info, game, tree, train, ranks, solver, summar
                 pipeline="gpu-direct-full/1", representativeBanks=len(remaining),
                 policyReadbackBytes=read_bytes, encoderSha256=encoder_hash,
                 prepareSeconds=prepared-begin, readbackSeconds=transfer,
-                evaluateAndWriteSeconds=written-prepared, verifySeconds=now()-written,
+                evaluateAndWriteSeconds=written-prepared, archiveVerified=args.audit,
+                verifySeconds=now()-written if args.audit else 0.0,
                 seconds=now()-begin)

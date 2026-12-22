@@ -30,6 +30,8 @@ CFR 更新反事实遗憾并输出平均策略。CFR+ 将负的累计遗憾截�
 
 [Study 使用指南](study/README.md) 介绍逐手锁、EV 引导的频率偏差和固定参考权重的总频率约束。可在 CPU 上复算有限子树，或用[独立 GPU 入口](cuda/worker/NODELOCK.md)训练完整翻后树。[流式评估](study/STREAM.md)按转牌分组计算双方 EV、权益和动作 EV，连同策略分块写入研究档。[离线查询器](tools/study/README.md)读取旧档只需 Python 标准库。[Study S3](study/S3.md) 为双引擎提供整档容量限制和河牌按需 CPU 重放。[容量与误差实测](study/S3-RESULTS.md)。
 
+[翻牌研究档基准](benchmarks/flop_save/README.md)对照 Riverline CPU、GPU、postflop-solver 与 TexasSolver 的求解、保存、首查、资源占用和精度。TexasSolver 仅导出翻牌。
+
 ## 发布基准
 
 W4 在 RTX 4070 SUPER 上测量截至达标首个根查询的总耗时。每张翻牌采用 671 × 451 个合成组合、20 bb 根底池、90 bb 有效后手和 1,150,908 个公共节点。每张牌按 ABBA 顺序每种配置各运行两次。验收要求同树半 NashConv ≤ 根底池的 0.1%，通过独立 CPU FP64 复验后实际重开存档并查询。半 NashConv 是双方最佳回应额外收益的平均值。

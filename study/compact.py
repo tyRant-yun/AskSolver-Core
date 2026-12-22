@@ -12,7 +12,7 @@ from .model import Game, Node
 from .public_tree import VERSION, DIRECT, study_game, study_tree
 from .store import open_study
 from .stream import _shapes
-from .stream_eval import evaluate
+from .stream_eval import evaluate, _read
 
 
 def geometry(frame):
@@ -79,7 +79,7 @@ def metadata(g, tree, provenance):
 
 
 @contextmanager
-def source(frame, folder, provenance):
+def source(frame, folder, provenance, *, audit=True):
     """Common (game, tree, identity, top, banks) producer, scoped to one frozen job."""
     g, tree = geometry(frame)
     digest = witness(tree, folder / "topology.tsv")
@@ -89,6 +89,7 @@ def source(frame, folder, provenance):
     if path.stat().st_size != 4 * (tree.turn_cells + tree.river_cells):
         raise ValueError("invalid policy length")
     with path.open("rb") as fp:
+        initial = path.stat()
         frozen = file_digest(fp, "sha256").hexdigest()
         pins = dict(inputSha256=sha256(frame).hexdigest(), topologySha256=digest, policySha256=frozen)
         if any(provenance.get(key, val) != val for key, val in pins.items()):
@@ -113,14 +114,74 @@ def source(frame, folder, provenance):
                     raise ValueError("root order mismatch")
                 yield group, values, strategy, actions
                 del data, values, strategy, actions
-            fp.seek(0)
-            if file_digest(fp, "sha256").hexdigest() != frozen:
-                raise ValueError("policy changed")
+            _unchanged(path, initial)
+            if audit:
+                fp.seek(0)
+                if file_digest(fp, "sha256").hexdigest() != frozen:
+                    raise ValueError("policy changed")
         yield g, tree, meta, top, banks()
 
 
+def _unchanged(path, initial):
+    final = path.stat()
+    if (initial.st_ino, initial.st_size, initial.st_mtime_ns) != (
+            final.st_ino, final.st_size, final.st_mtime_ns):
+        raise ValueError("policy changed")
+
+
+def save_full(frame, folder, output, provenance, *, budget, workers, cancel, progress, publishing):
+    """Private native spool. Hash exactly the bytes consumed by the Full encoder."""
+    from .archive import estimate
+    from .capacity import FORMAT, publish
+    from .parallel_full import _quality, write_groups
+    from .replay import Replay
+    from .store import _check
+
+    start = perf_counter()
+    g, tree = geometry(frame)
+    _check(len(g.board) == 3 and 1 <= workers <= 16, "invalid Full job")
+    topology = witness(tree, folder / "topology.tsv")
+    tree.layouts(g.masks, g.cards)
+    path = folder / "policy.f32"
+    initial = path.stat()
+    frozen = sha256()
+    with publish(output, "full", estimate(tree, "full"), budget, cancel) as sink, path.open("rb") as fp:
+        def read(count):
+            raw = _read(fp, count)
+            frozen.update(raw)
+            return raw
+
+        raw = read(tree.units[0])
+        top = np.concatenate([raw[n.offset:n.offset+len(n.edges)*tree.widths[n.seat]]
+                              for n in tree.trunk if n.kind == "d"])
+        ev, br = Replay(g, tree, top), Replay(g, tree, top)
+        index, limit, _ = write_groups(sink, tree, ev, br, workers,
+                                       lambda i: read(tree.infos[i-1][0]),
+                                       lambda i: progress(i*49, 2402))
+        _check(not fp.read(1), "trailing policy bytes")
+        _unchanged(path, initial)
+        front, quality = _quality(g, top, tree, ev, br)
+        sink.write(front)
+        index.append([0, 0, len(front), sha256(front).hexdigest()])
+        _check(len(index) == 2402, "incomplete Full archive")
+        progress(2402, 2402)
+        pins = dict(provenance, inputSha256=sha256(frame).hexdigest(), topologySha256=topology,
+                    policySha256=frozen.hexdigest())
+        meta = dict(metadata(g, tree, pins), storage=FORMAT, storageMode="full")
+        errors = dict.fromkeys(("strategy", "normalization", "evBb", "eq", "actionEvBb"), 0.)
+        manifest = sink.finish(dict(storageMode="full", meta=meta, layout="physical",
+                                    blocks=index, maximumError=errors))
+        size = sink.tell()
+        publishing()
+    return dict(manifestSha256=manifest, mode="full", gameId=meta["gameId"], nodes=tree.nodes,
+                sourceManifestSha256=meta["provenance"]["manifestSha256"], handCounts=tree.widths,
+                archiveBytes=size, totalBytes=size+budget.cache_bytes, checkpointBytes=budget.checkpoint_bytes,
+                temporaryPeakBytes=size, maximumError=errors, seconds=perf_counter()-start,
+                provenance=meta["provenance"], encodingQuality=quality, workers=limit)
+
+
 def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None, progress=None,
-                preview=False, validate=None):
+                preview=False, validate=None, audit=True):
     """Streaming S3 bridge. The common writer owns quotas, codec and atomic publication."""
     try:
         from .archive import save_banks
@@ -129,9 +190,12 @@ def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None,
         raise ValueError("shared writer unavailable") from exc
     if FORMAT != "riverline-study/3" or mode not in ("compact", "standard", "full"):
         raise ValueError("unsupported shared storage version or mode")
-    with source(frame, folder, provenance) as inputs:
-        return save_banks(output, *inputs, mode=mode, budget=budget, cancel=cancel,
-                          progress=progress, preview=preview, validate=validate)
+    with source(frame, folder, provenance, audit=audit) as inputs:
+        receipt = save_banks(output, *inputs, mode=mode, budget=budget, cancel=cancel,
+                             progress=progress, preview=preview, validate=validate, audit=audit)
+        if not preview:
+            receipt["provenance"] = inputs[2]["provenance"]
+        return receipt
 
 
 def save_reference(frame, folder, output, provenance, progress=lambda **k: None):

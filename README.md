@@ -30,6 +30,8 @@ CFR updates counterfactual regrets and returns an averaged strategy. CFR+ clips 
 
 The [Study guide](study/README.md) covers per-hand locks, EV-guided shifts and fixed-reference aggregate constraints. Re-solve a bounded subtree on CPU or train a full postflop tree with the [dedicated GPU worker](cuda/worker/NODELOCK.md). [Streaming evaluation](study/STREAM.md) processes one turn card at a time and stores strategies, equity, EV and action EV in indexed blocks. The [offline viewer](tools/study/README.md) reads legacy files with the standard library. [Study S3](study/S3.md) adds whole-study limits and on-demand CPU river replay for both engines. See the [storage measurements](study/S3-RESULTS.md).
 
+[Flop study benchmark](benchmarks/flop_save/README.md) compares solve time, save time, first query, memory, I/O and accuracy for Riverline CPU and GPU, postflop-solver and TexasSolver. The TexasSolver run exports the flop only.
+
 ## Published benchmark
 
 W4 measured elapsed time through a verified first root query on an RTX 4070 SUPER. Each flop used 671 × 451 synthetic combinations, a 20 bb pot, 90 bb effective stacks and 1,150,908 public nodes. Each setting ran twice per flop in ABBA order. The same-tree target was half NashConv ≤ 0.1% of the root pot, confirmed by independent CPU FP64 replay before querying a reopened archive. Half NashConv is the mean of the two best-response gains.

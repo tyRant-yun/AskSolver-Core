@@ -8,7 +8,7 @@ from . import candidate
 class WorkerInput(TestCase):
     def invoke(self, output, broken=None, status=1):
         args = SimpleNamespace(exe="unused", bits=16, threads=1, memory="auto",
-                               symmetry="iso", time_ms=1000, target=1, interval=1)
+                               symmetry="iso", time_ms=1000, target=1, interval=1, audit=False)
         with mock.patch.object(candidate.subprocess, "Popen") as spawn:
             proc = spawn.return_value.__enter__.return_value
             proc.stdin.__enter__.return_value = proc.stdin
@@ -20,6 +20,14 @@ class WorkerInput(TestCase):
             proc.stdout = output
             proc.wait.return_value = status
             return candidate.worker(args, b"x" * 8, ".", 0, lambda **kw: None)
+
+    def test_desktop_plan_without_audit_option(self):
+        args = SimpleNamespace(action="plan", mode="full", output=candidate.Path("unused.rls"),
+                               library=None, library_bytes=1024, archive_bytes=None,
+                               rounds=10, bits=16)
+        with mock.patch.object(candidate, "plan") as plan:
+            candidate.run(args, b"frame", lambda **event: None)
+        self.assertFalse(plan.call_args.args[0].audit)
 
     def test_rejection_precedes_pipe_error(self):
         for message, code in (("memory-limit: commit", "memory"),
