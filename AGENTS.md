@@ -1,4 +1,4 @@
-# Riverline Solver
+# AskSolver Core
 
 Start with the project overview and engineering guide. Follow the user's language. / 先读项目首页和工程导航，使用用户当前的语言。[English](README.md) · [中文](README.zh-CN.md) · [Engineering guide / 工程导航](docs/README.md)
 

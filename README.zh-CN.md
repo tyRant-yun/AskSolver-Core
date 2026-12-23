@@ -1,12 +1,12 @@
 <a name="riverline-solverhu-nlhe-翻后求解器"></a>
 
-# Riverline Solver · 单挑德州扑克翻后求解器
+# AskSolver Core · 单挑德州扑克翻后求解器
 
 [English](README.md) · **简体中文**
 
 [示例](#一手合成牌) · [架构](#内核与复验) · [性能](#发布基准) · [运行](#复现) · [源码地图](#仓库导航与后续实验)
 
-Riverline 研究单挑无限注德州扑克翻后求解。输入公共牌、双方带权手牌范围、起始底池、有效后手和合法下注与加注尺度。求解器计算逐手逐动作策略，估计改用最佳回应能多赢多少，并支持下列路径的策略存档和查询。
+AskSolver Core 是 [AskSolver](https://github.com/tyRant-yun/asksolver) 的原生求解核心，研究单挑无限注德州扑克翻后求解。输入公共牌、双方带权手牌范围、起始底池、有效后手和合法下注与加注尺度。求解器计算逐手逐动作策略，估计改用最佳回应能多赢多少，并支持下列路径的策略存档和查询。
 
 ## 一手合成牌
 
@@ -20,7 +20,7 @@ Riverline 研究单挑无限注德州扑克翻后求解。输入公共牌、双�
 | Windows x64 CUDA worker | 在单张 NVIDIA GPU 上以显存常驻 FP32 表训练受支持的完整三街树。规则为双方有效后手相同、无抽水、无锁定，v2 输入每街最多四次普通加注，v1 保持一次上限。读取器无需 GPU 即可验证和查询存档。[CUDA 导航](cuda/README.md) |
 | 独立复验 | Python 河牌验算从 CPU 导出重建博弈。W4 在 CPU 上以 FP64 重放冻结的 CUDA 策略。两者均计算策略收益和最佳回应，先聚合相容对手手牌，再选择动作。[河牌验算](tests/oracle/RIVER-CROSSCHECK.md) · [W4 方法](benchmarks/tts/w4/paper.zh-CN.md) |
 
-Riverline 提供研究用可执行程序和 worker 协议。桌面接入和生产验收另有记录。[验收范围](docs/research/acceptance.md)
+AskSolver 提供研究用可执行程序和 worker 协议。桌面接入和生产验收另有记录。[验收范围](docs/research/acceptance.md)
 
 ![博弈定义、训练、复验、存档与首次查询](docs/assets/pipeline.zh-CN.svg)
 
@@ -30,7 +30,7 @@ CFR 更新反事实遗憾并输出平均策略。CFR+ 将负的累计遗憾截�
 
 [Study 使用指南](study/README.md) 介绍逐手锁、EV 引导的频率偏差和固定参考权重的总频率约束。可在 CPU 上复算有限子树，或用[独立 GPU 入口](cuda/worker/NODELOCK.md)训练完整翻后树。[流式评估](study/STREAM.md)按转牌分组计算双方 EV、权益和动作 EV，连同策略分块写入研究档。[离线查询器](tools/study/README.md)读取旧档只需 Python 标准库。[Study S3](study/S3.md) 为双引擎提供整档容量限制和河牌按需 CPU 重放。[容量与误差实测](study/S3-RESULTS.md)。
 
-[翻牌研究档基准](benchmarks/flop_save/README.md)对照 Riverline CPU、GPU、postflop-solver 与 TexasSolver 的求解、保存、首查、资源占用和精度。TexasSolver 仅导出翻牌。
+[翻牌研究档基准](benchmarks/flop_save/README.md)对照 AskSolver CPU、GPU、postflop-solver 与 TexasSolver 的求解、保存、首查、资源占用和精度。TexasSolver 仅导出翻牌。
 
 ## 发布基准
 

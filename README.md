@@ -1,12 +1,12 @@
 <a name="riverline-solver"></a>
 
-# Riverline Solver
+# AskSolver Core
 
 **English** · [简体中文](README.zh-CN.md)
 
 [Example](#one-synthetic-hand) · [Architecture](#engines-and-verification) · [Performance](#published-benchmark) · [Run](#reproduce) · [Source map](#repository-map-and-next-experiments)
 
-Riverline is a research solver for heads-up no-limit hold’em after the flop. Give it the public cards, both players’ weighted private-card ranges, the starting pot, effective stacks and legal bet and raise sizes. It computes a strategy by hand and action, measures the gain available to a best response, and supports saving and querying policies on the paths below.
+AskSolver Core is the native research solver for [AskSolver](https://github.com/tyRant-yun/asksolver). It solves heads-up no-limit hold’em after the flop. Give it the public cards, both players’ weighted private-card ranges, the starting pot, effective stacks and legal bet and raise sizes. It computes a strategy by hand and action, measures the gain available to a best response, and supports saving and querying policies on the paths below.
 
 ## One synthetic hand
 
@@ -20,7 +20,7 @@ On 2♣ 7♦ J♥ 9♠ 4♣, the pot is 2 bb and both players have 1 bb behind. 
 | Windows x64 CUDA worker | Trains a supported three-street tree on one NVIDIA GPU with resident FP32 tables. The profile has equal effective stacks, no rake or node locks, and up to four ordinary raises per street with v2 inputs (one with v1). The reader validates and queries the archive without a GPU. [CUDA guide](cuda/README.md) |
 | Independent verification | The Python river oracle reconstructs the game from the CPU export. W4 replays the frozen CUDA policy on the CPU in FP64. Both compute profile values and best responses, aggregating compatible opponent hands before choosing an action. [River oracle](tests/oracle/RIVER-CROSSCHECK.md) · [W4 method](benchmarks/tts/w4/paper.zh-CN.md) |
 
-Riverline provides research executables and a worker protocol. Desktop integration and production acceptance are tracked separately. [Acceptance scope](docs/research/acceptance.md)
+AskSolver provides research executables and a worker protocol. Desktop integration and production acceptance are tracked separately. [Acceptance scope](docs/research/acceptance.md)
 
 ![Game definition, training, verification, archive and first query](docs/assets/pipeline.svg)
 
@@ -30,7 +30,7 @@ CFR updates counterfactual regrets and returns an averaged strategy. CFR+ clips 
 
 The [Study guide](study/README.md) covers per-hand locks, EV-guided shifts and fixed-reference aggregate constraints. Re-solve a bounded subtree on CPU or train a full postflop tree with the [dedicated GPU worker](cuda/worker/NODELOCK.md). [Streaming evaluation](study/STREAM.md) processes one turn card at a time and stores strategies, equity, EV and action EV in indexed blocks. The [offline viewer](tools/study/README.md) reads legacy files with the standard library. [Study S3](study/S3.md) adds whole-study limits and on-demand CPU river replay for both engines. See the [storage measurements](study/S3-RESULTS.md).
 
-[Flop study benchmark](benchmarks/flop_save/README.md) compares solve time, save time, first query, memory, I/O and accuracy for Riverline CPU and GPU, postflop-solver and TexasSolver. The TexasSolver run exports the flop only.
+[Flop study benchmark](benchmarks/flop_save/README.md) compares solve time, save time, first query, memory, I/O and accuracy for AskSolver CPU and GPU, postflop-solver and TexasSolver. The TexasSolver run exports the flop only.
 
 ## Published benchmark
 
