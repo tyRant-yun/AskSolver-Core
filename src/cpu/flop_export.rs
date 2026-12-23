@@ -2,7 +2,7 @@
 #[path = "postflop_args.rs"]
 mod postflop_args;
 use postflop_args::{range, street};
-use riverline_river_cpu::{
+use asksolver_river_cpu::{
     cards::card,
     flop_factored_train::{FactoredFlopTrainer, FactoredTrainingProfile},
     flop_train::{diagnose_flop_shape, FlopTrainer},

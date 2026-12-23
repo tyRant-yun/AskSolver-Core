@@ -2,7 +2,7 @@
 #[allow(dead_code)]
 mod flop_capacity_stdin;
 mod native_memory;
-use riverline_river_cpu::{
+use asksolver_river_cpu::{
     cards::card,
     compact::{Layout, Precision, Start, MAX_PUBLIC_NODES, V1_PUBLIC_NODES},
     flop_factored_train::diagnose_compact_capacity,
@@ -156,7 +156,7 @@ fn main() -> Result<(), String> {
             tree.nodes()
                 .iter()
                 .map(|node| match node.kind {
-                    riverline_river_cpu::ir::Kind::Decision(p) => node.edges.len() * h[p].len(),
+                    asksolver_river_cpu::ir::Kind::Decision(p) => node.edges.len() * h[p].len(),
                     _ => 0,
                 })
                 .sum::<usize>()

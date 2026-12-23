@@ -1,4 +1,4 @@
-use riverline_river_cpu::{
+use asksolver_river_cpu::{
     cards::{card, combo, Combo},
     flop_factored_train::FactoredFlopTrainer,
     flop_train::FlopTrainer,

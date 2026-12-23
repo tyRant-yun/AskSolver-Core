@@ -1,4 +1,4 @@
-use riverline_river_cpu::{
+use asksolver_river_cpu::{
     cards::{card, combo},
     flop_policy::{evaluate_flop, FlopSite},
     ir::{three_street::FlopTree, Action, Rules},
@@ -90,7 +90,7 @@ fn fixed_policy_tracks_betting_on_all_three_streets() {
 
 #[test]
 fn audited_average_converges_on_a_real_three_street_betting_tree() {
-    use riverline_river_cpu::flop_train::FlopTrainer;
+    use asksolver_river_cpu::flop_train::FlopTrainer;
     let m = FlopTree::build(board(), &setup(5000), &setup(2500), &setup(2500), 100_000).unwrap();
     let a = [(combo("AcAd").unwrap(), 1.), (combo("QcQd").unwrap(), 0.5)];
     let b = [(combo("KcKd").unwrap(), 1.), (combo("AcKs").unwrap(), 0.25)];
@@ -132,7 +132,7 @@ fn audited_average_converges_on_a_real_three_street_betting_tree() {
 #[test]
 #[ignore = "offline convergence diagnostic; not a product admission check"]
 fn weighted_four_by_four_flop_diagnostic() {
-    use riverline_river_cpu::flop_train::FlopTrainer;
+    use asksolver_river_cpu::flop_train::FlopTrainer;
     let m = FlopTree::build(board(), &setup(5000), &setup(2500), &setup(2500), 100_000).unwrap();
     let make = |rows: [(&str, f64); 4]| rows.map(|(hand, weight)| (combo(hand).unwrap(), weight));
     let a = make([("AcAd", 1.), ("QcQd", 0.5), ("9c9d", 0.4), ("8h8s", 0.9)]);

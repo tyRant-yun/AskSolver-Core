@@ -1,4 +1,4 @@
-use riverline_river_cpu::{
+use asksolver_river_cpu::{
     cards::{card, combo},
     ir::{three_street::FlopTree, Action, Rules},
 };
@@ -107,7 +107,7 @@ fn flop_all_in_counts_public_runouts_without_betting() {
 
 #[test]
 fn weighted_flop_checkdown_matches_independent_fraction_oracle() {
-    use riverline_river_cpu::flop::checkdown;
+    use asksolver_river_cpu::flop::checkdown;
     let board = [c("2c"), c("3d"), c("7h")];
     let a = [(combo("AcAd").unwrap(), 1.), (combo("QcQd").unwrap(), 0.5)];
     let b = [(combo("KcKd").unwrap(), 1.), (combo("AcKs").unwrap(), 0.25)];

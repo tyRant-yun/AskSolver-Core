@@ -1,4 +1,4 @@
-use riverline_river_cpu::{
+use asksolver_river_cpu::{
     cards::{card, combo},
     ir::{two_street::TurnTree, Action, Rules},
     turn_policy::{evaluate, PublicNode},
@@ -102,7 +102,7 @@ fn best_response_cannot_see_hidden_hand() {
 
 #[test]
 fn train_weighted_turn_and_river_to_point_one_percent() {
-    use riverline_river_cpu::turn_train::TurnTrainer;
+    use asksolver_river_cpu::turn_train::TurnTrainer;
     let m = TurnTree::build(board(), &rules(true), &rules(true), 20_000).unwrap();
     let a = [(combo("AcAd").unwrap(), 1.), (combo("QcQd").unwrap(), 0.5)];
     let b = [(combo("KcKd").unwrap(), 1.), (combo("AcKs").unwrap(), 0.25)];

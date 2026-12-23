@@ -1,4 +1,4 @@
-use riverline_river_cpu::{
+use asksolver_river_cpu::{
     cards::{card, combo},
     turn::checkdown,
 };
@@ -75,7 +75,7 @@ fn rejects_invalid_or_empty_joint_ranges() {
 
 #[test]
 fn focused_discounted_turn_trial_preserves_policy_value_and_best_responses() {
-    use riverline_river_cpu::{
+    use asksolver_river_cpu::{
         cards::{card, combo},
         flop_factored_train::FactoredFlopTrainer,
         ir::{two_street::TurnTree, Rules},

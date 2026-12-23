@@ -1,6 +1,6 @@
-use riverline_river_cpu::cards::{card, combo};
-use riverline_river_cpu::ir::two_street::TurnTree;
-use riverline_river_cpu::ir::{Action, Kind, Rules, Tree};
+use asksolver_river_cpu::cards::{card, combo};
+use asksolver_river_cpu::ir::two_street::TurnTree;
+use asksolver_river_cpu::ir::{Action, Kind, Rules, Tree};
 
 fn board() -> [u8; 4] {
     ["2c", "3d", "7h", "9s"].map(|c| card(c).unwrap())
