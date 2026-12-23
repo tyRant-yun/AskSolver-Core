@@ -13,6 +13,11 @@ from .store import _check
 
 EV_STEP = .00196
 EQ_STEP = .000196
+# (step, maximum error) for EV, equity and action EV. Old physical
+# archives use the same steps regardless of mode. Binary steps leave
+# headroom for FP32 rounding of large payoffs in new Standard archives.
+LEGACY_CORRECTIONS = ((EV_STEP, .001), (EQ_STEP, .0001), (EV_STEP, .001))
+STANDARD_CORRECTIONS = ((2**-11, .0005), (2**-16, .00001), (2**-11, .0005))
 
 
 def shuffle(a):
@@ -53,7 +58,7 @@ def policy(replay, group, river, nodes, values, mode, data=None):
     return (None if read else buf[:n].tobytes()), errors
 
 
-def corrections(ref, actual, unit):
+def corrections(ref, actual, unit, limit):
     # Delta codes are monotone positions plus signed multiples of the unit.
     delta = np.rint((ref-actual) / unit)
     indices = np.flatnonzero(delta)
@@ -61,7 +66,7 @@ def corrections(ref, actual, unit):
     _check(np.all(np.abs(changes) < 2**31), "correction overflow")
     actual.flat[indices] += changes * unit
     error = float(np.max(np.abs(ref-actual), initial=0))
-    _check(error <= (.0001 if unit < .001 else .001), "value precision exceeds limit")
+    _check(error <= limit, "value precision exceeds limit")
     distance = np.diff(indices, prepend=0).astype("<u4")
     return (struct.pack("<I", len(indices)) + shuffle(distance) +
             shuffle(changes.astype("<i4"))), error

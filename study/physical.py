@@ -8,7 +8,6 @@ from threading import RLock
 import numpy as np
 
 from . import codec
-from .codec import EQ_STEP, EV_STEP
 from .capacity import directory, FORMAT, MIB
 from .replay import Layout, Replay
 from .store import _check
@@ -25,12 +24,20 @@ class PhysicalBlocks:
             obj, end, self.digest = directory(self.fp, digest)
             self.meta = obj["meta"]
             self.mode = obj["storageMode"]
-            self.current = obj["layout"] == "current-1"
-            self.adaptive = obj["layout"] == "physical-2"
-            if self.adaptive:
+            layout = obj["layout"]
+            self.current = layout == "current-1"
+            self.adaptive = layout == "physical-2"
+            self.corrections = codec.LEGACY_CORRECTIONS
+            if layout == "physical-3":
+                _check(self.mode == "standard" and self.meta.get("strategyEncoding") ==
+                       "river-positive-simplex/1", "unknown Standard stream")
+                self.corrections = codec.STANDARD_CORRECTIONS
+            elif self.adaptive:
                 _check(self.mode == "compact" and self.meta.get("strategyEncoding") ==
                        "river-positive-simplex/2", "unknown Compact stream")
-            _check((self.current or self.adaptive or obj["layout"] == "physical") and self.meta["storage"] == FORMAT and
+            else:
+                _check(self.current or layout == "physical", "bad physical layout")
+            _check(self.meta["storage"] == FORMAT and
                    self.mode == self.meta["storageMode"], "bad physical layout")
             self.index = {}
             offset = 8
@@ -152,9 +159,9 @@ class PhysicalBlocks:
         values, actions = v[rows], a[ix]
         if self.mode != "full":
             residual = memoryview(codec.unpack(data[4+length:], 12+8*(total+size)))
-            residual = codec.restore(residual, values[:, 0], EV_STEP)
-            residual = codec.restore(residual, values[:, 1], EQ_STEP)
-            residual = codec.restore(residual, actions, EV_STEP)
+            planes = (values[:, 0], values[:, 1], actions)
+            for target, (step, _) in zip(planes, self.corrections, strict=True):
+                residual = codec.restore(residual, target, step)
             _check(not residual, "extra correction bytes")
             np.clip(values[:, 1], 0, 1, out=values[:, 1])
         return policy, values.ravel(), actions

@@ -9,7 +9,6 @@ import numpy as np
 
 from . import codec, rlp
 from .capacity import Budget, FORMAT, publish
-from .codec import EQ_STEP, EV_STEP
 from .replay import Layout, Replay
 from .store import _check, open_study
 from .stream import _meta, _planes, _shapes
@@ -51,15 +50,16 @@ def _encode(layout, group, replay, mode, values, strategy, actions, errors, sink
         _check(np.array_equal(approx, values) and np.array_equal(action, actions),
                "Full requires lossless FP32 replay")
         return
+    steps = codec.STANDARD_CORRECTIONS if mode == "standard" else codec.LEGACY_CORRECTIONS
     for river, code in enumerate(codes, 1):
         sink.check()
         ix, act = rows[river], slots[river]
         residual = []
-        for j, (ref, actual, step) in enumerate((
-                (values[ix, 0], approx[ix, 0], EV_STEP),
-                (values[ix, 1], approx[ix, 1], EQ_STEP),
-                (actions[act], action[act], EV_STEP)), 2):
-            data, error = codec.corrections(ref, actual, step)
+        planes = ((values[ix, 0], approx[ix, 0]),
+                  (values[ix, 1], approx[ix, 1]),
+                  (actions[act], action[act]))
+        for j, ((ref, actual), params) in enumerate(zip(planes, steps, strict=True), 2):
+            data, error = codec.corrections(ref, actual, *params)
             errors[j] = max(errors[j], error)
             residual.append(data)
         yield struct.pack("<I", len(code)) + code + codec.pack(b"".join(residual))
@@ -241,8 +241,10 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
             "raw-average-fp32" if mode == "full" or direct else
             "river-positive-simplex/2" if adaptive else "river-positive-simplex/1"))
         stats = dict(zip(("strategy", "normalization", "evBb", "eq", "actionEvBb"), errors.tolist()))
-        manifest = sink.finish(dict(storageMode=mode, meta=meta, layout="current-1" if direct else
-                                    "physical-2" if adaptive else "physical",
+        layout_name = "current-1" if direct else {
+            "full": "physical", "compact": "physical-2", "standard": "physical-3"
+        }[mode]
+        manifest = sink.finish(dict(storageMode=mode, meta=meta, layout=layout_name,
                                     blocks=index, maximumError=stats))
         size = sink.tell()
         if audit:
