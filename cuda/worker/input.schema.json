@@ -1,11 +1,19 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "riverline-resident-flop/1",
+  "title": "Riverline resident flop v1/v2",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "board", "pot", "stack", "minBet", "ranges", "streetMenus"],
+  "if": {"properties": {"format": {"const": "riverline-resident-flop/2"}}},
+  "then": {"required": ["raiseCaps"]},
+  "else": {"not": {"required": ["raiseCaps"]}},
   "properties": {
-    "format": {"const": "riverline-resident-flop/1"},
+    "format": {"enum": ["riverline-resident-flop/1", "riverline-resident-flop/2"]},
+    "raiseCaps": {
+      "type": "object", "required": ["flop", "turn", "river"],
+      "propertyNames": {"enum": ["flop", "turn", "river"]},
+      "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 4}
+    },
     "board": {
       "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true,
       "items": {"type": "string", "pattern": "^[2-9TJQKA][cdhs]$"}

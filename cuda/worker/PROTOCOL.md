@@ -74,7 +74,7 @@ IP 组合数多于 OOP 时，旧布局的第一个转牌缓冲区可能覆盖仍
 
 ## 与 Poker Coach 的边界
 
-对照 Poker Coach main `cced6cc` 的 `contracts/solver/{engine,general-postflop,study-bundle,gpu-execution}.ts`、`runtime/engines/{cuda-worker,independent-input}.ts` 和 `src/modules/analysis/real-domain.ts`。这是独立的 HU 翻牌起算、无抽水、无锁定、等有效后手、每街至多一次普通加注的 CFR+ profile。产品须显式选择此规则，旧 DCFR worker、schema 8/9 的规则和现有存档保持原义。不要把 worker 接入自动 CPU 回退入口，也不要把新算法标为 `gpu-cuda-dcfr`。
+对照 Poker Coach main `cced6cc` 的 `contracts/solver/{engine,general-postflop,study-bundle,gpu-execution}.ts`、`runtime/engines/{cuda-worker,independent-input}.ts` 和 `src/modules/analysis/real-domain.ts`。这是独立的 HU 翻牌起算、无抽水、无锁定、等有效后手、按输入版本限制每街普通加注次数的 CFR+ profile。产品须显式选择此规则，旧 DCFR worker、schema 8/9 的规则和现有存档保持原义。不要把 worker 接入自动 CPU 回退入口，也不要把新算法标为 `gpu-cuda-dcfr`。
 
 产品负责冻结输入、关联 job、attempt 和 spec、管理子进程与归档信任。保留原输入文件字节的 SHA-256 和成功响应的 manifestSha256。重新打开时传入预期摘要。在本机可信目录内使用，每次尝试给一个新的输出路径和取消标记路径。完整策略存档含原始范围，应按原输入的隐私等级保存。
 
@@ -97,7 +97,8 @@ UTF-8 无 BOM，最大 512 KiB。[JSON Schema](input.schema.json) 描述结构�
 ```
 
 - 座位数组依次为 OOP、IP。牌按 `23456789TJQKA` 和 `cdhs` 编号。两张手牌可反序，查询按牌号对升序返回。权重是冻结范围的 [0,1] 数值，产品编辑态万分比先除以 10000。零权重不建槽。正权重必须能表示为正规 FP32。拒绝重复键、反序重复组合、自撞、撞公共牌、空范围及没有相容私牌对的局面。
-- 金额为整数 cbb，100 cbb 等于 1 bb。每街两个座位都必须指定首注与加注。每个字符串为空或由最多八个逗号分隔的尺寸组成。支持至多两位小数的底池百分比、显式 jam 或 all-in，加注另支持大于 1 的至多四位小数的 raise-to 倍数 x。上限为 1000% 或 10x。不支持锁牌、抽水、多次普通加注、@depth 或隐式补全菜单。
+- 金额为整数 cbb，100 cbb 等于 1 bb。每街两个座位都必须指定首注与加注。每个字符串为空或由最多八个逗号分隔的尺寸组成。支持至多两位小数的底池百分比、显式 jam 或 all-in，加注另支持大于 1 的至多四位小数的 raise-to 倍数 x。上限为 1000% 或 10x。不支持锁牌、抽水、@depth 或隐式补全菜单。
+- `riverline-resident-flop/1` 每街至多一次普通加注，禁止额外字段。`riverline-resident-flop/2` 增加必填的顶层 `"raiseCaps":{"flop":2,"turn":1,"river":0}`，每街为 0–4 的整数。双方共享次数，首注不计，换街重置。每次按行动方的加注菜单和上一笔增量重新判断合法性。上限只限制普通加注，独立全下规则不变。
 - 街初底池 P，当前该街最高投入 H。百分比 f 的目标为 H + round((P+2H)×f)，倍数 m 的目标为 round(H×m)，半分向上。应用剩余后手上限、最小首注和上次完整增量，按金额升序去重。跟平后剩余筹码 ≤ 1.5×(P+2H) 时额外开放 JAM。显式 JAM 独立于普通加注次数，短全下合法，面对全下只可弃跟。跟平全下仍展开到摊牌。
 - 公共模板全部展开为合法物理转河，49×48 张有序公共牌，对相容私牌对按 45×44 计概率。发牌后只省去撞牌槽，不按权重、频率或历史合并。上限为翻牌模板 10,000 节点、每张转牌后续模板 250,000 节点和有符号 32 位索引范围。超限整单拒绝。
 

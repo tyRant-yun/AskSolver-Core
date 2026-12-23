@@ -18,7 +18,7 @@ from unittest.mock import Mock
 
 from build import DLL
 from fixtures import menus, public
-from game import DECK, HERE, STREETS, VERSION, Game, Tree, loads
+from game import CAPPED_VERSION, DECK, HERE, STREETS, VERSION, Game, Tree, loads
 from worker import checkpoint_schedule, run_checkpoints
 
 sys.path.insert(0, str(HERE.parents[1] / "tests/oracle"))
@@ -48,7 +48,7 @@ def oracle(test, spec, t):
     nodes = t.trunk + t.group
     seen = set()
 
-    def visit(i, st, pot, stack, seat=0, high=0, own=0, raised=False):
+    def visit(i, st, pot, stack, seat=0, high=0, own=0, raised=0):
         test.assertNotIn(i, seen)
         seen.add(i)
         node = nodes[i]
@@ -73,7 +73,7 @@ def oracle(test, spec, t):
             for token in config["raise" if high else "bet"].split(","):
                 if token == "jam":
                     legal.add(stack)
-                elif token and not raised:
+                elif token and (not high or raised < spec.get("raiseCaps", {}).get(STREETS[st], 1)):
                     val = Decimal(token[:-1])
                     target = (
                         high * val
@@ -98,7 +98,7 @@ def oracle(test, spec, t):
             elif a == 0:
                 visit(j, st, pot, stack, 1)
             else:
-                visit(j, st, pot, stack, 1 - seat, a, high, bool(high))
+                visit(j, st, pot, stack, 1 - seat, a, high, raised + int(high > 0))
 
     visit(0, 0, spec["pot"], spec["stack"])
     test.assertEqual(len(seen), len(nodes))
@@ -127,6 +127,34 @@ class Rules(unittest.TestCase):
             oracle(self, spec, t)
             t.layouts(g.masks, g.cards)
             self.assertEqual(sum(n for n, *_ in t.infos) + t.units[0], t.state // 8)
+
+    def test_street_raise_caps(self):
+        spec = dict(tiny(), format=CAPPED_VERSION, pot=400, stack=50000,
+                    raiseCaps=dict(flop=4, turn=2, river=0),
+                    streetMenus=menus([[("25%", "2x"), ("", "2x")]] * 3))
+        g = Game(spec)
+        tree = Tree(g)
+        oracle(self, spec, tree)
+        node = tree.trunk[0]
+        for to in (100, 200, 400, 800, 1600):
+            node = tree.trunk[dict(node.edges)[to]]
+        self.assertEqual([a for a, _ in node.edges], [-2, -1])
+        self.assertEqual(g.targets(1, 0, 400, 200, 100, 1), [400])
+        self.assertEqual(g.targets(1, 1, 400, 400, 200, 2), [])
+        self.assertEqual(g.targets(2, 1, 400, 100, 100, 0), [])
+        # An independent short jam is legal even at the cap, never after a jam.
+        g.stack = 450
+        self.assertEqual(g.targets(1, 1, 400, 400, 200, 2), [450])
+        self.assertEqual(g.targets(1, 0, 400, 450, 50, 2), [])
+        for bad in (-1, 5, 2.5, True, "2"):
+            with self.subTest(cap=bad), self.assertRaises(ValueError):
+                Game(dict(spec, raiseCaps=dict(spec["raiseCaps"], flop=bad)))
+        with self.assertRaises(ValueError):
+            Game(dict(spec, format=VERSION))
+        with self.assertRaises(ValueError):
+            Game(dict(tiny(), format=CAPPED_VERSION))
+        with self.assertRaises(ValueError):
+            Game(dict(spec, raiseCaps=dict(flop=2, turn=1)))
 
     def test_short_jam_and_cap(self):
         g = Game(tiny())

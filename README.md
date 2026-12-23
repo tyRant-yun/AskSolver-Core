@@ -17,7 +17,7 @@ On 2♣ 7♦ J♥ 9♠ 4♣, the pot is 2 bb and both players have 1 bb behind. 
 | Path | Capabilities |
 | --- | --- |
 | Rust CPU | River and turn-to-river reference and training paths, bounded three-street training, and policy export for independent replay. [CPU source map](src/cpu/README.md) · [Experimental resident trainer](src/cpu/COMPACT.md) |
-| Windows x64 CUDA worker | Trains a supported three-street tree on one NVIDIA GPU with resident FP32 tables. The profile has equal effective stacks, no rake or node locks, and at most one ordinary raise per street. The reader validates and queries the archive without a GPU. [CUDA guide](cuda/README.md) |
+| Windows x64 CUDA worker | Trains a supported three-street tree on one NVIDIA GPU with resident FP32 tables. The profile has equal effective stacks, no rake or node locks, and up to four ordinary raises per street with v2 inputs (one with v1). The reader validates and queries the archive without a GPU. [CUDA guide](cuda/README.md) |
 | Independent verification | The Python river oracle reconstructs the game from the CPU export. W4 replays the frozen CUDA policy on the CPU in FP64. Both compute profile values and best responses, aggregating compatible opponent hands before choosing an action. [River oracle](tests/oracle/RIVER-CROSSCHECK.md) · [W4 method](benchmarks/tts/w4/paper.zh-CN.md) |
 
 Riverline provides research executables and a worker protocol. Desktop integration and production acceptance are tracked separately. [Acceptance scope](docs/research/acceptance.md)

@@ -17,7 +17,7 @@ Riverline 研究单挑无限注德州扑克翻后求解。输入公共牌、双�
 | 路径 | 能力 |
 | --- | --- |
 | Rust CPU | 河牌和转牌至河牌的参考与训练路径、有界三街训练，以及可独立重放的策略导出。[CPU 源码地图](src/cpu/README.md) · [实验性内存驻留训练器](src/cpu/COMPACT.md) |
-| Windows x64 CUDA worker | 在单张 NVIDIA GPU 上以显存常驻 FP32 表训练受支持的完整三街树。规则为双方有效后手相同、无抽水、无锁定，每街至多一次普通加注。读取器无需 GPU 即可验证和查询存档。[CUDA 导航](cuda/README.md) |
+| Windows x64 CUDA worker | 在单张 NVIDIA GPU 上以显存常驻 FP32 表训练受支持的完整三街树。规则为双方有效后手相同、无抽水、无锁定，v2 输入每街最多四次普通加注，v1 保持一次上限。读取器无需 GPU 即可验证和查询存档。[CUDA 导航](cuda/README.md) |
 | 独立复验 | Python 河牌验算从 CPU 导出重建博弈。W4 在 CPU 上以 FP64 重放冻结的 CUDA 策略。两者均计算策略收益和最佳回应，先聚合相容对手手牌，再选择动作。[河牌验算](tests/oracle/RIVER-CROSSCHECK.md) · [W4 方法](benchmarks/tts/w4/paper.zh-CN.md) |
 
 Riverline 提供研究用可执行程序和 worker 协议。桌面接入和生产验收另有记录。[验收范围](docs/research/acceptance.md)
