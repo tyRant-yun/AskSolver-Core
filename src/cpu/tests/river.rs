@@ -1,4 +1,4 @@
-use asksolver_river_cpu::{
+use riverline_river_cpu::{
     cards::combo,
     ir::{Action::*, Rules, Tree},
     Solver,
@@ -108,7 +108,7 @@ fn uniform_profile_short_stack_and_uncalled_return() {
 
 #[test]
 fn raise_to_multiples_and_depth_scoped_jam_are_exact() {
-    use asksolver_river_cpu::ir::{encode_raise_size, RaiseSize::*};
+    use riverline_river_cpu::ir::{encode_raise_size, RaiseSize::*};
     let mut rules = rules();
     rules.stacks = [1000, 1000];
     rules.pot = 200;

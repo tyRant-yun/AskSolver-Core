@@ -1,10 +1,10 @@
 //! Preregistered synthetic HU workloads for resource validation, not strategic range advice.
-use asksolver_river_cpu::{
+use riverline_river_cpu::{
     cards::card,
     ir::{three_street::FlopTree, Rules},
 };
 
-use asksolver_river_cpu::cards;
+use riverline_river_cpu::cards;
 
 #[path = "fixtures/hu_capacity.rs"]
 mod wide_fixture;
@@ -50,7 +50,7 @@ fn frozen_hu_capacity_fixtures_record_positive_support_without_pruning() {
     assert!(bound.contains("budget"), "{bound}");
     println!("support {width:?}; compatible pairs {deals}; one-sided menu public nodes {}; rich menu: {bound}",basic.expanded_nodes);
     assert!(width.iter().sum::<usize>() * basic.expanded_nodes > 1_000_000);
-    let diag = asksolver_river_cpu::flop_factored_train::diagnose_factored_capacity(
+    let diag = riverline_river_cpu::flop_factored_train::diagnose_factored_capacity(
         &basic,
         [&ranges[0], &ranges[1]],
     )

@@ -2,7 +2,7 @@
 #[path = "postflop_args.rs"]
 mod postflop_args;
 use postflop_args::{range, street};
-use asksolver_river_cpu::{cards::card, ir::two_street::TurnTree, turn_train::TurnTrainer};
+use riverline_river_cpu::{cards::card, ir::two_street::TurnTree, turn_train::TurnTrainer};
 use std::io::{self, BufWriter, Write};
 
 pub(crate) fn run(

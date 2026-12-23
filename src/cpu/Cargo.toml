@@ -13,6 +13,7 @@ path = "compact_cpu.rs"
 required-features = ["compact-cpu"]
 
 [lib]
+name = "riverline_river_cpu"
 path = "lib.rs"
 
 [[bin]]

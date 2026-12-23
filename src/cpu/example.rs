@@ -1,4 +1,4 @@
-use asksolver_river_cpu::{
+use riverline_river_cpu::{
     cards::combo,
     ir::{Rules, Tree},
     Solver,

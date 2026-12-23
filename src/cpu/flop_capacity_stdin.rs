@@ -1,7 +1,7 @@
 //! Guarded, read-only capacity census from an exact bounded stdin frame.
 #[path = "postflop_args.rs"]
 pub(crate) mod postflop_args;
-use asksolver_river_cpu::{
+use riverline_river_cpu::{
     cards::card,
     flop_factored_train::{diagnose_compact_capacity, diagnose_factored_capacity},
     ir::three_street::FlopTree,
@@ -68,7 +68,7 @@ pub(crate) fn wide_progress(
         return Err("wide progress memory admission exceeded".into());
     }
     let start = std::time::Instant::now();
-    let mut s = asksolver_river_cpu::flop_factored_train::FactoredFlopTrainer::new_wide_progress(
+    let mut s = riverline_river_cpu::flop_factored_train::FactoredFlopTrainer::new_wide_progress(
         &model,
         [&ranges[0], &ranges[1]],
     )?;
@@ -104,7 +104,7 @@ pub(crate) fn wide_progress(
 pub(crate) fn uniform(input: impl Read, out: &mut impl Write) -> Result<(), String> {
     let fields = fields(input)?;
     let (model, ranges) = review_input(&fields)?;
-    let v = asksolver_river_cpu::frozen_flop::audit_uniform_flop_review(
+    let v = riverline_river_cpu::frozen_flop::audit_uniform_flop_review(
         &model,
         [&ranges[0], &ranges[1]],
     )?;
@@ -194,7 +194,7 @@ mod tests {
     use super::*;
     #[test]
     fn uniform_review_matches_small_independent_deal_audit_and_emits_no_policy() {
-        use asksolver_river_cpu::flop_policy::evaluate_flop;
+        use riverline_river_cpu::flop_policy::evaluate_flop;
         let board = ["2c", "3d", "7h"].map(|s| card(s).unwrap());
         let r = postflop_args::street("0/10000/-/-/-", 200, 70, 10).unwrap();
         let model = FlopTree::build(board, &r, &r, &r, 250_000).unwrap();

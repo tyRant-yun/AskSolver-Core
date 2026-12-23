@@ -1,7 +1,7 @@
 #[path = "postflop_args.rs"]
 mod postflop_args;
 use postflop_args::{range, street};
-use asksolver_river_cpu::{
+use riverline_river_cpu::{
     cards::card, flop_factored_train::FactoredFlopTrainer, ir::two_street::TurnTree,
 };
 use std::io::{Read, Write};
