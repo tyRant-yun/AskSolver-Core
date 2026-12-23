@@ -277,7 +277,7 @@ def open_study(path, digest):
         if magic == b"RLSTUDY3":
             from .capacity import directory
             obj, _, digest = directory(fp, digest)
-            if obj.get("layout") in ("physical", "current-1", "physical-2"):
+            if obj.get("layout") in ("physical", "current-1", "physical-2", "physical-3"):
                 from .physical import Physical
                 return Physical(path, digest)
             _check(obj.get("layout") == "rows", "unknown S3 layout")

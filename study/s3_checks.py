@@ -1,6 +1,7 @@
 """CI storage gates. Public test vectors only, no trained private strategy."""
 import json
 from pathlib import Path
+import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -192,6 +193,54 @@ class Study3(unittest.TestCase):
                 fp.write(bytes([b[0] ^ 1]))
             with self.assertRaises(ValueError):
                 db.verify()
+
+    def test_standard_deep_stack_precision(self):
+        # With the original steps, a one-ULP river error of 0.0009765625 bb
+        # survived both EV corrections and failed the independent audit.
+        spec = spot("jam")
+        spec["stack"] = 1_000_000
+        source, output = self.folder/"deep.rlp", self.folder/"deep.rls"
+        digest = fixture(source, spec)
+        receipt = stream.produce(source, digest, output, mode="standard")
+        archive = (output, receipt["manifestSha256"])
+        result = audit(source, digest, [archive])["standard"]
+        self.assertLessEqual(result["maxErrors"][2], .0005)
+        self.assertLessEqual(result["maxErrors"][4], .0005)
+        with store.open_study(*archive) as db:
+            self.assertEqual(db.meta["strategyEncoding"], "river-positive-simplex/1")
+
+    def test_standard_correction_units_by_layout(self):
+        from . import codec
+        from .capacity import directory
+        from .physical import Physical
+
+        source, output = self.folder/"small.rlp", self.folder/"small.rls"
+        digest = fixture(source, spot("jam"), uniform=True)
+        saved = stream.produce(source, digest, output, mode="standard")["manifestSha256"]
+        with output.open("rb") as fp:
+            obj, end, _ = directory(fp, saved)
+        self.assertEqual(obj["layout"], "physical-3")
+        # One negative tick each on the checked-down winner's EV, equity
+        # and check EV. Use the same sparse frame to distinguish both readers.
+        frame = codec.pack(struct.pack("<IIiIIiIIi", 1, 2, -1, 1, 2, -1, 1, 0, -1))
+        for layout, ev, eq in [("physical", .00196, .000196),
+                               ("physical-3", 2**-11, 2**-16)]:
+            obj["layout"] = layout
+            with patch("study.physical.directory", return_value=(obj, end, saved)), \
+                    Physical(output, saved) as db:
+                raw = db._blocks._raw
+                block = raw((1, 1))
+                code = block[:4+int.from_bytes(block[:4], "little")]
+                with patch.object(db._blocks, "_raw", side_effect=lambda k: (
+                        code+frame if k == (1, 1) else raw(k))):
+                    _, values, actions = db._blocks._decode(1, 1)
+                self.assertAlmostEqual(float(values[4]), 2-ev, delta=1e-7)
+                self.assertAlmostEqual(float(values[6]), 1-eq, delta=1e-7)
+                self.assertAlmostEqual(float(actions[0]), 2-ev, delta=1e-7)
+        obj["storageMode"] = obj["meta"]["storageMode"] = "compact"
+        with patch("study.physical.directory", return_value=(obj, end, saved)):
+            with self.assertRaisesRegex(ValueError, "unknown Standard stream"):
+                Physical(output, saved)
 
     def test_shared_policy_is_one_hop_and_authenticated(self):
         source = self.folder / "uniform.rlp"
