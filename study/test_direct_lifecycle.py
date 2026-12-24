@@ -3,6 +3,7 @@ from array import array
 from contextlib import ExitStack, contextmanager
 import json
 import os
+import subprocess
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -346,6 +347,68 @@ class PhysicalCandidate(unittest.TestCase):
             with open_study(args.out, result["manifestSha256"]) as study:
                 self.assertTrue(study.verify())
                 self.assertFalse(study.meta["provenance"]["qualityTargetMet"])
+
+
+@unittest.skipUnless(os.environ.get("RUN_CUDA") == "1", "requires idle Windows CUDA GPU and built worker")
+class HardwareLifecycle(unittest.TestCase):
+    def test_tiny_multiscale_failure_and_late_recovery(self):
+        from hashlib import sha256
+        from study import codec, parallel_full
+        from study.store import open_study
+        root = Path(__file__).resolve().parents[1]
+        worker_file = root/"cuda"/"worker"/"worker.py"
+        spec = fixture()
+        spec["streetMenus"]["flop"][0]["bet"] = "50%,75%"
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            source = folder/"input.json"
+            source.write_text(json.dumps(spec))
+            command = [sys.executable, "-B", str(worker_file), "solve", str(source)]
+            flags = ["--rounds", "8", "--dcfr", "--auto-layout-v2", "--direct-full",
+                     "--full-workers", "2", "--timeout", "60", "--save-timeout", "60",
+                     "--recovery-timeout", "60"]
+            def invoke(cmd, expected):
+                reply = subprocess.run(cmd, cwd=root, capture_output=True, timeout=190)
+                row = json.loads(reply.stdout)
+                self.assertEqual((reply.returncode == 0, row["ok"]), (expected, expected), row)
+                return row
+            normal_path = folder/"normal.rls"
+            normal = invoke(command + [str(normal_path), *flags, "--audit"], True)
+            fail = folder/"fail.rls"
+            # The cap is test-only; the real native encoder, writer, training
+            # and policy recovery all run unchanged.
+            inject = ("import sys; sys.path.insert(0,'cuda/worker'); "
+                      "from study import capacity; import worker; "
+                      "capacity.MAX_PHYSICAL_BLOCK_BYTES=8; sys.argv=sys.argv[1:]; "
+                      "raise SystemExit(worker.main())")
+            failed = invoke([sys.executable, "-B", "-c", inject, str(worker_file),
+                             "solve", str(source), str(fail), *flags], False)
+            self.assertEqual(failed["recovery"]["kind"], "frozen-policy")
+            self.assertFalse(fail.exists())
+            receipt = failed["recovery"]
+            opened = invoke([sys.executable, "-B", str(worker_file), "open",
+                             receipt["archivePath"], "--manifest", receipt["manifestSha256"]], True)
+            self.assertEqual(opened["quality"], "not-evaluated")
+            recovered = folder/"reconstructed.rls"
+            rebuilt = parallel_full.save(receipt["archivePath"], receipt["manifestSha256"], recovered,
+                                         workers=2)
+            with open_study(normal_path, normal["manifestSha256"]) as a, \
+                 open_study(recovered, rebuilt["manifestSha256"]) as b:
+                self.assertTrue(a.verify_semantic())
+                self.assertTrue(b.verify_semantic())
+                self.assertEqual(len(a._blocks.index), 2402)
+                for key in a._blocks.index:
+                    self.assertEqual(codec.unpack(a._blocks._raw(key), 8<<20),
+                                     codec.unpack(b._blocks._raw(key), 8<<20), key)
+            late_path = folder/"late.rls"
+            late = invoke(command + [str(late_path), *flags, "--trace",
+                          str(folder/"missing"/"trace.gz")], False)
+            candidate = late["recovery"]
+            self.assertEqual(candidate["kind"], "verified-full")
+            self.assertFalse(late_path.exists())
+            self.assertEqual(candidate["manifestSha256"], normal["manifestSha256"])
+            self.assertEqual(sha256(Path(candidate["archivePath"]).read_bytes()).digest(),
+                             sha256(normal_path.read_bytes()).digest())
 
 
 if __name__ == "__main__":
