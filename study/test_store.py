@@ -96,24 +96,6 @@ class StorageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 write(self.path, meta, fixture())
 
-    def test_probability_and_joint_mass_contract(self):
-        for index, mutate in enumerate((
-            lambda n: n[0]["rows"][0][1].update(eq=1.2),
-            lambda n: n[0]["rows"][0][1].update(jointMass=2.),
-            lambda n: n[0].update(eq=[-.1, .5]),
-            lambda n: n[0].update(absoluteReach=1.1),
-        )):
-            with self.subTest(mutate=mutate):
-                nodes = fixture()
-                mutate(nodes)
-                with self.assertRaises(ValueError):
-                    write(self.path.with_name(f'bad-{index}.rls'), {}, nodes)
-        nodes = fixture()
-        for node in nodes:
-            node["rows"][0][1].update(reach=.5, opponentMass=6., jointMass=3.)
-        with Study(self.path, write(self.path, {}, nodes)) as db:
-            self.assertTrue(db.verify())
-
     def test_unreachable_deals_are_required(self):
         turn = ["2c", "7d", "Jh", "9s"]
         row = dict(combo="AcAd", reach=0., opponentMass=0., jointMass=0.,

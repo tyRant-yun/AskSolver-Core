@@ -285,6 +285,31 @@ class Study3(unittest.TestCase):
         self.assertEqual(list(self.folder.iterdir()), [target])
         self.assertEqual(target.read_bytes(), b"preserve")
 
+    def test_row_probability_and_joint_mass_contract(self):
+        def s3(path, meta, nodes):
+            return storage.save_rows(path, meta, nodes)["manifestSha256"]
+
+        for writer in (store.write, s3):
+            for index, mutate in enumerate((
+                lambda n: n[0]["rows"][0][1].update(eq=1.2),
+                lambda n: n[0]["rows"][0][1].update(jointMass=2.),
+                lambda n: n[0].update(eq=[-.1, .5]),
+                lambda n: n[0].update(absoluteReach=1.1),
+            )):
+                path = self.folder/f"{writer.__name__}-{index}.rls"
+                nodes = s1_reports()
+                mutate(nodes)
+                with self.subTest(writer=writer.__name__, case=index):
+                    with self.assertRaises(ValueError):
+                        writer(path, {}, nodes)
+                    self.assertFalse(path.exists())
+            nodes = s1_reports()
+            for node in nodes:
+                node["rows"][0][1].update(reach=.5, opponentMass=6., jointMass=3.)
+            path = self.folder/f"{writer.__name__}-valid.rls"
+            with store.open_study(path, writer(path, {}, nodes)) as db:
+                self.assertTrue(db.verify())
+
     def test_shared_physical_block_limit_rejects_before_publication(self):
         src, dst = self.folder/"x.rlp", self.folder/"x.rls"
         digest = fixture(src, spot("jam"))
