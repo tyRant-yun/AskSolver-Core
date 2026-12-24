@@ -30,10 +30,9 @@ def _read(fp, count):
     return data
 
 
-def _pack_river(plane, *, direct, buffer_input):
-    # Both payloads are the same contiguous byte sequence. The CPU product
-    # path may pass the existing buffer instead of allocating another bytes.
-    return codec.pack(plane if direct or buffer_input else plane.tobytes(),
+def _pack_river(plane, *, direct):
+    # Keep the original CPU and direct GPU packing inputs and levels.
+    return codec.pack(plane if direct else plane.tobytes(),
                       level=1 if direct else 5)
 
 
@@ -68,7 +67,7 @@ class Encoder:
         _authenticate(raw, digest)
         return self.evaluate(group, raw)
 
-    def evaluate(self, group, raw, *, direct=False, buffer_input=False, timings=None):
+    def evaluate(self, group, raw, *, direct=False, timings=None):
         # Each profiled task owns its own dict. The consumer combines times
         # after future.result(); these worker-wall spans can overlap.
         start = perf_counter() if timings is not None else None
@@ -108,7 +107,7 @@ class Encoder:
             if timings is not None:
                 timings["group_shuffle_task_s"] += perf_counter()-tick
                 tick = perf_counter()
-            frames.append(_pack_river(plane, direct=direct, buffer_input=buffer_input))
+            frames.append(_pack_river(plane, direct=direct))
             if timings is not None:
                 timings["group_river_pack_task_s"] += perf_counter()-tick
         tick = perf_counter() if timings is not None else None
@@ -176,7 +175,7 @@ def write_groups(sink, t, ev, br, workers, load, progress, *, hashes=None, timin
             data = load(group)
             task = {} if timings is not None else None
             if timings is not None:
-                future = pool.submit(encoder.evaluate, group, data, buffer_input=True, timings=task)
+                future = pool.submit(encoder.evaluate, group, data, timings=task)
             elif hashes is None:
                 future = pool.submit(encoder.evaluate, group, data)
             else:

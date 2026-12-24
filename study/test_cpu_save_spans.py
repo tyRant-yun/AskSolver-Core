@@ -10,29 +10,25 @@ from .capacity import Sink
 
 
 class Probe(TestCase):
-    def test_contiguous_buffer_preserves_river_frame_bytes(self):
+    def test_river_pack_preserves_original_cpu_and_direct_gpu_frames(self):
         # No real policy or hand data. Include an empty slice and raw FP32 bytes.
         for words in ([], [0, 1, 0x80000000, 0x3f800000, 0x7fc00000]):
             plane = np.array(words, dtype="<u4").view("u1").reshape(-1, 4).T.copy()
-            old = parallel_full._pack_river(plane, direct=False, buffer_input=False)
-            new = parallel_full._pack_river(plane, direct=False, buffer_input=True)
+            old = codec.pack(plane.tobytes(), level=5)
+            new = parallel_full._pack_river(plane, direct=False)
             self.assertEqual(old, new)
             self.assertEqual(codec.unpack(new, plane.nbytes), plane.tobytes())
-            self.assertEqual(parallel_full._pack_river(plane, direct=True, buffer_input=False),
+            self.assertEqual(parallel_full._pack_river(plane, direct=True),
                              codec.pack(plane, level=1))
 
     def test_profiled_queue_preserves_order_hashes_and_reduction(self):
         class Encoder:
             def __init__(self, *_):
                 self.length = 1
-            def evaluate(self, group, raw, *, buffer_input=False, timings=None):
-                self.assert_modes(buffer_input, timings)
+            def evaluate(self, group, raw, *, timings=None):
                 if timings is not None:
                     timings["group_native_eval_task_s"] = 2.
                 return np.array([[group], [group*2.]]), [(b"x", str(group))]
-            @staticmethod
-            def assert_modes(buffer_input, timings):
-                assert buffer_input == (timings is not None)
         class MemorySink:
             def __init__(self):
                 self.data = []

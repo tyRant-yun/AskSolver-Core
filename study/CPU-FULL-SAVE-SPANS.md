@@ -1,14 +1,12 @@
-# CPU Full save instrumentation and copy reduction (P0 candidate)
+# CPU Full save instrumentation (P0 candidate)
 
-Status: local, unintegrated worktree based on Core `6960558`. No CPU/GPU solving, full study archive validation or performance benchmark was run. This is not a measured speedup.
+Status: instrumentation only. Scratch reuse, copy reduction and performance claims are deferred. The paired wide-range frozen writer experiment showed no clear end-to-end speedup or peak memory gain, despite local shuffle improvement.
 
 ## Scope and invariant
 
 `study.compact.save_full` is the CPU flop-start Full fast path when the independent audit is off. It still consumes exactly the frozen physical FP32 spool; the same native FP64 evaluator, geometry, hand ordering, packing level, compressed frame order, SHA-256, format, write bounds, flush, fsync and atomic publication remain. The receipt alone adds `saveTimings`; persisted archive metadata and block layout do not include timings.
 
-The new buffer path removes the second river-plane copy: `policy[start:end].view("u1").reshape(-1,4).T.copy()` creates the contiguous shuffled byte order. Passing that same buffer to the synchronous codec preserves its byte sequence and level 5; calling `tobytes()` first makes another full Python bytes object. The direct GPU path already provides a contiguous buffer at level 1. Independent GPU/RLP callers continue their old invocation; their measurements and mode are unchanged. ctypes libzstd can still copy internally; no claim is made about full backend-level zero-copy. Keep existing conservative capacity bound unchanged.
-
-For a wide tree, one less Python bytes materialization per river block is a clear work reduction; real latency and peak RAM impact are not known.
+The CPU level-5 encoder retains its original contiguous transpose and explicit bytes conversion. The direct GPU level-1 path still takes the original buffer. Capacity bounds and compression input types are unchanged.
 
 ## Time spans
 
@@ -38,11 +36,7 @@ All reported fields are elapsed seconds with monotonic clocks. A `*_task_s` is t
 
 ## Verification and handoff
 
-Run only `python -B -m unittest study.test_cpu_save_spans -v` during current no-real-computation restriction. Three synthetic tests passed on Python 3.14.3 stdlib zstd; the same three passed against the existing v0.3.4 packaged zstandard 0.25.0/NumPy 2.4.4. They compare frame bytes after identical byte shuffle, test ordering/reduction through mocked worker tasks, and test unchanged manifest/footer bytes and fsync call with a synthetic in-memory sink. They do not execute a hand evaluator or validate a real archive.
-
-When real testing is authorized, compare original vs candidate from the **same immutable already-frozen policy**: archive SHA and byte-for-byte equality (same codec/version), root receipt/EV/BR, complete independent verification and random readback, time spans and peak memory. No need to retrain for this isolated experiment. Validate on wide SRP and 3bet and both narrow/wide banks. Only claim speedup after measuring.
-
-Product integration after Core authorization: update the source pin and distribution, then extend the #133 bridge's local diagnostic allowlist to expose the known `saveTimings` keys, preserving missing fields as unknown and documenting overlapping task spans. The current published product does not surface these new subspans. Keep Core PR gated until real computation is authorized because existing Core PR CI executes solver correctness. No Core PR opened in this slice.
+Run `python -B -m unittest study.test_cpu_save_spans -v` to verify original CPU/direct GPU frame bytes, unchanged queue order and reduction, and unchanged manifest/footer and fsync. These small tests do not prove real archive performance. The product reports optional timing fields only if present in the authenticated archive creation receipt. Use immutable policy input and paired writer tests before claiming speed gains.
 
 Core review: `study/parallel_full.py::_pack_river`, `Encoder.evaluate`, `write_groups`; `study/compact.py::save_full`; `study/capacity.py::Sink.finish`; `study/test_cpu_save_spans.py`.
 
