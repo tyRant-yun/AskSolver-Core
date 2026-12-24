@@ -194,6 +194,7 @@ def recover_full_candidate(args, state, failure):
 
     try:
         poll()
+        check(receipt["archiveBytes"] == study["archiveBytes"], "candidate length mismatch")
         with Physical(path, study["manifestSha256"]) as db:
             db.verify(poll)
             provenance = db.meta["provenance"]
@@ -402,11 +403,12 @@ def _execute(args, cleanup, state):
                     if args.target_half_pct is not None:
                         check(reason == "gpu-checkpoint-target", "GPU quality target missed")
                     enter("save", args.save_timeout)
-                    m.await_sample()
-                    solver.retain_averages()
-                    m.await_sample()
                     export_owned = m.owned
                     try:
+                        m.await_sample()
+                        solver.retain_averages()
+                        m.await_sample()
+                        export_owned = m.owned
                         candidate_args = copy(args)
                         candidate_args.out = args.out.parent.resolve()/(
                             f".{args.out.stem}.{uuid4().hex}.candidate.rls")
@@ -420,6 +422,7 @@ def _execute(args, cleanup, state):
                         # The candidate context has discarded its partial file.
                         # Only then try a
                         # lossless frozen policy; it is NOT a training checkpoint.
+                        export_owned = m.owned
                         failed_save = state["saveFailure"] = dict(
                             **stage_failure(exc, "save"), trainingCompleted=True,
                             inputSha256=summary["inputSha256"], gpu=record, stopReason=reason)
@@ -507,7 +510,8 @@ def _execute(args, cleanup, state):
             stage.rename(recovery_path)
             cleanup.pop_all()
             failed_save["recovery"] = dict(kind="frozen-policy", archivePath=str(recovery_path),
-                                           manifestSha256=manifest_sha, archiveBytes=size)
+                                           manifestSha256=manifest_sha, archiveBytes=size,
+                                           archiveByteVerified=True, archiveSemanticVerified=False, contextVerified=True)
         except (Cancelled, KeyboardInterrupt):
             raise
         except Exception as recovery_exc:
@@ -523,6 +527,7 @@ def _execute(args, cleanup, state):
         return dict(**summary, manifestSha256=study["manifestSha256"], study=study,
                     policyValidated=True, archiveVerified=study["archiveVerified"],
                     quality=study["quality"], qualityTargetMet=study["qualityTargetMet"],
+                    archiveByteVerified=study["archiveVerified"], archiveSemanticVerified=False,
                     stopReason=reason, phase="save")
     audit_start = now()
     with stage.open("r+b") as fp:

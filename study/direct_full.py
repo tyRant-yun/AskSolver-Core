@@ -103,7 +103,7 @@ def write(publication, args, plan_info, game, tree, train, ranks, solver, summar
         ev.sums += sums[0]
         br.sums += sums[1]
         for river, (frame, digest) in enumerate(frames):
-            sink.write(frame)
+            sink.write_block(frame)
             index.append([group, river, len(frame), digest])
 
     prepared = now()
@@ -134,7 +134,7 @@ def write(publication, args, plan_info, game, tree, train, ranks, solver, summar
     difference = max(abs(record[k]-x) for k, x in zip(
         ("bb_ev", "sb_ev", "bb_br", "sb_br"), quality["evBb"]+quality["brBb"], strict=True))
     _check(difference < .0002, "physical GPU/FP64 mismatch")
-    sink.write(data)
+    sink.write_block(data)
     index.append([0, 0, len(data), sha256(data).hexdigest()])
     _check(len(index) == 2402, "incomplete direct study")
     meta = dict(_meta(game, tree, dict(summary, gpu=record, manifestSha256=None)),
@@ -164,5 +164,6 @@ def write(publication, args, plan_info, game, tree, train, ranks, solver, summar
                 policyReadbackBytes=read_bytes, encoderSha256=encoder_hash,
                 prepareSeconds=prepared-begin, readbackSeconds=transfer,
                 evaluateAndWriteSeconds=written-prepared, archiveVerified=verify,
+                archiveByteVerified=verify, archiveSemanticVerified=False,
                 verifySeconds=now()-written if verify else 0.0,
                 seconds=now()-begin)

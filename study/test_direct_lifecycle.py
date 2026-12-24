@@ -269,6 +269,17 @@ class Lifecycle(unittest.TestCase):
             self.assertFalse(receipt["archiveByteVerified"])
             self.assertTrue(Path(receipt["archivePath"]).exists())
 
+    def test_direct_writer_enforces_shared_block_limit_before_publication(self):
+        from study import capacity
+        with self.run_case(self.write_real_candidate) as (args, _, _), ExitStack() as cleanup, \
+                patch.object(capacity, "MAX_PHYSICAL_BLOCK_BYTES", 8):
+            result = worker.execute(args, cleanup)
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["code"], "save-rejected")
+            self.assertIn("physical block exceeds size contract", result["message"])
+            self.assertFalse(args.out.exists())
+            self.assertEqual(result["recovery"]["kind"], "frozen-policy")
+
     def test_damaged_candidate_cannot_be_registered(self):
         def corrupt(path, output):
             with path.open("r+b") as fp:

@@ -165,7 +165,7 @@ python -B cuda/worker/worker.py solve game.json study.rls --dcfr --turn-iso --e6
 - 仅本路径返回 `policyExport=gpu-direct-full/1`。顶层和 `study` 内的 `manifestSha256` 均绑定
   S3 目录。使用 `study.store.open_study(path, digest)` 打开。需要策略锁定或 worker 的
   `open/query/serve` 时应保留常规 RLP 工作流。
-- GPU stopping target and physical quality are recorded separately; the candidate contract below governs a physical target miss.
+- GPU 停止目标与独立物理精度分别记录；物理复算未达标时按下方候选合同处理。没有指定目标时按轮数停止。
   `quality` 给出物理 EV、BR 和 half NashConv 占底池的百分比。与普通 RLP 相同，
   `totalSeconds` 不含解释器启动和重开。完整用户等待时间另由外部进程计时。
 - `study.readbackSeconds` 统计转河代表组读回，已包含在 `study.evaluateAndWriteSeconds` 内。
