@@ -39,4 +39,3 @@ All reported fields are elapsed seconds with monotonic clocks. A `*_task_s` is t
 Run `python -B -m unittest study.test_cpu_save_spans -v` to verify original CPU/direct GPU frame bytes, unchanged queue order and reduction, and unchanged manifest/footer and fsync. These small tests do not prove real archive performance. The product reports optional timing fields only if present in the authenticated archive creation receipt. Use immutable policy input and paired writer tests before claiming speed gains.
 
 Core review: `study/parallel_full.py::_pack_river`, `Encoder.evaluate`, `write_groups`; `study/compact.py::save_full`; `study/capacity.py::Sink.finish`; `study/test_cpu_save_spans.py`.
-
