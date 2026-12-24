@@ -160,9 +160,6 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
         raw = read(tree.units[0])
         top = np.concatenate([raw[n.offset:n.offset+len(n.edges)*tree.widths[n.seat]]
                               for n in tree.trunk if n.kind == "d"])
-        # concatenate owns the reordered trunk data; do not keep the input bank
-        # resident while threaded group evaluation allocates its work buffers.
-        del raw
         ev, br = Replay(g, tree, top), Replay(g, tree, top)
         index, limit, _ = write_groups(sink, tree, ev, br, workers,
                                        lambda i: read(tree.infos[i-1][0]),

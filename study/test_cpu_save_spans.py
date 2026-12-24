@@ -21,25 +21,6 @@ class Probe(TestCase):
             self.assertEqual(parallel_full._pack_river(plane, direct=True, buffer_input=False),
                              codec.pack(plane, level=1))
 
-    def test_group_scratch_preserves_frames_across_empty_and_unequal_banks(self):
-        # Use bit patterns to catch accidental normalization (including signed zero).
-        scratch = np.empty(20, "u1")
-        patterns = np.array([1, 0x80000000, 0x3f800000, 0x7fc00000, 0], "<u4")
-        expected, frames = [], []
-        for count in (1, 0, 5, 2, 4):
-            raw = patterns[:count].view("<f4")
-            baseline = raw.view("u1").reshape(-1, 4).T.copy().tobytes()
-            expected.append(baseline)
-            plane = parallel_full._river_plane(raw, scratch)
-            self.assertTrue(plane.flags.c_contiguous)
-            if count:
-                self.assertTrue(np.shares_memory(plane, scratch))
-            frames.append(parallel_full._pack_river(plane, direct=False, buffer_input=True))
-            self.assertEqual(frames[-1], codec.pack(baseline, level=5))
-        scratch.fill(0xff)
-        for frame, reference in zip(frames, expected, strict=True):
-            self.assertEqual(codec.unpack(frame, len(reference)), reference)
-
     def test_profiled_queue_preserves_order_hashes_and_reduction(self):
         class Encoder:
             def __init__(self, *_):

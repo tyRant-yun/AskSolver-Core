@@ -46,7 +46,3 @@ Product integration after Core authorization: update the source pin and distribu
 
 Core review: `study/parallel_full.py::_pack_river`, `Encoder.evaluate`, `write_groups`; `study/compact.py::save_full`; `study/capacity.py::Sink.finish`; `study/test_cpu_save_spans.py`.
 
-
-## Bounded CPU shuffle workspace
-
-On the compact CPU flop Full fast path, each active group reuses one private scratch array sized for its largest river policy block. Byte-plane order and compression settings are unchanged. Compressing each slice is synchronous and returns an independently owned frame; no result is allowed to alias the mutable workspace. This replaces 48 per-block ndarray **data buffer** allocations with one per group (small views still exist). The original reordered trunk input is also released before the group pipeline. These are mechanical allocation reductions, not measured speedups or a reason to change the memory admission bound. GPU direct, external RLP, precision and audits are unchanged.

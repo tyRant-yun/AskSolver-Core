@@ -37,16 +37,6 @@ def _pack_river(plane, *, direct, buffer_input):
                       level=1 if direct else 5)
 
 
-def _river_plane(policy_slice, scratch):
-    """Byte-transpose to an optional task-private, reusable destination."""
-    src = policy_slice.view("u1").reshape(-1, 4).T
-    if scratch is None:
-        return src.copy()
-    dst = scratch[:src.size].reshape(src.shape)
-    np.copyto(dst, src, casting="no")
-    return dst
-
-
 class Encoder:
     """Immutable geometry shared by tasks. No node-by-hand river EV planes."""
     def __init__(self, tree, replay):
@@ -68,7 +58,6 @@ class Encoder:
         self.turn = turn
         self.ends = np.cumsum(counts)
         self.length = int(self.ends[-1])
-        self.river_scratch_bytes = int(counts[1:].max()) * np.dtype("<f4").itemsize
         _check(self.length == tree.units[1], "inconsistent policy length")
         self.nodes[:, 7] += (self.ends-counts)[self.nodes[:, 2]].astype("<i4")
         self.run = _library().full_bank
@@ -111,12 +100,11 @@ class Encoder:
         if timings is not None:
             timings["group_front_pack_task_s"] = perf_counter()-start
             timings["group_shuffle_task_s"] = timings["group_river_pack_task_s"] = 0.
-        # A synchronous compressor returns an independent frame before the next
-        # river can overwrite this buffer. Never share mutable storage across tasks.
-        scratch = np.empty(self.river_scratch_bytes, "u1") if buffer_input else None
         for start, end in zip(self.ends[:-1], self.ends[1:], strict=True):
+            # Copy once in C order. ndarray.tobytes on a strided transpose
+            # otherwise executes the slower general iterator.
             tick = perf_counter() if timings is not None else None
-            plane = _river_plane(policy[start:end], scratch)
+            plane = policy[start:end].view("u1").reshape(-1, 4).T.copy()
             if timings is not None:
                 timings["group_shuffle_task_s"] += perf_counter()-tick
                 tick = perf_counter()
