@@ -30,6 +30,12 @@ def _read(fp, count):
     return data
 
 
+def _pack_river(plane, *, direct):
+    # Keep the original CPU and direct GPU packing inputs and levels.
+    return codec.pack(plane if direct else plane.tobytes(),
+                      level=1 if direct else 5)
+
+
 class Encoder:
     """Immutable geometry shared by tasks. No node-by-hand river EV planes."""
     def __init__(self, tree, replay):
@@ -61,7 +67,10 @@ class Encoder:
         _authenticate(raw, digest)
         return self.evaluate(group, raw)
 
-    def evaluate(self, group, raw, *, direct=False):
+    def evaluate(self, group, raw, *, direct=False, timings=None):
+        # Each profiled task owns its own dict. The consumer combines times
+        # after future.result(); these worker-wall spans can overlap.
+        start = perf_counter() if timings is not None else None
         r = self.replay
         turn = r.game.cards[group-1]
         dead = r.flop | (1 << turn)
@@ -73,17 +82,39 @@ class Encoder:
         actions = np.empty(front, "<f4")
         arrays = (self.nodes, self.edges, self.starts, r.hands, cards, r.weights,
                   raw, sums, values, policy, actions)
+        if timings is not None:
+            timings["group_setup_task_s"] = perf_counter()-start
+            start = perf_counter()
         status = self.run(*r.game.widths, len(self.nodes), len(self.starts), len(raw),
                           self.length, front, self.turn, *(a.ctypes.data for a in arrays))
+        if timings is not None:
+            timings["group_native_eval_task_s"] = perf_counter()-start
+            start = perf_counter()
         _check(status == 0 and all(np.isfinite(x).all() for x in (sums, values, actions)),
                "invalid Full evaluation")
+        if timings is not None:
+            timings["group_finite_check_task_s"] = perf_counter()-start
+            start = perf_counter()
         frames = [_front(policy[:front], values, actions)]
+        if timings is not None:
+            timings["group_front_pack_task_s"] = perf_counter()-start
+            timings["group_shuffle_task_s"] = timings["group_river_pack_task_s"] = 0.
         for start, end in zip(self.ends[:-1], self.ends[1:], strict=True):
             # Copy once in C order. ndarray.tobytes on a strided transpose
             # otherwise executes the slower general iterator.
+            tick = perf_counter() if timings is not None else None
             plane = policy[start:end].view("u1").reshape(-1, 4).T.copy()
-            frames.append(codec.pack(plane if direct else plane.tobytes(), level=1 if direct else 5))
-        return sums, [(data, sha256(data).hexdigest()) for data in frames]
+            if timings is not None:
+                timings["group_shuffle_task_s"] += perf_counter()-tick
+                tick = perf_counter()
+            frames.append(_pack_river(plane, direct=direct))
+            if timings is not None:
+                timings["group_river_pack_task_s"] += perf_counter()-tick
+        tick = perf_counter() if timings is not None else None
+        result = [(data, sha256(data).hexdigest()) for data in frames]
+        if timings is not None:
+            timings["group_hash_task_s"] = perf_counter()-tick
+        return sums, result
 
 
 def _quality(game, top, tree, ev, br):
@@ -103,21 +134,38 @@ def _quality(game, top, tree, ev, br):
                                             nashConvBb=gap, halfPct=gap*5000/game.pot)
 
 
-def write_groups(sink, t, ev, br, workers, load, progress, *, hashes=None):
+def write_groups(sink, t, ev, br, workers, load, progress, *, hashes=None, timings=None):
     """Bound outstanding banks and commit physical turns in deck order."""
+    _check(timings is None or hashes is None, "timings require the CPU spool")
+    start = perf_counter() if timings is not None else None
     encoder = Encoder(t, ev)
+    if timings is not None:
+        timings["group_encoder_prepare_wall_s"] = perf_counter()-start
+        for key in ("group_wait_wall_s", "group_reduce_wall_s", "group_write_wall_s"):
+            timings[key] = 0.
     # Bound concurrent raw, dense, compressed and scratch buffers.
     per_task = 4*(max(n for n, *_ in t.infos)+2*encoder.length) + 64*MIB
     limit = min(workers, max(1, 3584*MIB // per_task))
     index, pending = [], deque()
     def consume():
-        group, future = pending.popleft()
+        group, future, task = pending.popleft()
+        tick = perf_counter() if timings is not None else None
         sums, frames = future.result()
+        if timings is not None:
+            timings["group_wait_wall_s"] += perf_counter()-tick
+            for key, value in task.items():
+                timings[key] = timings.get(key, 0.)+value
+            tick = perf_counter()
         ev.sums += sums[0]
         br.sums += sums[1]
+        if timings is not None:
+            timings["group_reduce_wall_s"] += perf_counter()-tick
+            tick = perf_counter()
         for river, (data, fingerprint) in enumerate(frames):
             sink.write_block(data)
             index.append([group, river, len(data), fingerprint])
+        if timings is not None:
+            timings["group_write_wall_s"] += perf_counter()-tick
         if progress:
             progress(group)
     prepared = perf_counter()
@@ -125,17 +173,22 @@ def write_groups(sink, t, ev, br, workers, load, progress, *, hashes=None):
         for group in range(1, 50):
             sink.check()
             data = load(group)
-            if hashes is None:
+            task = {} if timings is not None else None
+            if timings is not None:
+                future = pool.submit(encoder.evaluate, group, data, timings=task)
+            elif hashes is None:
                 future = pool.submit(encoder.evaluate, group, data)
             else:
                 future = pool.submit(encoder.encode, group, data, hashes[group])
-            pending.append((group, future))
+            pending.append((group, future, task))
             del future
             del data
             if len(pending) == limit:
                 consume()
         while pending:
             consume()
+    if timings is not None:
+        timings["group_pipeline_wall_s"] = perf_counter()-prepared
     return index, limit, prepared
 
 
