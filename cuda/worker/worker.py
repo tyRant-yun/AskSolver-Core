@@ -403,6 +403,9 @@ def _execute(args, cleanup, state):
                     if args.target_half_pct is not None:
                         check(reason == "gpu-checkpoint-target", "GPU quality target missed")
                     enter("save", args.save_timeout)
+                    def export_progress(stage):
+                        if getattr(args, "phase_progress", False):
+                            print("rl-progress", stage, record["rounds"], file=sys.stderr, flush=True)
                     export_owned = m.owned
                     try:
                         m.await_sample()
@@ -410,6 +413,7 @@ def _execute(args, cleanup, state):
                         m.await_sample()
                         export_owned = m.owned
                         candidate_args = copy(args)
+                        candidate_args.export_progress = export_progress
                         candidate_args.out = args.out.parent.resolve()/(
                             f".{args.out.stem}.{uuid4().hex}.candidate.rls")
                         with ExitStack() as candidate_publication:
@@ -427,6 +431,7 @@ def _execute(args, cleanup, state):
                             **stage_failure(exc, "save"), trainingCompleted=True,
                             inputSha256=summary["inputSha256"], gpu=record, stopReason=reason)
                         enter("recovery", args.recovery_timeout)
+                        export_progress("recover")
                         try:
                             import export_fast
                             from study.capacity import Budget
@@ -597,6 +602,7 @@ def main():
                            help="independent direct Full export and publication deadline, seconds")
             p.add_argument("--recovery-timeout", type=int, default=DEFAULT_RECOVERY_TIMEOUT_SECONDS,
                            help="independent bounded direct Full failure recovery deadline, seconds")
+            p.add_argument("--phase-progress", action="store_true", help="stream optional Full export stages on stderr")
             p.add_argument("--audit", action="store_true", help="reread all policy blocks before publication")
             p.add_argument("--full-workers", type=int)
             p.add_argument("--full-limit-mib", type=int)
