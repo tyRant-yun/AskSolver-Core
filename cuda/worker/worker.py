@@ -6,6 +6,7 @@ import json
 import os
 import sys
 from contextlib import ExitStack, closing
+from copy import copy
 from hashlib import sha256
 from pathlib import Path
 from time import perf_counter as now
@@ -39,6 +40,8 @@ from reader import ARCHIVE_SUFFIX, write_manifest
 PROTOCOL = "riverline-cuda-worker/1"
 DEFAULT_ROUNDS = 256
 DEFAULT_TIMEOUT_SECONDS = 600
+DEFAULT_SAVE_TIMEOUT_SECONDS = 600
+DEFAULT_RECOVERY_TIMEOUT_SECONDS = 600
 MAX_INPUT_BYTES = 512 * 1024
 
 
@@ -142,29 +145,130 @@ def run_checkpoints(solver, schedule, target):
     return curve, "iteration-limit"
 
 
+def stage_failure(exc, phase):
+    if isinstance(exc, TimeoutError):
+        code = "timeout" if phase in ("preflight", "training") else f"{phase}-timeout"
+    elif isinstance(exc, OSError):
+        code = f"{phase}-io" if phase in ("save", "recovery") else "rejected"
+    else:
+        code = f"{phase}-rejected" if phase in ("save", "recovery") else "rejected"
+    return dict(ok=False, code=code, phase=phase, message=str(exc))
+
+
+def promote_full(candidate, output):
+    """One completed file, same volume, never overwrite a destination."""
+    check(not os.path.lexists(output), "Full destination already exists")
+    if os.name == "nt":
+        candidate.rename(output)
+    else:
+        os.link(candidate, output)
+        candidate.unlink()
+
+
+def recover_full_candidate(args, state, failure):
+    from study.physical import Physical
+
+    candidate = state["candidate"]
+    path, study = candidate["path"], candidate["study"]
+    if not path.is_file():
+        failure["recoveryError"] = dict(ok=False, code="recovery-rejected",
+                                        phase="recovery", message="Full candidate missing")
+        return failure
+    receipt = dict(kind="quarantined-full", archivePath=str(path),
+                   manifestSha256=study["manifestSha256"], archiveBytes=path.stat().st_size,
+                   contextVerified=state.get("contextVerified", False),
+                   archiveByteVerified=False, archiveSemanticVerified=False)
+    failure["recovery"] = receipt
+    # A failure of the device/context/residency contract cannot be repaired by
+    # reading a file hash. Keep the bytes isolated and report that distinction.
+    if not receipt["contextVerified"]:
+        return failure
+
+    deadline = now() + args.recovery_timeout
+
+    def poll():
+        if args.cancel and args.cancel.exists():
+            raise Cancelled("cancel requested")
+        if now() >= deadline:
+            raise TimeoutError("recovery deadline exceeded")
+
+    try:
+        poll()
+        check(receipt["archiveBytes"] == study["archiveBytes"], "candidate length mismatch")
+        with Physical(path, study["manifestSha256"]) as db:
+            db.verify(poll)
+            provenance = db.meta["provenance"]
+            check(provenance["quality"] == study["quality"] and
+                  provenance["qualityTargetMet"] == study["qualityTargetMet"],
+                  "candidate quality provenance mismatch")
+        poll()
+        receipt.update(kind="verified-full", archiveByteVerified=True,
+                       quality=study["quality"], qualityTargetMet=study["qualityTargetMet"])
+    except (Cancelled, KeyboardInterrupt):
+        # The user stopped recovery. Do not label a partial verification valid.
+        failure["recoveryError"] = dict(ok=False, phase="recovery", code="cancelled")
+    except Exception as exc:
+        failure["recoveryError"] = stage_failure(exc, "recovery")
+    return failure
+
+
 def execute(args, cleanup):
-    # Do not publish a direct study until both CUDA context teardown
-    # and monitor shutdown have succeeded.
+    # The completed S3 candidate is committed while average policy is still
+    # resident. Normal publication is a final same-directory atomic rename.
+    # This preserves a single complete file if teardown or the rename fails.
     start = now()
-    with ExitStack() as publication:
-        result = _execute(args, cleanup, publication)
+    state = {"phase": "preflight"}
+    try:
+        result = _execute(args, cleanup, state)
+        if result.get("study"):
+            promote_full(state["candidate"]["path"], args.out)
+    except (Cancelled, KeyboardInterrupt):
+        candidate = state.get("candidate")
+        if candidate:
+            try:
+                candidate["path"].unlink(missing_ok=True)
+            except OSError:
+                # Cancellation does not authorize further verification.
+                return dict(ok=False, code="cancelled", phase=state["phase"],
+                            quarantinePath=str(candidate["path"]))
+        return dict(ok=False, code="cancelled", phase=state["phase"])
+    except Exception as exc:
+        failure = stage_failure(exc, state["phase"])
+        if not args.direct_full and failure["phase"] == "save":
+            failure["code"] = "timeout" if isinstance(exc, TimeoutError) else "rejected"
+        if "saveFailure" in state:
+            primary = state["saveFailure"]
+            primary.setdefault("recoveryError", failure)
+            return primary
+        if "candidate" in state:
+            return recover_full_candidate(args, state, failure)
+        return failure
     if result.get("study"):
         cleanup.pop_all()
         result["totalSeconds"] = now()-start
     return result
 
 
-def _execute(args, cleanup, publication):
+def _execute(args, cleanup, state):
     start = now()
+    integer(args.timeout, MAX_TIMEOUT_SECONDS)
+    deadline = start + args.timeout
+    if args.cmd == "solve":
+        integer(args.save_timeout, MAX_TIMEOUT_SECONDS)
+        integer(args.recovery_timeout, MAX_TIMEOUT_SECONDS)
 
     def poll():
         if args.cancel and args.cancel.exists():
             raise Cancelled("cancel requested")
-        if now() - start >= args.timeout:
-            raise TimeoutError("deadline exceeded")
+        if deadline is not None and now() >= deadline:
+            raise TimeoutError(f"{state['phase']} deadline exceeded")
+
+    def enter(next_phase, seconds):
+        nonlocal deadline
+        state["phase"] = next_phase
+        deadline = now() + seconds
 
     poll()
-    integer(args.timeout, MAX_TIMEOUT_SECONDS)
     check(args.input.stat().st_size <= MAX_INPUT_BYTES, "oversize request")
     raw = args.input.read_bytes()
     game = Game(loads(raw.decode("utf-8")))
@@ -272,6 +376,7 @@ def _execute(args, cleanup, publication):
         m.check()
         m.baseline = m.stats[-1][1]
         d.check_context()
+        state["phase"] = "training"
         with closing(Solver(e, train, game.weights)) as solver:
             m.arm(d.bytes["owned"])
             try:
@@ -288,19 +393,67 @@ def _execute(args, cleanup, publication):
                                                targetHalfPct=args.target_half_pct,
                                                checkpoints=schedule, curve=curve)
                 d.check_context()
+                poll()
                 hashes = []
+                failed_save = None
+                recovery_path = None
                 export_start = now()
                 export_sample = len(m.stats)
                 if direct:
                     if args.target_half_pct is not None:
                         check(reason == "gpu-checkpoint-target", "GPU quality target missed")
-                    m.await_sample()
-                    solver.retain_averages()
-                    m.await_sample()
+                    enter("save", args.save_timeout)
                     export_owned = m.owned
-                    study = direct_full.write(publication, args, direct_plan, game, t, train, ranks,
-                                              solver, summary, record, poll)
+                    try:
+                        m.await_sample()
+                        solver.retain_averages()
+                        m.await_sample()
+                        export_owned = m.owned
+                        candidate_args = copy(args)
+                        candidate_args.out = args.out.parent.resolve()/(
+                            f".{args.out.stem}.{uuid4().hex}.candidate.rls")
+                        with ExitStack() as candidate_publication:
+                            study = direct_full.write(candidate_publication, candidate_args,
+                                direct_plan, game, t, train, ranks, solver, summary, record, poll)
+                        state["candidate"] = dict(path=candidate_args.out, study=study)
+                    except (Cancelled, KeyboardInterrupt):
+                        raise
+                    except Exception as exc:
+                        # The candidate context has discarded its partial file.
+                        # Only then try a
+                        # lossless frozen policy; it is NOT a training checkpoint.
+                        export_owned = m.owned
+                        failed_save = state["saveFailure"] = dict(
+                            **stage_failure(exc, "save"), trainingCompleted=True,
+                            inputSha256=summary["inputSha256"], gpu=record, stopReason=reason)
+                        enter("recovery", args.recovery_timeout)
+                        try:
+                            import export_fast
+                            from study.capacity import Budget
+                            recovery_path = args.out.parent.resolve()/args.out.with_suffix(".recovery.rlp").name
+                            check(not os.path.lexists(recovery_path), "recovery destination already exists")
+                            size = t.state//2 + (4 << 20)
+                            recovery_budget = Budget(study_bytes=direct_plan[0].study_bytes)
+                            status = recovery_budget.plan(recovery_path, "full", size)
+                            check(not status["reasons"], ", ".join(status["reasons"]))
+                            d.check_context()
+                            with stage.open("xb") as fp:
+                                cleanup.callback(stage.unlink, missing_ok=True)
+                                hashes = export_fast.write(fp, game, t, train, ranks, solver, m.check,
+                                                           record["rounds"])
+                                check(fp.tell() == t.state//2, "incomplete recovery policy")
+                                fp.flush()
+                        except (Cancelled, KeyboardInterrupt):
+                            raise
+                        except Exception as recovery_exc:
+                            failed_save["recoveryError"] = stage_failure(recovery_exc, "recovery")
+                            recovery_path = None
+                            # Report the original error even if the recovery
+                            # budget expired. The external process deadline
+                            # still bounds cleanup.
+                            deadline = None
                 else:
+                    state["phase"] = "save"
                     with stage.open("xb") as fp:
                         cleanup.callback(stage.unlink, missing_ok=True)
                         rounds = record["rounds"] - args.delay
@@ -324,10 +477,46 @@ def _execute(args, cleanup, publication):
                                exportLocalPeak=max((r[0] for r in m.stats[export_sample:]), default=None))
             finally:
                 m.owned = 0
+    state["contextVerified"] = True
     summary["memory"] = m.result()
     if direct:
         summary["residency"] = dict(training=m.phase(record["owned"]), export=m.phase(export_owned))
     summary["contextVerified"] = True
+    if failed_save is not None:
+        if recovery_path is None:
+            return failed_save
+        # Write the standard RLP trailer after successful device teardown.
+        # The source is validated again from disk before atomic publication.
+        try:
+            import export_fast
+            with stage.open("r+b") as fp:
+                export_fast.verify(fp, t, ranks, hashes, record["rounds"], poll)
+                check(fp.tell() == t.state//2, "incomplete recovery policy scan")
+                summary.update(archiveVerified=True, quality="not-evaluated",
+                               policyValidated=True, stopReason=reason,
+                               recoveryKind="frozen-policy")
+                # RLP readers must not recognize the failed Full as its producer.
+                summary["policyExport"] = "physical-pipeline/1"
+                manifest_sha = write_manifest(fp, encode(dict(format=FORMAT, outcome="complete",
+                    input=raw.decode(), banks=hashes, summary=summary)))
+                fp.flush()
+                os.fsync(fp.fileno())
+            poll()
+            size = stage.stat().st_size
+            final_capacity = recovery_budget.plan(recovery_path, "full", 0)
+            check(not final_capacity["reasons"] and size <= final_capacity["limitBytes"],
+                  "recovery capacity changed during save")
+            check(not os.path.lexists(recovery_path), "recovery destination already exists")
+            stage.rename(recovery_path)
+            cleanup.pop_all()
+            failed_save["recovery"] = dict(kind="frozen-policy", archivePath=str(recovery_path),
+                                           manifestSha256=manifest_sha, archiveBytes=size,
+                                           archiveByteVerified=True, archiveSemanticVerified=False, contextVerified=True)
+        except (Cancelled, KeyboardInterrupt):
+            raise
+        except Exception as recovery_exc:
+            failed_save["recoveryError"] = stage_failure(recovery_exc, "recovery")
+        return failed_save
     if args.trace:
         with args.trace.open("xb") as log:
             cleanup.callback(args.trace.unlink, missing_ok=True)
@@ -337,7 +526,9 @@ def _execute(args, cleanup, publication):
     if direct:
         return dict(**summary, manifestSha256=study["manifestSha256"], study=study,
                     policyValidated=True, archiveVerified=study["archiveVerified"],
-                    quality=study["quality"], stopReason=reason)
+                    quality=study["quality"], qualityTargetMet=study["qualityTargetMet"],
+                    archiveByteVerified=study["archiveVerified"], archiveSemanticVerified=False,
+                    stopReason=reason, phase="save")
     audit_start = now()
     with stage.open("r+b") as fp:
         if args.audit:
@@ -402,6 +593,10 @@ def main():
         p.add_argument("--direct-full", action="store_true", help="plan or publish S3 Full without an RLP")
         if cmd == "solve":
             p.add_argument("out", type=Path)
+            p.add_argument("--save-timeout", type=int, default=DEFAULT_SAVE_TIMEOUT_SECONDS,
+                           help="independent direct Full export and publication deadline, seconds")
+            p.add_argument("--recovery-timeout", type=int, default=DEFAULT_RECOVERY_TIMEOUT_SECONDS,
+                           help="independent bounded direct Full failure recovery deadline, seconds")
             p.add_argument("--audit", action="store_true", help="reread all policy blocks before publication")
             p.add_argument("--full-workers", type=int)
             p.add_argument("--full-limit-mib", type=int)

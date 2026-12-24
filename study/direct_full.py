@@ -103,7 +103,7 @@ def write(publication, args, plan_info, game, tree, train, ranks, solver, summar
         ev.sums += sums[0]
         br.sums += sums[1]
         for river, (frame, digest) in enumerate(frames):
-            sink.write(frame)
+            sink.write_block(frame)
             index.append([group, river, len(frame), digest])
 
     prepared = now()
@@ -129,12 +129,12 @@ def write(publication, args, plan_info, game, tree, train, ranks, solver, summar
 
     data, quality = _quality(game, top, tree, ev, br)
     target = args.target_half_pct
-    if target is not None:
-        _check(0 <= quality["halfPct"] <= target, "physical quality target missed")
+    _check(quality["halfPct"] >= 0, "invalid physical quality")
+    target_met = None if target is None else quality["halfPct"] <= target
     difference = max(abs(record[k]-x) for k, x in zip(
         ("bb_ev", "sb_ev", "bb_br", "sb_br"), quality["evBb"]+quality["brBb"], strict=True))
     _check(difference < .0002, "physical GPU/FP64 mismatch")
-    sink.write(data)
+    sink.write_block(data)
     index.append([0, 0, len(data), sha256(data).hexdigest()])
     _check(len(index) == 2402, "incomplete direct study")
     meta = dict(_meta(game, tree, dict(summary, gpu=record, manifestSha256=None)),
@@ -144,21 +144,26 @@ def write(publication, args, plan_info, game, tree, train, ranks, solver, summar
     del source["manifestSha256"]
     source.update(producer="gpu-direct-full/1", buildSha256=summary["buildSha256"],
                   encoderSha256=encoder_hash, quality=quality, targetHalfPct=target,
+                  qualityTargetMet=target_met,
                   blocksSha256=sha256(_encode(index)).hexdigest())
     errors = dict.fromkeys(("strategy", "normalization", "evBb", "eq", "actionEvBb"), 0.)
     manifest = sink.finish(dict(storageMode="full", meta=meta, layout="physical",
                                 blocks=index, maximumError=errors))
     written = now()
-    if args.audit:
+    # A physical boundary crossing is a valid candidate only after a
+    # complete byte-authentication pass. It never meets the requested target.
+    verify = args.audit or target_met is False
+    if verify:
         with Physical(sink.fp.name, manifest) as db:
             db.verify(check)
     check()
     return dict(manifestSha256=manifest, mode="full", gameId=meta["gameId"],
                 nodes=tree.nodes, archiveBytes=sink.tell(), quality=quality,
                 maximumError=errors, gpuMaxDeltaBb=difference, workers=threads,
-                pipeline="gpu-direct-full/1", representativeBanks=len(remaining),
+                pipeline="gpu-direct-full/1", qualityTargetMet=target_met, representativeBanks=len(remaining),
                 policyReadbackBytes=read_bytes, encoderSha256=encoder_hash,
                 prepareSeconds=prepared-begin, readbackSeconds=transfer,
-                evaluateAndWriteSeconds=written-prepared, archiveVerified=args.audit,
-                verifySeconds=now()-written if args.audit else 0.0,
+                evaluateAndWriteSeconds=written-prepared, archiveVerified=verify,
+                archiveByteVerified=verify, archiveSemanticVerified=False,
+                verifySeconds=now()-written if verify else 0.0,
                 seconds=now()-begin)

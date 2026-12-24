@@ -165,9 +165,17 @@ python -B cuda/worker/worker.py solve game.json study.rls --dcfr --turn-iso --e6
 - 仅本路径返回 `policyExport=gpu-direct-full/1`。顶层和 `study` 内的 `manifestSha256` 均绑定
   S3 目录。使用 `study.store.open_study(path, digest)` 打开。需要策略锁定或 worker 的
   `open/query/serve` 时应保留常规 RLP 工作流。
-- 若给定目标，GPU 检查点和物理 FP64 复验均须达标，未达标拒绝发布。没有指定目标时按轮数停止。
+- GPU 停止目标与独立物理精度分别记录；物理复算未达标时按下方候选合同处理。没有指定目标时按轮数停止。
   `quality` 给出物理 EV、BR 和 half NashConv 占底池的百分比。与普通 RLP 相同，
   `totalSeconds` 不含解释器启动和重开。完整用户等待时间另由外部进程计时。
 - `study.readbackSeconds` 统计转河代表组读回，已包含在 `study.evaluateAndWriteSeconds` 内。
   `study.policyReadbackBytes` 包括翻牌，排除求解中的诊断读回。显存轨迹的受监测分配下限
   在销毁训练图并释放临时区时调至常驻静态数据及平均策略的大小。详见 [S3 说明](../../study/S3.md)。
+
+### Direct Full 生命周期和失败恢复
+
+- Direct Full 的 `--timeout` 只约束准备、训练和 GPU 停止条件检查；训练完成且 GPU 已达要求后单独启动 `--save-timeout`（默认 600 秒，范围 1–86400）。普通 RLP 的 `--timeout` 仍为整个命令期限。两者均是协作式期限：外部调用方需为 Direct Full 预留训练、保存、恢复三段时间及有界退出余量，而不是只等待训练期限。
+- GPU 已达目标，但物理 FP64 复算跨越目标时，如果物理结果有效、GPU/FP64 差异仍在合同内，则强制完整重读校验各压缩块，只提交明确的固定策略候选。返回 `qualityTargetMet=false`，写入 provenance 同名字段；不能把它当作目标已达。未指定目标为 null。物理复算与 GPU 差异超限仍拒绝 Full，并且不会放宽原有容差。
+- 保存阶段失败且 GPU 平均策略仍可安全读回时，在 `--recovery-timeout`（默认 600 秒）内尝试把同一策略导成完整、独立、逐 bank 校验过的 RLP。成功路径不会生成第二份文件，只有失败恢复才增加磁盘 I/O。原失败返回 `ok=false`、`phase=save`、`code=save-timeout|save-io|save-rejected`，同时提供 `recovery.kind=frozen-policy`、`archivePath`（本机绝对路径）、`manifestSha256`、`archiveBytes`。原 Full 路径不存在。恢复档保留所有物理分支的平均策略，不含 regret/训练状态，**不是续训 checkpoint**。可使用 `python -B -m study.stream RLP_PATH DIGEST OUTPUT.rls --storage full --fast-full --verify-quality` 重新完成归档，无须重新训练。
+- 恢复仍遵守显存有界、磁盘/库容量、目标路径不覆盖约束。失败时返回原错误及 `recoveryError`，不留下可被当作完整结果的部分文件。显式取消时不启动恢复工作。设备完整性失效、进程硬终止或空间不足不能保证保留策略；不得将失败恢复档标示为已达精度的解。
+- Direct Full 先在同目录原子提交唯一 `.<outstem>.<32hex>.candidate.rls`，仅设备验证/关闭、用户指定的 trace 及其余期限检查成功后，才移动**同一个文件**到正式路径；成功路径没有双份占用。后置 IO/rename 失败且设备关闭已验证时，在恢复期限内实际重读并认证候选文件目录、压缩块摘要和物理质量记录，返回 `recovery.kind=verified-full`，但 `ok=false`。`recovery.archiveByteVerified=true` 不是逐节点业务解码的证明，`archiveSemanticVerified=false`，`contextVerified=true`；质量是否达标仍由该候选的 `qualityTargetMet` 决定。如果设备/上下文关闭无法得到验证、候选已损坏或恢复校验失败，则返回 `quarantined-full`，不得自动登记为解。显式取消不继续恢复。
