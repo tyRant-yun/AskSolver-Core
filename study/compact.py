@@ -145,10 +145,16 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
     path = folder / "policy.f32"
     initial = path.stat()
     frozen = sha256()
+    timings = dict(spool_read_wall_s=0., spool_sha256_wall_s=0.,
+                   geometry_prepare_wall_s=perf_counter()-start)
     with publish(output, "full", estimate(tree, "full"), budget, cancel) as sink, path.open("rb") as fp:
         def read(count):
+            tick = perf_counter()
             raw = _read(fp, count)
+            timings["spool_read_wall_s"] += perf_counter()-tick
+            tick = perf_counter()
             frozen.update(raw)
+            timings["spool_sha256_wall_s"] += perf_counter()-tick
             return raw
 
         raw = read(tree.units[0])
@@ -157,12 +163,16 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
         ev, br = Replay(g, tree, top), Replay(g, tree, top)
         index, limit, _ = write_groups(sink, tree, ev, br, workers,
                                        lambda i: read(tree.infos[i-1][0]),
-                                       lambda i: progress(i*49, 2402))
+                                       lambda i: progress(i*49, 2402), timings=timings)
         _check(not fp.read(1), "trailing policy bytes")
         _unchanged(path, initial)
+        tick = perf_counter()
         front, quality = _quality(g, top, tree, ev, br)
+        timings["root_quality_pack_wall_s"] = perf_counter()-tick
+        tick = perf_counter()
         sink.write_block(front)
         index.append([0, 0, len(front), sha256(front).hexdigest()])
+        timings["root_write_hash_wall_s"] = perf_counter()-tick
         _check(len(index) == 2402, "incomplete Full archive")
         progress(2402, 2402)
         pins = dict(provenance, inputSha256=sha256(frame).hexdigest(), topologySha256=topology,
@@ -170,14 +180,17 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
         meta = dict(metadata(g, tree, pins), storage=FORMAT, storageMode="full")
         errors = dict.fromkeys(("strategy", "normalization", "evBb", "eq", "actionEvBb"), 0.)
         manifest = sink.finish(dict(storageMode="full", meta=meta, layout="physical",
-                                    blocks=index, maximumError=errors))
+                                    blocks=index, maximumError=errors), timings=timings)
         size = sink.tell()
         publishing()
+        publish_started = perf_counter()
+    timings["publication_wall_s"] = perf_counter()-publish_started
     return dict(manifestSha256=manifest, mode="full", gameId=meta["gameId"], nodes=tree.nodes,
                 sourceManifestSha256=meta["provenance"]["manifestSha256"], handCounts=tree.widths,
                 archiveBytes=size, totalBytes=size+budget.cache_bytes, checkpointBytes=budget.checkpoint_bytes,
                 temporaryPeakBytes=size, maximumError=errors, seconds=perf_counter()-start,
-                provenance=meta["provenance"], encodingQuality=quality, workers=limit)
+                provenance=meta["provenance"], encodingQuality=quality, workers=limit,
+                saveTimings=timings)
 
 
 def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None, progress=None,

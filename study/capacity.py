@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from shutil import disk_usage
 from tempfile import NamedTemporaryFile
+from time import perf_counter
 import re
 
 from .store import _check, _encode, _decode
@@ -87,14 +88,26 @@ class Sink:
         check_physical_block_size(len(data))
         self.write(data)
 
-    def finish(self, manifest):
+    def finish(self, manifest, *, timings=None):
+        tick = perf_counter() if timings is not None else None
         data = _encode(dict(manifest, format=FORMAT))
         _check(len(data) <= MAX_INDEX, "index exceeds format limit")
         digest = sha256(data).digest()
+        if timings is not None:
+            timings["manifest_encode_hash_wall_s"] = perf_counter()-tick
+            tick = perf_counter()
         self.write(data)
         self.write(digest + len(data).to_bytes(8, "little") + MAGIC)
+        if timings is not None:
+            timings["manifest_write_wall_s"] = perf_counter()-tick
+            tick = perf_counter()
         self.fp.flush()
+        if timings is not None:
+            timings["flush_wall_s"] = perf_counter()-tick
+            tick = perf_counter()
         os.fsync(self.fp.fileno())
+        if timings is not None:
+            timings["fsync_wall_s"] = perf_counter()-tick
         return digest.hex()
 
 
