@@ -6,7 +6,7 @@
 
 [Example](#one-synthetic-hand) · [Architecture](#engines-and-verification) · [Performance](#published-benchmark) · [Run](#reproduce) · [Source map](#repository-map-and-next-experiments)
 
-AskSolver Core is the native research solver for [AskSolver](https://github.com/tyRant-yun/asksolver). It solves heads-up no-limit hold’em after the flop. Give it the public cards, both players’ weighted private-card ranges, the starting pot, effective stacks and legal bet and raise sizes. It computes a strategy by hand and action, measures the gain available to a best response, and supports saving and querying policies on the paths below.
+AskSolver Core is the native research solver for [AskSolver](https://github.com/tyRant-yun/AskSolver). It solves heads-up no-limit hold’em after the flop. Give it the public cards, both players’ weighted private-card ranges, the starting pot, effective stacks and legal bet and raise sizes. It computes a strategy by hand and action, measures the gain available to a best response, and supports saving and querying policies on the paths below.
 
 ## One synthetic hand
 
