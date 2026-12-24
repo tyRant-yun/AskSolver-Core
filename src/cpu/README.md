@@ -21,3 +21,33 @@ The [flop capacity frame](flop_capacity_stdin.rs) supplies the same board, amoun
 Run [Reproduce](../../README.md#reproduce) for native build and tests. Use [CPU regressions](tests/) for legal topology and small reference policies, then the independent reader on the emitted bytes. Only a matched tree, same quality target, same output boundary and timed phases justify a speed ratio; see [benchmark identities](../../benchmarks/BASELINES.md).
 
 **贡献提示。** 改动遍历、存储或更新规则时，先验证动作树、权重与边界拒绝行为，再看收敛和耗时。容量计数、固定策略验算、诊断训练和可重开的求解结果是四种不同证据。
+
+## Platform memory guard (worker development only)
+
+Windows x64 keeps the Job Object process **commit** ceiling. On GNU/Linux x86_64
+and AArch64, the experimental Cargo feature `linux-native-guard` implements
+only the independent CLI's explicit `--memory-limit BYTES`. It sets and reads
+back both limits of `RLIMIT_AS` before dispatch. That is a **virtual address
+space** ceiling including mapped files and thread stacks, not RSS, system
+commit, or reserved RAM. Never install this process-wide, irreversible cap in
+a desktop process; run a one-shot child. The worker refuses limits below its
+startup footprint and never enlarges inherited soft or hard limits. Successful
+installation does not promise a solve will fit. On cancellation kill/reap that
+child and discard partial output; the caller's limits are independent.
+
+Host-aware compact CPU admission (including a numeric compact budget) remains
+**unavailable** on Linux: `/proc/meminfo` alone can overstate usable memory.
+Before enabling it, reconcile host memory and commit policy, service/container
+memory controller limits and usage for **all visible ancestors**, inherited
+process limits and startup headroom. Reject unverified mount/namespace layouts;
+re-read limits after capacity planning. On macOS ARM64 both the host probe and
+hard enforcement still fail closed. A Mach page count alone cannot substitute
+for a verified process guard. No GPU backend, product worker selection or
+platform packaging is enabled by this feature.
+
+Focused future verification on a 64-bit GNU/Linux runner (no solver execution):
+`cargo test --manifest-path src/cpu/Cargo.toml --features linux-native-guard --test linux_native_memory`.
+The test lowers only a short-lived child process's limit and checks both
+allocation refusal and unchanged parent limits. Also verify launcher cancellation,
+cgroup headroom (including a constrained parent behind an unrestricted child),
+and a correctly pinned native CLI build before advertising Linux product support.

@@ -1,4 +1,4 @@
-//! Windows process commit ceiling before the native solver allocates its tree.
+//! Install a verified, platform-specific worker ceiling before allocating the tree.
 #[cfg(all(windows, target_pointer_width = "64"))]
 mod win {
     use std::{ffi::c_void, mem::size_of, ptr::null};
@@ -171,6 +171,19 @@ mod win {
 }
 #[cfg(all(windows, target_pointer_width = "64"))]
 pub use win::Limit;
+#[cfg(any(
+    test,
+    all(
+        feature = "linux-native-guard",
+        target_os = "linux",
+        target_pointer_width = "64",
+        target_env = "gnu",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )
+))]
+#[path = "native_memory_linux.rs"]
+mod linux;
+
 #[cfg(not(all(windows, target_pointer_width = "64")))]
 pub struct Limit;
 #[cfg(not(all(windows, target_pointer_width = "64")))]
@@ -178,9 +191,31 @@ impl Limit {
     #[cfg(feature = "compact-cpu")]
     #[allow(dead_code)]
     pub fn available() -> Result<(usize, usize), String> {
+        // An address-space cap does not establish host or parent-cgroup headroom.
         Err("no verified host memory probe".into())
     }
-    pub fn install(_: usize) -> Result<Self, String> {
-        Err("memory-limit: no verified native guard on this platform".into())
+    pub fn install(bytes: usize) -> Result<Self, String> {
+        #[cfg(all(
+            feature = "linux-native-guard",
+            target_os = "linux",
+            target_pointer_width = "64",
+            target_env = "gnu",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        ))]
+        {
+            linux::install(bytes)?;
+            Ok(Self)
+        }
+        #[cfg(not(all(
+            feature = "linux-native-guard",
+            target_os = "linux",
+            target_pointer_width = "64",
+            target_env = "gnu",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        )))]
+        {
+            let _ = bytes;
+            Err("memory-limit: no verified native guard on this platform".into())
+        }
     }
 }
