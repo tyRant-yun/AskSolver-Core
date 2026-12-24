@@ -102,3 +102,7 @@ python -B research/verify.py
 | 配置与执行 | [实验参数](configs/README.md) · [公共调度](benchmarks/framework/tts_run.py) · [训练](cuda/worker/training.py) · [归档查询](cuda/worker/reader.py) |
 | 研究路线 | 近期目标为 30 秒内达到同树 0.1% 并返回首查。先验证反弹分支，再分解验算与存档成本，并在留出牌面检验泛化。长期方向为交互式扑克研究平台。 |
 | 来源与贡献 | [源码来源](docs/research/source-provenance.md) · [贡献指南](CONTRIBUTING.md) · [变更记录](CHANGELOG.md) |
+
+## 开源许可
+
+自研求解器与原创工程文档采用 [AGPL-3.0-or-later](LICENSE)。第三方依赖、研究数据与 CUDA 驱动/工具链仍遵守各自条款，详见[许可范围](LICENSE-SCOPE.md)。
