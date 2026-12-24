@@ -108,15 +108,37 @@ class PhysicalBlocks:
             directory(self.fp, self.digest)
             self.cache.clear()
             self.used = 0
-            for key in self.index:
+            # The root and one turn parent are retained for this verification
+            # pass, independent of the interactive LRU's single-block limit.
+            # This avoids 48 repeated parent decodes per group on large trees.
+            def validated(key, parent=None):
                 if check:
                     check()
-                policy, values, actions = self._decode(*key)
+                policy, values, actions = self._decode(*key, parent_policy=parent)
                 _check(all(np.isfinite(x).all() for x in (policy, values, actions))
                        and np.all(policy >= 0), "invalid decoded S3 plane")
+                equity = values.reshape(-1, 2, self.width)[:, 1]
+                # Native replay clamps equities; bounded codec corrections do too.
+                _check(np.min(equity, initial=0) >= 0 and np.max(equity, initial=1) <= 1, "decoded equity outside [0, 1]")
+                return policy
+
+            top = validated((0, 0))
+            if self.tree.groups:
+                self.slice = Layout(self.tree) if self.current else Layout(self.tree, river=1)
+                self.replay = Replay(self.game, self.tree, top)
+            del top
+            try:
+                for group in range(1, self.tree.groups + 1):
+                    parent = validated((group, 0))
+                    if not self.current:
+                        for river in range(1, 49):
+                            validated((group, river), parent)
+                    del parent
+            finally:
+                self.slice = self.replay = None
             return True
 
-    def _decode(self, group, river):
+    def _decode(self, group, river, *, parent_policy=None):
         data = self._raw((group, river))
         _, _, counts, slots = self.geometry[int(bool(group))]
         size = slots[river]
@@ -168,7 +190,7 @@ class PhysicalBlocks:
             codec.policy(self.replay, group, river, layout.nodes[rows], policy,
                          "compact-v2" if self.adaptive else self.mode, code)
         combined = np.empty(layout.length, "<f4")
-        combined[layout.slots[0]] = self._block(group, 0)[0]
+        combined[layout.slots[0]] = (self._block(group, 0)[0] if parent_policy is None else parent_policy)
         combined[ix] = policy
         self.replay.sums.fill(0)
         v, a = self.replay.run(layout, group, combined, river)

@@ -154,6 +154,9 @@ def write(publication, args, plan_info, game, tree, train, ranks, solver, summar
     # complete byte-authentication pass. It never meets the requested target.
     verify = args.audit or target_met is False
     if verify:
+        progress = getattr(args, "export_progress", None)
+        if progress is not None:
+            progress("audit")
         with Physical(sink.fp.name, manifest) as db:
             db.verify(check)
     check()

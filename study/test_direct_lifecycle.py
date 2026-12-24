@@ -133,7 +133,13 @@ class Lifecycle(unittest.TestCase):
             clock.t += 11
             poll()
         with self.run_case(save) as (args, _, solver), ExitStack() as cleanup:
-            result = worker.execute(args, cleanup)
+            from contextlib import redirect_stderr
+            from io import StringIO
+            phases = StringIO()
+            args.phase_progress = True
+            with redirect_stderr(phases):
+                result = worker.execute(args, cleanup)
+            self.assertIn("rl-progress recover 8", phases.getvalue().splitlines())
             self.assertFalse(result["ok"])
             self.assertEqual((result["phase"], result["code"]), ("save", "save-timeout"))
             receipt = result["recovery"]
@@ -329,6 +335,8 @@ class PhysicalCandidate(unittest.TestCase):
                 "commit": 1 << 40}), patch.object(direct_full, "_quality", side_effect=measured):
             args = SimpleNamespace(out=Path(folder)/"baseline.rls", target_half_pct=None,
                                    full_workers=2, audit=True)
+            phases = []
+            args.export_progress = phases.append
             plan = direct_full.plan(args.out, tree, None)
             with ExitStack() as publish:
                 baseline = direct_full.write(publish, args, plan, game, tree, train, ranks,
@@ -344,6 +352,7 @@ class PhysicalCandidate(unittest.TestCase):
             self.assertFalse(result["qualityTargetMet"])
             self.assertTrue(result["archiveVerified"])
             self.assertEqual(result["quality"], baseline["quality"])
+            self.assertEqual(phases, ["audit", "audit"])
             with open_study(args.out, result["manifestSha256"]) as study:
                 self.assertTrue(study.verify())
                 self.assertFalse(study.meta["provenance"]["qualityTargetMet"])
