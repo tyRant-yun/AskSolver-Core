@@ -68,11 +68,32 @@ def save_once(source, digest, output, *, mode="standard", budget=Budget(), **opt
         return save_tree(source, digest, path, mode=mode, budget=budget, **options)
     with path.open("rb") as fp:
         _, _, saved = directory(fp)
+    from .physical import Physical
     with open_study(path, saved) as db:
+        _check(isinstance(db, Physical), "reuse requires complete physical S3")
         provenance = db.meta.get("provenance", {})
         _check(db.meta.get("storageMode") == mode and provenance.get("manifestSha256") == digest
                and db.meta.get("scope") == "complete-tree", "different saved study")
-        db.verify()
+        algorithm = options.get("algorithm")
+        _check(algorithm is None or provenance.get("algorithm") == algorithm,
+               "unexpected algorithm")
+        _check(not options.get("fast_full") or mode == "full", "--fast-full requires --storage full")
+        cancel = options.get("cancel")
+
+        def check():
+            if cancel and cancel():
+                raise InterruptedError("study verification cancelled")
+
+        check()
+        db.verify(check)
+        extra = {}
+        if options.get("verify_quality") or options.get("fast_full"):
+            from .decoded import quality
+            result = quality(db, cancel=cancel)
+            extra["quality"] = dict(method="physical-fp64/1", evBb=result["ev"],
+                                    brBb=result["br"], nashConvBb=result["nashConv"],
+                                    halfPct=result["nashConv"]*5000/db._game.pot)
+        check()
         size = path.stat().st_size
         plan = budget.plan(path, mode, 0)
         _check(not plan["reasons"] and size+budget.cache_bytes <= plan["limitBytes"],
@@ -80,7 +101,7 @@ def save_once(source, digest, output, *, mode="standard", budget=Budget(), **opt
         return dict(manifestSha256=saved, sourceManifestSha256=digest, mode=mode,
                     archiveBytes=size, totalBytes=size+budget.cache_bytes,
                     checkpointBytes=budget.checkpoint_bytes, gameId=db.meta["gameId"],
-                    nodes=provenance["nodes"], temporaryPeakBytes=0, reused=True)
+                    nodes=provenance["nodes"], temporaryPeakBytes=0, reused=True, **extra)
 
 
 def main():
@@ -90,9 +111,12 @@ def main():
     parser.add_argument("digest", nargs="?")
     parser.add_argument("output", type=Path, nargs="?")
     parser.add_argument("--mode", choices=LIMITS, default="standard")
+    parser.add_argument("--semantic", action="store_true", help="decode every physical block on verify")
     parser.add_argument("--library", type=Path)
     parser.add_argument("--limit-mib", type=int)
     args = parser.parse_args()
+    if args.semantic and args.operation != "verify":
+        parser.error("--semantic requires verify")
     try:
         if args.operation == "recover":
             result = dict(recovered=recover(args.source))
@@ -100,7 +124,12 @@ def main():
             parser.error("trusted digest required")
         elif args.operation == "verify":
             with open_study(args.source, args.digest) as db:
-                result = dict(verified=db.verify(), storage=db.meta.get("storage"))
+                if args.semantic:
+                    _check(hasattr(db, "verify_semantic"), "semantic readback requires physical S3")
+                    result = dict(verified=db.verify_semantic(), storage=db.meta.get("storage"),
+                                  verification="physical-decode")
+                else:
+                    result = dict(verified=db.verify(), storage=db.meta.get("storage"))
         else:
             if not args.output:
                 parser.error("output required")

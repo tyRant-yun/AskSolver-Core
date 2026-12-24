@@ -135,6 +135,7 @@ class Study3(unittest.TestCase):
                 outputs.append((dest, receipt["manifestSha256"]))
                 with store.open_study(*outputs[-1]) as db:
                     self.assertTrue(db.verify())
+                    self.assertTrue(db.verify_semantic())
                     self.assertEqual(db.summary([]), baseline.summary([]))
                     for card in ["2d", "Ac", "Qd"]:
                         path = [0, 0, card, 0, 0, "4h"]
@@ -283,6 +284,82 @@ class Study3(unittest.TestCase):
         self.assertFalse(recover(self.folder))
         self.assertEqual(list(self.folder.iterdir()), [target])
         self.assertEqual(target.read_bytes(), b"preserve")
+
+    def test_row_probability_and_joint_mass_contract(self):
+        def s3(path, meta, nodes):
+            return storage.save_rows(path, meta, nodes)["manifestSha256"]
+
+        for writer in (store.write, s3):
+            for index, mutate in enumerate((
+                lambda n: n[0]["rows"][0][1].update(eq=1.2),
+                lambda n: n[0]["rows"][0][1].update(jointMass=2.),
+                lambda n: n[0].update(eq=[-.1, .5]),
+                lambda n: n[0].update(absoluteReach=1.1),
+            )):
+                path = self.folder/f"{writer.__name__}-{index}.rls"
+                nodes = s1_reports()
+                mutate(nodes)
+                with self.subTest(writer=writer.__name__, case=index):
+                    with self.assertRaises(ValueError):
+                        writer(path, {}, nodes)
+                    self.assertFalse(path.exists())
+            nodes = s1_reports()
+            for node in nodes:
+                node["rows"][0][1].update(reach=.5, opponentMass=6., jointMass=3.)
+            path = self.folder/f"{writer.__name__}-valid.rls"
+            with store.open_study(path, writer(path, {}, nodes)) as db:
+                self.assertTrue(db.verify())
+
+    def test_shared_physical_block_limit_rejects_before_publication(self):
+        src, dst = self.folder/"x.rlp", self.folder/"x.rls"
+        digest = fixture(src, spot("jam"))
+        with patch("study.capacity.MAX_PHYSICAL_BLOCK_BYTES", 8, create=True):
+            for fast in (False, True):
+                with self.subTest(fast=fast):
+                    dst = self.folder/f"x-{fast}.rls"
+                    with self.assertRaisesRegex(ValueError, "physical block"):
+                        stream.produce(src, digest, dst, mode="full", fast_full=fast)
+                    self.assertFalse(dst.exists())
+        self.assertFalse((self.folder/".study-save.lock").exists())
+        dst = self.folder/"valid.rls"
+        result = stream.produce(src, digest, dst, mode="full")
+        with patch("study.capacity.MAX_PHYSICAL_BLOCK_BYTES", 8):
+            with self.assertRaisesRegex(ValueError, "physical block"):
+                store.open_study(dst, result["manifestSha256"])
+
+    def test_distinct_physical_verification_levels(self):
+        from . import codec
+        src, dst = self.folder/"x.rlp", self.folder/"x.rls"
+        digest = fixture(src, spot("jam"), uniform=True)
+        # Simulate an encoder returning a well-formed compressed frame of
+        # the wrong size, with the writer's genuine digest.
+        with patch("study.archive._front", return_value=codec.pack(b"")):
+            result = stream.produce(src, digest, dst, mode="full")
+        with store.open_study(dst, result["manifestSha256"]) as db:
+            self.assertTrue(db.verify())
+            self.assertRaises(ValueError, db.summary, [])
+            self.assertRaisesRegex(ValueError, "wrong front block length", db.verify_semantic)
+
+    def test_reuse_honors_requested_quality_and_cancellation(self):
+        src, dst = self.folder/"x.rlp", self.folder/"x.rls"
+        digest = fixture(src, spot("jam"))
+        first = storage.save_once(src, digest, dst, mode="full")
+        self.assertNotIn("quality", first)
+        with self.subTest(request="cancel"):
+            with self.assertRaises(InterruptedError):
+                storage.save_once(src, digest, dst, mode="full", cancel=lambda: True)
+        repeat = storage.save_once(src, digest, dst, mode="full", verify_quality=True)
+        self.assertTrue(repeat["reused"])
+        self.assertIn("quality", repeat)
+        self.assertEqual(repeat["quality"]["method"], "physical-fp64/1")
+        self.assertEqual(first["manifestSha256"], repeat["manifestSha256"])
+        fresh = storage.save_once(src, digest, self.folder/"fresh.rls", mode="full",
+                                  verify_quality=True)
+        for key in ("evBb", "brBb", "nashConvBb", "halfPct"):
+            self.assertEqual(repeat["quality"][key], fresh["quality"][key])
+        with self.assertRaisesRegex(ValueError, "unexpected algorithm"):
+            storage.save_once(src, digest, dst, mode="full", algorithm="other")
+
 
     def test_cancelled_physical(self):
         path = self.folder / "job.rlp"

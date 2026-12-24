@@ -161,7 +161,7 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
         _check(not fp.read(1), "trailing policy bytes")
         _unchanged(path, initial)
         front, quality = _quality(g, top, tree, ev, br)
-        sink.write(front)
+        sink.write_block(front)
         index.append([0, 0, len(front), sha256(front).hexdigest()])
         _check(len(index) == 2402, "incomplete Full archive")
         progress(2402, 2402)
