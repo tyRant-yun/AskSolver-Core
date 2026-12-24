@@ -6,6 +6,8 @@ P1 chooses two integer amounts at one information set family, the SB acting in p
 
 研究限定为 HU 单次加注底池。SB 开到 2.5 bb，BB 跟注，翻牌底池 5 bb，剩余 27.5 bb，无抽水。30 bb 有效筹码是容量约束下的实验设定。保留 BB 领先下注和每条真实加注路径。只改变 BB 过牌后 SB 的两个首注额。所有后续命令在仓库根目录的 PowerShell 执行，每次使用新的输出目录。
 
+Offline recommendation evidence reader (no solver): [historical menu receipts and next-step gates](NEXT-MENU.zh-CN.md).
+
 ## 先复核证据
 
 使用 Python 3.11 以上与 NumPy。源文件及测量参数按字节固定，需保留 Git 中的 LF。以下复算无需 GPU 或私有范围。第一条命令核对 [本次全量文件清单](results-index.json)、主实验、图表和补充分析。追加 `--capacity` 可重新生成两张主牌的 30 bb 容量普查。`--headroom` 进一步重建 30、40、100 bb 三种起始深度在两张牌上的全域显存直方图。只检查新主机上限时可直接查表，无需重算。
