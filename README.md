@@ -102,3 +102,7 @@ python -B research/verify.py
 | Launch and execution | [Settings](configs/tts-v1.json) · [Shared runner](benchmarks/framework/tts_run.py) · [Training](cuda/worker/training.py) · [Archive queries](cuda/worker/reader.py) |
 | Roadmap | Target a verified first query within 30 seconds at 0.1% on the same tree. Test the branch, separate audit and storage costs, then validate on held-out boards. The longer-term goal is an interactive poker research platform. |
 | Reuse and contribution | [Source provenance](docs/research/source-provenance.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) |
+
+## License
+
+First-party software and engineering documentation are licensed under [AGPL-3.0-or-later](LICENSE). See the [licensing scope](LICENSE-SCOPE.md) for external dependencies, research data and CUDA driver/toolchain boundaries.
