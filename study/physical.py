@@ -8,7 +8,7 @@ from threading import RLock
 import numpy as np
 
 from . import codec
-from .capacity import directory, FORMAT, MIB
+from .capacity import directory, FORMAT, MIB, check_physical_block_size
 from .replay import Layout, Replay
 from .store import _check
 from .stream_reader import StreamStudy
@@ -44,8 +44,9 @@ class PhysicalBlocks:
             for group, river, length, checksum in obj["blocks"]:
                 _check(all(type(n) is int for n in (group, river, length)) and
                        0 <= group <= 49 and 0 <= river <= (48 if group else 0)
-                       and (group, river) not in self.index and 0 < length <= 128*MIB
+                       and (group, river) not in self.index
                        and isinstance(checksum, str) and len(checksum) == 64, "bad S3 block")
+                check_physical_block_size(length)
                 self.index[group, river] = offset, length, checksum
                 offset += length
             count = (49 if len(self.meta["spec"]["board"]) == 4 else 1) if self.current else 2402
@@ -99,6 +100,21 @@ class PhysicalBlocks:
                 check()
             self._raw(key)
         return True
+
+    def verify_semantic(self, check=None):
+        # Read back each block with its geometry; discard the previous cache
+        # so dependent front blocks cannot hide a changed source.
+        with self.lock:
+            directory(self.fp, self.digest)
+            self.cache.clear()
+            self.used = 0
+            for key in self.index:
+                if check:
+                    check()
+                policy, values, actions = self._decode(*key)
+                _check(all(np.isfinite(x).all() for x in (policy, values, actions))
+                       and np.all(policy >= 0), "invalid decoded S3 plane")
+            return True
 
     def _decode(self, group, river):
         data = self._raw((group, river))
@@ -208,3 +224,9 @@ class Physical(StreamStudy):
         if self._blocks is None:
             raise ValueError("closed study")
         return self._blocks.verify(check)
+
+    def verify_semantic(self, check=None):
+        """Full decode and geometric readback; not a solver quality audit."""
+        if self._blocks is None:
+            raise ValueError("closed study")
+        return self._blocks.verify_semantic(check)

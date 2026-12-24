@@ -116,7 +116,7 @@ def write_groups(sink, t, ev, br, workers, load, progress, *, hashes=None):
         ev.sums += sums[0]
         br.sums += sums[1]
         for river, (data, fingerprint) in enumerate(frames):
-            sink.write(data)
+            sink.write_block(data)
             index.append([group, river, len(data), fingerprint])
         if progress:
             progress(group)
@@ -174,7 +174,7 @@ def save(source, digest, output, *, workers, algorithm=None, progress=None, budg
             index, limit, prepared = write_groups(sink, t, ev, br, workers, load, progress, hashes=hashes)
             _check(reader.file_identity(fp) == identity, "archive changed during evaluation")
             data, quality = _quality(g, top, t, ev, br)
-            sink.write(data)
+            sink.write_block(data)
             index.append([0, 0, len(data), sha256(data).hexdigest()])
             if progress:
                 progress(0)

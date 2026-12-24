@@ -196,7 +196,7 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                         data = struct.pack("<IBB", 0, *shared[key]) + data[4+size:]
                     else:
                         shared[key] = group, river
-                sink.write(data)
+                sink.write_block(data)
                 index.append([group, river, len(data), sha256(data).hexdigest()])
             if group and response is not None:
                 # _encode has installed the decoded strategy, including quantization.

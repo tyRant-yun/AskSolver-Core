@@ -15,6 +15,12 @@ LIMITS = {"compact": 512*MIB, "standard": 1024*MIB, "full": 3072*MIB}
 MAGIC = b"RLSTUDY3"
 FORMAT = "riverline-study/3"
 MAX_INDEX = 64*MIB
+MAX_PHYSICAL_BLOCK_BYTES = 128*MIB
+
+
+def check_physical_block_size(length):
+    _check(type(length) is int and 0 < length <= MAX_PHYSICAL_BLOCK_BYTES,
+           "physical block exceeds size contract")
 
 
 @dataclass(frozen=True)
@@ -76,6 +82,10 @@ class Sink:
             raise ValueError("study, library or disk capacity exceeded during write")
         if self.fp.write(data) != len(data):
             raise OSError("short study write")
+
+    def write_block(self, data):
+        check_physical_block_size(len(data))
+        self.write(data)
 
     def finish(self, manifest):
         data = _encode(dict(manifest, format=FORMAT))

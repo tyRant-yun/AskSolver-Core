@@ -78,6 +78,10 @@ def _number(x):
     return type(x) in (int, float)
 
 
+def _fraction(x):
+    return x is None or (_number(x) and -1e-10 <= x <= 1 + 1e-10)
+
+
 def _vector(v, width):
     return isinstance(v, list) and len(v) == width and all(
         x is None or _number(x) for x in v)
@@ -96,7 +100,8 @@ def _steps(node):
     _check(isinstance(board, list) and 3 <= len(board) <= 5 and
            all(c in _DECK for c in board) and len(set(board)) == len(board), "invalid board")
     _check(all(_number(node[k]) and node[k] >= 0 for k in ("potBb", "absoluteReach"))
-           and _vector(node["ev"], 2) and _vector(node["eq"], 2), "invalid aggregates")
+           and _fraction(node["absoluteReach"]) and _vector(node["ev"], 2)
+           and _vector(node["eq"], 2) and all(map(_fraction, node["eq"])), "invalid aggregates")
     actor, freq = node["actor"], node["frequencies"]
     if node["kind"] == "decision":
         _check(type(actor) is int and actor in (0, 1) and isinstance(actions, list)
@@ -134,9 +139,11 @@ def _validate_rows(rows, expected, node, seat):
                "missing row fields or wrong hand order")
         _check(all(_number(row[k]) and row[k] >= 0 for k in ("reach", "opponentMass", "jointMass")),
                "invalid mass")
+        _check(math.isclose(row["jointMass"], row["reach"] * row["opponentMass"],
+                            rel_tol=1e-9), "inconsistent joint mass")
         reached = row["jointMass"] > 0
         _check((_number(row["ev"]) if reached else row["ev"] is None)
-               and (row["eq"] is None or (reached and _number(row["eq"]))), "invalid EV or equity")
+               and (row["eq"] is None or (reached and _fraction(row["eq"]))), "invalid EV or equity")
         strategy, values = row["strategy"], row["actionEv"]
         blocked = combo[:2] in node["board"] or combo[2:] in node["board"]
         _check(not blocked or (row["reach"] == 0 and not reached), "blocked hand reached")
