@@ -7,7 +7,7 @@ import json
 import subprocess
 
 from . import gpu_policy_frozen as policy, gpu_frozen, policy_archive
-from .test_gpu_frozen_worker import Harness, NativeStudyWorker
+from .test_gpu_frozen_worker import Harness, NativeStudyWorker, worker
 
 
 class PolicyWorker(TestCase):
@@ -97,3 +97,20 @@ class PolicyWorker(TestCase):
             self.assertTrue(src.is_file() and lease.is_file() and h.native_path.is_file())
             self.assertEqual((len(h.events),len(h.pulls)),(events,pulls))
             self.assertFalse(list(h.root.glob("*.rlp")))
+
+
+    def test_late_promotion_failure_keeps_verified_policy_source(self):
+        with TemporaryDirectory() as temp:
+            h=Harness(temp);h.native_path=h.root/"result.rls"
+            with mock.patch.object(worker,"promote_full",side_effect=OSError("injected final publication failure")):
+                code,out,_=self.run_worker(h,*self.args(h))
+            self.assertNotEqual(code,0);self.assertFalse(h.native_path.exists())
+            r=out["recovery"]
+            self.assertEqual(r["kind"],"verified-native-frozen-policy")
+            self.assertTrue(r["archiveByteVerified"])
+            self.assertTrue(Path(r["archivePath"]).is_file() and Path(r["leasePath"]).is_file())
+            self.assertFalse(list(h.root.glob("*.rls")));self.assertFalse(list(h.root.glob("*.rlp")))
+            before=(len(h.events),len(h.pulls))
+            code,out,_=self.run_worker(h,"resume-policy-study",r["leasePath"],h.native_path,"--lease-sha256",r["leaseSha256"])
+            self.assertEqual(code,0,out)
+            self.assertEqual((len(h.events),len(h.pulls)),before)

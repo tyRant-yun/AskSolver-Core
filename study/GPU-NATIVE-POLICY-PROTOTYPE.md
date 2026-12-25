@@ -1,9 +1,9 @@
 # GPU native freeze → existing lossless policy archive (candidate)
 
-**Opt-in host prototype, not deployed.** This is a proposed additional GPU
+**Opt-in Core production candidate, not deployed.** This is a dedicated GPU
 storage target `policy-lossless-1`, not a new interpretation of Full, Standard,
-Compact, or legacy RLP. It does not modify worker CLI, product save selectors,
-release pins, GPU training, or the native freeze. No user archive or GPU solve
+Compact, or legacy RLP. The dedicated worker CLI shares verified native freeze/teardown, but does not modify
+product save selectors, release pins, GPU training or native freeze encoding. No user archive or GPU solve
 was used to establish the following evidence.
 
 ## Know why / know how
@@ -66,18 +66,19 @@ not provide bulk valued reports or RLP-referenced NodeLock. Keep the original
 valued/NodeLock route available. A future native lock representation would
 need a separate proof and contract.
 
-## Production integration (not implemented here)
+## Deployment integration and acceptance boundaries
 
-1. GPU worker needs a profile-aware discriminator, separate from S3 mode:
+1. Core now provides `--direct-policy-study` on plan/preflight/solve, separate from S3 mode:
    `policy-lossless-1` must not become `--direct-study compact`. Plan/preflight
-   should use `gpu_policy_frozen.requirements`, including conservative policy
+   uses `gpu_policy_frozen.requirements`, including conservative policy
    worst-case compressed size, native staging, queue and live RAM/commit quota.
    This prototype checks optional host allowance after native metadata rebuild;
    the real worker must also admit before training and before reopen.
-2. Reuse the existing exact-suit E6M9 freeze and verified teardown. A versioned
-   recovery lease must bind policy target/profile, writer implementation and
-   current source, and resume the same profile; do not interpret old valued
-   leases as policy. Native freeze/lease removal must occur only after durable
+2. Core reuses the existing exact-suit E6M9 freeze and verified teardown. A separate
+   `asksolver-gpu-native-policy-recovery/1` lease binds policy target/profile, writer and
+   current source; dedicated `resume-policy-study` rejects valued leases. A recovered
+   output receives independent full byte readback, not implicit numerical audit. Native
+   freeze/lease removal must occur only after durable
    Product registration, including uncertain recovery independent byte readback.
 3. Product `resident-flop.ts` currently maps `StorageTargetExpectation.mode`
    to `--direct-study`. Policy and valued compact both report mode "compact",
@@ -111,3 +112,13 @@ chance menus and explicit EV/EQ/action EV against lossless valued Full
 decode, post-processing and atomic publication; excludes GPU training, device
 transfer, real Windows setup and large user archives. Do not extrapolate these
 times to the user's reported 3.39M-node/207s save.
+
+
+The actual worker CLI has been tested using a deterministic small frozen
+source and intentionally fake CUDA ownership/teardown, with real native
+writer/reader, actual C++ decode, leases, and file publication. Success,
+pre-freeze cancel, post-freeze cancel, source corruption, wrong profile/pin,
+late promotion failure and no-training retry are covered. Real GPU execution,
+native Windows build, Product registration/retirement, and large archive
+performance still require integrated acceptance. See
+[strategy-only ADR](ADR-STRATEGY-ONLY-PRODUCTION.md).

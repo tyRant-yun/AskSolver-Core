@@ -169,3 +169,23 @@ lease/source till durable Product registration, uncertain recovery via
 exact target and full independent output byte verification. Legacy
 Full/Standard/Compact value read remains available; no new production
 implicit valued writer, no CFR on open.
+
+## Reproduction and integration review
+
+```sh
+python -B -m study.benchmark_gpu_policy_frozen target/gpu-policy-format-fixtures --repeats 3
+python -B -m study.benchmark_policy_formats target/gpu-policy-format-fixtures
+```
+
+The second command's alternative native/physical and rounding results are
+measurements, not a recommendation to quantize. It samples positive-mass
+action rows; genuinely zero-sum uniform fallback rows are not part of its
+error distribution. Source bank and metadata are public synthetic fixtures.
+
+Independent valued encoder optimization candidate 404f4e3 touches
+`cuda/worker/worker.py` and `study/gpu_frozen.py`. This strategy-only lane
+overlaps the former CLI dispatch and intentionally reuses the latter decoder;
+reconcile shared worker diff explicitly, preserve valued internal capability,
+and independently recompute policy encoder/library source hashes on the
+integrated commit. Do not describe valued encoding improvements as the
+new strategy save mechanism.

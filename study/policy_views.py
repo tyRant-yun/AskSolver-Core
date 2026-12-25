@@ -337,7 +337,15 @@ class PolicyMetrics:
                 data = self.cache[key]
                 return data, True
             p = self.db._position(key[-1])
-            if p.group:
+            start_cards=len(self.db._game.board)
+            if start_cards==5:
+                v,a,est,_=_local(self.db,p,cancel,self.limit);route="local"
+            elif start_cards==4 and not p.group:
+                # A direct turn's group is a physical river bank. Its trunk
+                # chance has only a representative template edge, so evaluating
+                # as a flop or as one arbitrary river would be wrong.
+                v,a,est,_=_turn_stream(self.db,p,key[-1],cancel,self.limit);route="river-frontiers"
+            elif p.group:
                 try:
                     v,a,est,_=_local(self.db,p,cancel,self.limit); route="local"
                 except ResourceBudgetExceeded:
