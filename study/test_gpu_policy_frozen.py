@@ -117,3 +117,65 @@ class NativePolicyDirect(TestCase):
                 direct.save_native_policy(src,r["manifestSha256"],dest,**kwargs)
             self.assertFalse(dest.exists());self.assertTrue(src.exists())
             self.assertFalse(list(folder.glob("*.partial")))
+
+    def test_recovery_no_clobber_and_no_leaf_symlink_escape(self):
+        with TemporaryDirectory() as temp:
+            root=Path(temp);inside=root/"trusted";outside=root/"outside"
+            inside.mkdir();outside.mkdir()
+            src,r,_,g,t,tr,_=fixture(inside)
+            r["physicalAverageBytes"]=t.state//2
+            commit=subprocess.check_output(["git","rev-parse","HEAD"]).decode().strip()
+            plan=direct.requirements(t,tr)
+            lease=direct.seal_policy_lease(src,r,source_commit=commit,plan=plan)
+            lease_path=Path(lease["leasePath"]);pin=lease["leaseSha256"]
+            original=sha256(src.read_bytes()).hexdigest();lease_hash=sha256(lease_path.read_bytes()).hexdigest()
+            def fresh(out,source=src):
+                return direct.save_native_policy(source,r["manifestSha256"],out,source_commit=commit,expected=r)
+            def resume(out,lease_file=lease_path):
+                return direct.resume_native_policy(lease_file,pin,out)
+            sentinel=inside/"existing.rls";sentinel.write_bytes(b"unchanged")
+            for write in (fresh,resume):
+                with self.assertRaises(FileExistsError):write(sentinel)
+                self.assertEqual(sentinel.read_bytes(),b"unchanged")
+                with self.assertRaises(ValueError):write(outside/"outside.rls")
+            self.assertFalse((outside/"outside.rls").exists())
+            escaped=outside/"escaped.rls";dangling=inside/"dangling.rls"
+            # This is an actual OS-level link, not a path mock; Windows may
+            # require Developer Mode or SeCreateSymbolicLinkPrivilege.
+            try:
+                dangling.symlink_to(escaped)
+            except OSError as exc:
+                if getattr(exc,"winerror",None)==1314 or exc.errno in (1,13,38,95):
+                    self.skipTest(f"OS symlink privilege unavailable: {exc}")
+                raise
+            target=outside/"unchanged.rls";target.write_bytes(b"outside sentinel")
+            linked=inside/"linked.rls";linked.symlink_to(target)
+            for write in (fresh,resume):
+                for output in (dangling,linked):
+                    with self.assertRaises(FileExistsError):write(output)
+                self.assertFalse(escaped.exists());self.assertTrue(dangling.is_symlink())
+                self.assertEqual(target.read_bytes(),b"outside sentinel");self.assertTrue(linked.is_symlink())
+            alias=inside/"alias.native";alias.symlink_to(src)
+            with self.assertRaisesRegex(ValueError,"invalid native policy source file"):
+                fresh(inside/"alias.rls",alias)
+            alias_lease=inside/"alias.native.receipt.json";alias_lease.symlink_to(lease_path)
+            with self.assertRaisesRegex(ValueError,"invalid native policy recovery lease"):
+                resume(inside/"alias-lease.rls",alias_lease)
+            # The leased source itself must not be replaced with a link after
+            # sealing, even if it points to identical retained bytes.
+            original_name=inside/"retained.native";src.rename(original_name)
+            try:
+                src.symlink_to(original_name)
+                with self.assertRaisesRegex(ValueError,"native policy recovery source extent changed"):
+                    resume(inside/"source-link.rls")
+                self.assertEqual(sha256(original_name.read_bytes()).hexdigest(),original)
+                self.assertTrue(src.is_symlink())
+            finally:
+                if src.is_symlink():src.unlink()
+                original_name.rename(src)
+            regular=inside/"recovered.rls";result=resume(regular)
+            self.assertTrue(result["archiveByteVerified"] and result["sourceRetained"])
+            with policy_archive.open_policy(regular,result["manifestSha256"]) as db:self.assertTrue(db.verify())
+            self.assertEqual(sha256(src.read_bytes()).hexdigest(),original)
+            self.assertEqual(sha256(lease_path.read_bytes()).hexdigest(),lease_hash)
+            self.assertFalse(list(inside.glob("*.partial")));self.assertFalse((inside/".study-save.lock").exists())

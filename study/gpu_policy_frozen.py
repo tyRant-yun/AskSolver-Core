@@ -6,6 +6,8 @@ This adapter is not yet called by Product's GPU save selector.
 """
 from hashlib import sha256
 from pathlib import Path
+from stat import S_ISREG
+import os
 from time import perf_counter
 
 from . import gpu_frozen, policy_archive
@@ -97,6 +99,26 @@ def check_host(plan, host_room):
            "insufficient host RAM or commit for native policy encoding")
 
 
+def _canonical_leaf(path):
+    # Resolve only the trusted containing directory, never an existing leaf.
+    # A dangling output symlink is an existing destination, not an alias to
+    # a permitted new file. Keep the literal leaf for publish's exclusive link.
+    path = Path(path)
+    return path.parent.resolve(strict=True) / path.name
+
+
+def _regular_identity(path):
+    st = path.lstat()
+    _check(S_ISREG(st.st_mode) and not path.is_symlink(), "invalid native policy source file")
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+def _new_target(output):
+    _check(output.suffix == ".rls", "invalid native policy target")
+    if os.path.lexists(output):
+        raise FileExistsError(output)
+
+
 def save_native_policy(path, native_manifest_sha, output, *, source_commit, expected,
                        budget=Budget(), cancel=None, poll=lambda:None, progress=None,
                        host_room=None, audit=False, workers=1, level=1,
@@ -108,10 +130,22 @@ def save_native_policy(path, native_manifest_sha, output, *, source_commit, expe
     """
     start = perf_counter()
     _, _, native = gpu_frozen._gpu()
-    path, output = Path(path).resolve(), Path(output).resolve()
-    _check(output.suffix == ".rls" and path != output, "invalid native policy target")
+    path, output = _canonical_leaf(path), _canonical_leaf(output)
+    _check(path.suffix == ".native" and path.parent == output.parent and path != output,
+           "native policy source and target must share the trusted directory")
+    _new_target(output)
+    source_identity = _regular_identity(path)
     _check(type(expected) is dict and expected["manifestSha256"] == native_manifest_sha
-           and path.stat().st_size == expected["archiveBytes"], "wrong native source receipt")
+           and source_identity[2] == expected["archiveBytes"], "wrong native source receipt")
+
+    def check_source_identity(db):
+        # On Windows CRT handle ctime and pathname ctime can represent
+        # different timestamps; keep both separately stable and compare
+        # device/inode/length/mtime between path and held handle.
+        current = _regular_identity(path)
+        _check(current == source_identity and current[:4] == db.identity[:4],
+               "native policy source path identity changed")
+        db._check_identity()
 
     def checked():
         poll()
@@ -121,6 +155,7 @@ def save_native_policy(path, native_manifest_sha, output, *, source_commit, expe
     _check(type(uncertain_recovery) is bool, "invalid native policy recovery boundary")
     checked()
     with native.NativePolicy(path, native_manifest_sha) as db:
+        check_source_identity(db)
         plan = requirements(db.physical,db.train,workers=workers,level=level,
                             queue_bytes=queue_bytes,verify_chunks=verify_chunks)
         if host_room is not None:
@@ -160,6 +195,7 @@ def save_native_policy(path, native_manifest_sha, output, *, source_commit, expe
         def finalize(policy_digest):
             decoded.update(chunks.finish())
             _check(policy_digest == decoded["physicalPolicySha256"], "native logical policy hash mismatch")
+            check_source_identity(db)
             if source_verified is not None:
                 source_verified()
             provenance.update(bind_consumed_policy(receipt,policy_digest,decoded["physicalBytes"]),
@@ -197,7 +233,7 @@ def save_native_policy(path, native_manifest_sha, output, *, source_commit, expe
                                                     consumed_policy_sha256=decoded["physicalPolicySha256"],
                                                     consumed_policy_bytes=decoded["physicalBytes"],
                                                     trust_boundary="uncertain-recovery" if uncertain_recovery else "fresh"))
-            db._check_identity()
+            check_source_identity(db)
             checked()
 
         result = policy_archive._write_policy(chunks,m["physicalAverageBytes"],output,finalize,
@@ -271,7 +307,8 @@ def resume_native_policy(lease_path, lease_sha, output, *, budget=Budget(),cance
     """
     import json
     from stat import S_ISREG
-    lease_path,output=Path(lease_path),Path(output)
+    lease_path,output=_canonical_leaf(lease_path),_canonical_leaf(output)
+    _new_target(output)
     st=lease_path.lstat()
     _check(S_ISREG(st.st_mode) and not lease_path.is_symlink() and 0<st.st_size<=LEASE_LIMIT,
            "invalid native policy recovery lease")
@@ -291,7 +328,7 @@ def resume_native_policy(lease_path, lease_sha, output, *, budget=Budget(),cance
     _check(type(basename) is str and Path(basename).name==basename and "/" not in basename and "\\" not in basename
            and basename.endswith(".native"),"unsafe native policy recovery path")
     source=lease_path.parent/basename
-    _check(lease_path==source.with_suffix(".native.receipt.json") and output.parent.resolve()==source.parent.resolve(),
+    _check(lease_path==source.with_suffix(".native.receipt.json") and output.parent==source.parent,
            "native policy recovery outside its library")
     receipt=lease["nativeReceipt"]
     st=source.lstat()

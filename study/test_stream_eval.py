@@ -223,4 +223,13 @@ def load_tests(loader, tests, pattern):
     # Include the same gates in local discovery and the existing Study CI job.
     from . import s3_checks
     tests.addTests(loader.loadTestsFromModule(s3_checks))
+    # Policy target changed production-facing producer/reader and recovery
+    # contracts. Select actual affected host-only classes once; importing a
+    # module's other test classes would silently duplicate the fixed gate.
+    for name in ("study.test_gpu_policy_frozen.NativePolicyDirect",
+                 "study.test_gpu_policy_worker.PolicyWorker",
+                 "study.test_current_policy.CurrentPolicy",
+                 "study.test_policy_views.FixedPolicyViews",
+                 "study.test_frozen_source_contract.FrozenSourceContract"):
+        tests.addTests(loader.loadTestsFromName(name))
     return tests
