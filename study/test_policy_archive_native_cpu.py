@@ -84,6 +84,15 @@ class NativePolicyArchive(unittest.TestCase):
                     save_policy(FRAME,packed,root/"no-receipt.rls",provenance)
                 with self.assertRaisesRegex(ValueError,"quality mismatch"):
                     save_policy(FRAME,packed,root/"wrong-quality.rls",dict(provenance,halfCbb=2),frozen_source=sealed)
+                rejected=root/"readback-rejected.rls"
+                def reject_before_publish(candidate,digest):
+                    self.assertFalse(rejected.exists())
+                    with open_policy(candidate,digest) as db:
+                        self.assertEqual(db.policy_summary([])["ev"],[None,None])
+                    raise ValueError("independent readback rejected")
+                with self.assertRaisesRegex(ValueError,"independent readback rejected"):
+                    save_policy(FRAME,packed,rejected,provenance,frozen_source=sealed,validate=reject_before_publish)
+                self.assertFalse(rejected.exists())
                 raw=bytearray((packed/frozen_policy.DATA).read_bytes());raw[0]^=1
                 (packed/frozen_policy.DATA).write_bytes(raw)
                 with self.assertRaisesRegex(ValueError,"digest mismatch"):

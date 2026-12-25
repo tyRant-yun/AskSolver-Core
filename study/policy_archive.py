@@ -135,7 +135,8 @@ def _witness_sha(tree):
 
 
 def _write_policy(fp, expected, output, finalize, *, budget, cancel, progress, level, start,
-                  authenticate=None, workers=1, queue_bytes=DEFAULT_QUEUE_BYTES, verify_chunks=False):
+                  authenticate=None, workers=1, queue_bytes=DEFAULT_QUEUE_BYTES, verify_chunks=False,
+                  validate=None):
     _check(type(level) is int and level in (1, 5), "unsupported prototype compression level")
     _check(type(verify_chunks) is bool, "invalid inline verification choice")
     per_chunk=_queue_config(workers,level,verify_chunks,queue_bytes)
@@ -221,6 +222,11 @@ def _write_policy(fp, expected, output, finalize, *, budget, cancel, progress, l
                                   policyBytes=expected, blocks=blocks,
                                   maximumError=dict(strategy=0., normalization=0.)), timings=timing)
         size = sink.tell()
+        if validate is not None:
+            tick = perf_counter()
+            validate(sink.fp.name, digest)
+            timing["independent_readback_wall_s"] = perf_counter()-tick
+        sink.check()
         tick = perf_counter()
     timing["publication_wall_s"] = perf_counter()-tick
     return dict(layout=LAYOUT, manifestSha256=digest, gameId=meta["gameId"],
@@ -236,7 +242,7 @@ def _write_policy(fp, expected, output, finalize, *, budget, cancel, progress, l
 
 def save_policy(frame, folder, output, provenance, *, budget=Budget(), cancel=None,
                 progress=None, level=1, workers=1, queue_bytes=DEFAULT_QUEUE_BYTES,
-                verify_chunks=False, frozen_source=None):
+                verify_chunks=False, frozen_source=None, validate=None):
     """Authenticated CPU producer handoff; no EV replay or physical temporary conversion.
 
     Old physical-average/2 callers remain readable. Native-width callers must
@@ -326,7 +332,7 @@ def save_policy(frame, folder, output, provenance, *, budget=Budget(), cancel=No
             result = _write_policy(LogicalChunks(packed), expected, output, finalize,
                                    budget=budget, cancel=cancel, progress=progress, level=level,
                                    start=start, workers=workers, queue_bytes=queue_bytes,
-                                   verify_chunks=verify_chunks)
+                                   verify_chunks=verify_chunks, validate=validate)
             result.update(mode="compact", nodes=tree.nodes)
             result["nativeFreezeRead"] = packed.stats.copy()
             result["writerVerification"]["frozenRawAndLogicalAuthenticated"] = True
@@ -345,14 +351,15 @@ def save_policy(frame, folder, output, provenance, *, budget=Budget(), cancel=No
 
         result = _write_policy(fp, expected, output, finalize, budget=budget, cancel=cancel,
                                progress=progress, level=level, start=start, workers=workers,
-                               queue_bytes=queue_bytes, verify_chunks=verify_chunks)
+                               queue_bytes=queue_bytes, verify_chunks=verify_chunks, validate=validate)
         if sealed is not None:
             result["writerVerification"]["frozenRawAndLogicalAuthenticated"] = True
         result.update(mode="compact", nodes=tree.nodes)
         return result
 
 def save_rlp_policy(source, digest, output, *, algorithm=None, budget=Budget(), cancel=None,
-                    progress=None, level=1, workers=1, queue_bytes=DEFAULT_QUEUE_BYTES, verify_chunks=False):
+                    progress=None, level=1, workers=1, queue_bytes=DEFAULT_QUEUE_BYTES,
+                    verify_chunks=False, validate=None):
     """Convert only the authenticated RLP policy bytes; no GPU, no value replay.
 
     Each original bank is verified exactly on the stream into chunks before
@@ -407,7 +414,7 @@ def save_rlp_policy(source, digest, output, *, algorithm=None, budget=Budget(), 
                         sourceQuality=source_quality)
         return _write_policy(fp, expected, Path(output), finalize, budget=budget, cancel=cancel,
                              progress=progress, level=level, start=start, authenticate=authenticate,
-                             workers=workers, queue_bytes=queue_bytes, verify_chunks=verify_chunks)
+                             workers=workers, queue_bytes=queue_bytes, verify_chunks=verify_chunks, validate=validate)
 
 
 def _decode_one(data, raw, checksum, timings=None):

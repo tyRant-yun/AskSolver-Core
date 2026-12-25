@@ -213,12 +213,14 @@ def save_tree(path, digest, output, *, mode="standard", budget=Budget(),
 
 def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=Budget(),
                progress=None, cancel=None, preview=False, validate=None, verify_quality=False,
-               audit=True, workers=1, timings=None, activity=None, abort=None):
+               audit=True, workers=1, timings=None, activity=None, abort=None, byte_audit=None):
     """Product handoff from an authenticated CPU or GPU bank provider."""
     begin = perf_counter()
     _check(meta["spec"] == game.spec and meta["provenance"]["nodes"] == tree.nodes,
            "wrong source geometry")
     _check(mode in ("compact", "standard", "full"), "unknown mode")
+    _check(byte_audit is None or type(byte_audit) is bool, "invalid byte audit intent")
+    scan_bytes = audit if byte_audit is None else byte_audit
     expected = estimate(tree, mode)
     if preview:
         return budget.plan(output, mode, expected)
@@ -435,7 +437,7 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                                     blocks=index, maximumError=stats), timings=timings)
         size = sink.tell()
         tick = perf_counter()
-        if audit:
+        if scan_bytes:
             from .physical import Physical
             with Physical(sink.fp.name, manifest) as db:
                 db.verify(sink.check)
