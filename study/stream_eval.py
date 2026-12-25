@@ -1,5 +1,5 @@
 """CPU-only streaming producer for a verified worker RLP. See STREAM-EVAL.md."""
-from ctypes import CDLL, c_int, c_void_p
+from ctypes import CDLL, CFUNCTYPE, c_int, c_void_p
 from functools import cache
 from hashlib import sha256
 from itertools import combinations
@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
+from time import perf_counter
 
 import numpy as np
 
@@ -88,6 +89,25 @@ def _frontier(game, tree, raw):
     return np.array([np.concatenate(reach[i]) for i, _, _ in tree.frontier], dtype="<f8")
 
 
+def _cancel_callback(cancel):
+    if cancel is None:
+        return None
+    last = -1.
+    cancelled = False
+    @CFUNCTYPE(c_int)
+    def probe():
+        nonlocal last, cancelled
+        now = perf_counter()
+        if now-last >= .05:
+            last = now
+            try:
+                cancelled = cancelled or bool(cancel())
+            except Exception:
+                cancelled = True  # unavailable cancellation authority fails closed
+        return int(cancelled)
+    return probe
+
+
 def _read(fp, count):
     raw = np.fromfile(fp, "<f4", count=count)
     if len(raw) != count or not np.isfinite(raw).all() or np.any(raw < 0):
@@ -95,7 +115,7 @@ def _read(fp, count):
     return raw
 
 
-def evaluate(fp, game, tree):
+def evaluate(fp, game, tree, *, read=None, timings=None, cancel=None):
     """After reader.metadata(fp, digest), yield (group, values, strategy, action_ev).
 
     Groups 1..49, then flop trunk 0. All arrays are contiguous little-endian
@@ -105,9 +125,21 @@ def evaluate(fp, game, tree):
     hands. Normalize live rows in FP64, falling back to uniform for zero sums.
     The owner keeps the verified handle open and checks file identity.
     """
+    start = perf_counter()
     lib = _library()
+    interrupt = _cancel_callback(cancel)
+    if interrupt is not None:
+        lib.evaluate_cancel_bank.argtypes = [c_int]*6 + [c_void_p]*12
+        lib.evaluate_cancel_bank.restype = c_int
     fp.seek(0)
-    top = _read(fp, tree.units[0])
+    read_bank = read or _read
+    def load(count):
+        tick = perf_counter()
+        raw = read_bank(fp, count)
+        if timings is not None:
+            timings["spool_bank_read_wall_s"] = timings.get("spool_bank_read_wall_s", 0.) + perf_counter()-tick
+        return raw
+    top = load(tree.units[0])
     weights = _frontier(game, tree, top)
     starts = np.array([tree.trunk[i].edges[0][1] - tree.ntrunk
                        for i, _, _ in tree.frontier], dtype="<i4")
@@ -115,6 +147,8 @@ def evaluate(fp, game, tree):
     hands = np.array([*game.masks[0], *game.masks[1]], dtype="<u8")
     flop = sum(1 << k for k in game.board)
     group_template = _template(tree, False)
+    if timings is not None:
+        timings["raw_prepare_wall_s"] = perf_counter()-start
 
     def run(trunk, raw, boards, nodes, edges, reach):
         values = np.empty((len(nodes), 2, len(hands)), dtype="<f4")
@@ -122,8 +156,14 @@ def evaluate(fp, game, tree):
         action_ev = np.empty_like(strategy)
         arrays = (nodes, edges, starts, hands, np.array(boards, dtype="<u8"),
                   reach, raw, sums, values, strategy, action_ev)
-        status = lib.evaluate_bank(*game.widths, int(trunk), len(nodes), len(starts), len(raw),
-                                   *(x.ctypes.data for x in arrays))
+        tick = perf_counter()
+        args = (*game.widths, int(trunk), len(nodes), len(starts), len(raw),
+                *(x.ctypes.data for x in arrays))
+        status = lib.evaluate_bank(*args) if interrupt is None else lib.evaluate_cancel_bank(*args, interrupt)
+        if timings is not None:
+            timings["raw_eval_wall_s"] = timings.get("raw_eval_wall_s", 0.) + perf_counter()-tick
+        if status == 2:
+            raise InterruptedError("study evaluation cancelled")
         if status:
             raise ValueError("stream evaluation failed: inconsistent layout or allocation failure")
         return values, strategy, action_ev
@@ -131,7 +171,7 @@ def evaluate(fp, game, tree):
     for group, turn in enumerate(game.cards, 1):
         dead = flop | (1 << turn)
         boards = [dead] + [dead | (1 << r) for r in game.cards if r != turn]
-        raw = _read(fp, tree.infos[group - 1][0])
+        raw = load(tree.infos[group - 1][0])
         yield group, *run(False, raw, boards, *group_template, weights)
         del raw
     boards = [flop] + [flop | (1 << a) | (1 << b) for a, b in combinations(game.cards, 2)]

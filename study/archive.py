@@ -1,5 +1,7 @@
 """S3 whole-tree producer from a pinned S2 or a pinned resident strategy."""
-from contextlib import contextmanager
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, nullcontext
 from hashlib import sha256
 from pathlib import Path
 import struct
@@ -29,31 +31,52 @@ def _front(strategy, values, actions):
     return codec.pack(b"".join(codec.shuffle(x) for x in (strategy, values, actions)))
 
 
-def _encode(layout, group, replay, mode, values, strategy, actions, errors, sink):
+def _span(timings, name, tick):
+    if timings is not None:
+        timings[name] = timings.get(name, 0.) + perf_counter()-tick
+
+
+def _encode(layout, group, replay, mode, values, strategy, actions, errors, sink, timings=None, activity=None):
     rows, slots = layout.rows, layout.slots
-    yield _front(strategy[slots[0]], values[rows[0]], actions[slots[0]])
+    tick = perf_counter()
+    front = _front(strategy[slots[0]], values[rows[0]], actions[slots[0]])
+    _span(timings, "front_pack_task_s", tick)
+    yield front
     codes = []
+    if activity:
+        activity("quantize-policy" if mode != "full" else "compress-policy")
     for river in range(1, 49):
         sink.check()
         ix = slots[river]
         raw = strategy[ix]
+        tick = perf_counter()
         if mode == "full":
-            yield codec.pack(codec.shuffle(raw))
+            frame = codec.pack(codec.shuffle(raw))
+            _span(timings, "river_compress_task_s", tick)
+            yield frame
         else:
             data, err = codec.policy(replay, group, river, layout.nodes[rows[river]], raw,
                                      "compact-v2" if mode == "compact" else mode)
             errors[:2] = np.maximum(errors[:2], err)
             codes.append(data)
             strategy[ix] = raw
-    approx, action = replay.run(layout, group, strategy)
+            _span(timings, "river_policy_codec_task_s", tick)
+    if activity:
+        activity("replay-quantized")
+    tick = perf_counter()
+    approx, action = replay.run(layout, group, strategy, projection="all" if mode == "full" else "rivers", cancel=sink.cancel)
+    _span(timings, "decoded_replay_task_s", tick)
     if mode == "full":
         _check(np.array_equal(approx, values) and np.array_equal(action, actions),
                "Full requires lossless FP32 replay")
         return
     steps = codec.STANDARD_CORRECTIONS if mode == "standard" else codec.LEGACY_CORRECTIONS
+    if activity:
+        activity("encode-residual")
     for river, code in enumerate(codes, 1):
         sink.check()
         ix, act = rows[river], slots[river]
+        tick = perf_counter()
         residual = []
         planes = ((values[ix, 0], approx[ix, 0]),
                   (values[ix, 1], approx[ix, 1]),
@@ -62,7 +85,11 @@ def _encode(layout, group, replay, mode, values, strategy, actions, errors, sink
             data, error = codec.corrections(ref, actual, *params)
             errors[j] = max(errors[j], error)
             residual.append(data)
-        yield struct.pack("<I", len(code)) + code + codec.pack(b"".join(residual))
+        _span(timings, "river_residual_task_s", tick)
+        tick = perf_counter()
+        packet = struct.pack("<I", len(code)) + code + codec.pack(b"".join(residual))
+        _span(timings, "river_compress_task_s", tick)
+        yield packet
 
 
 def _from_s2(db):
@@ -139,7 +166,7 @@ def save_tree(path, digest, output, *, mode="standard", budget=Budget(),
 
 def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=Budget(),
                progress=None, cancel=None, preview=False, validate=None, verify_quality=False,
-               audit=True):
+               audit=True, workers=1, timings=None, activity=None):
     """Product handoff from an authenticated CPU or GPU bank provider."""
     begin = perf_counter()
     _check(meta["spec"] == game.spec and meta["provenance"]["nodes"] == tree.nodes,
@@ -148,6 +175,22 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
     expected = estimate(tree, mode)
     if preview:
         return budget.plan(output, mode, expected)
+    timings = {} if timings is None else timings
+    _check(type(workers) is int and 1 <= workers <= 8, "invalid encoder workers")
+    # Only the authenticated non-audit flop producer opts into this queue.
+    # Current street, Full, external audit and quality keep their prior path.
+    worker_count = workers if not audit and not verify_quality and mode != "full" and len(game.board) == 3 else 1
+    timings["encoder_workers"] = worker_count
+    timings["bank_groups_completed"] = 0
+    timings["bank_groups_started"] = 0
+    timings["failed_task_count"] = 0
+    timings["maximum_pending_banks"] = 0
+    timings["source_wait_wall_s"] = 0.
+    timings["bank_wait_wall_s"] = 0.
+    timings["bank_validate_wall_s"] = 0.
+    timings["block_index_hash_wall_s"] = 0.
+    timings["file_write_wall_s"] = 0.
+    timings["group_reduce_wall_s"] = 0.
     with publish(output, mode, expected, budget, cancel) as sink:
         direct = len(game.board) > 3
         layout = Layout(tree) if tree.groups else None
@@ -162,33 +205,23 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
         adaptive = mode == "compact" and not direct
         seen = set()
         shapes = tuple(_shapes(tree))
-        for group, values, policy, actions in banks:
-            _check(type(group) is int and 0 <= group <= tree.groups and group not in seen,
-                   "duplicate or invalid bank")
-            seen.add(group)
-            for plane, shape in zip((values, policy, actions), shapes[int(bool(group))]):
-                _check(plane.dtype == "<f4" and plane.shape == shape and plane.flags.c_contiguous
-                       and np.isfinite(plane).all(), "invalid bank")
-            _check(not np.any(policy < 0), "negative strategy")
-            del plane
-            if group and direct:
-                # A current-street CPU producer already obtained these planes
-                # from the same physical policy in remaining.evaluate_current.
-                if audit or verify_quality:
-                    recovered, ev = replay.run(layout, group, policy)
-                    _check(np.array_equal(recovered, values) and np.array_equal(ev, actions),
-                           "invalid river bank")
-                    del recovered, ev
-                blocks = [codec.pack(codec.shuffle(policy))]
-            elif group:
-                if mode != "full":
-                    policy = policy.copy()
-                blocks = _encode(layout, group, replay, mode, values, policy, actions, errors, sink)
-            else:
-                _check(np.array_equal(top, policy), "initial strategy mismatch")
-                trunk_values = values.copy()
-                blocks = [_front(policy, values, actions)]
-            for river, data in enumerate(blocks):
+        pipeline_started = perf_counter()
+        def announce(phase, group=None):
+            if activity is not None:
+                done = timings["bank_groups_completed"]
+                elapsed = perf_counter()-pipeline_started
+                estimate = (tree.groups+1-done)*elapsed/done if done >= 3 else None
+                activity(phase=phase, group=group, completedGroups=done,
+                         totalGroups=tree.groups+1, encoderWorkers=worker_count,
+                         elapsedSeconds=elapsed, estimatedRemainingSeconds=estimate)
+
+        def write(group, frames):
+            # Single ordered writer owns physical order, Compact code dedup
+            # and the file lease. Worker threads only build private packets.
+            for river, data in enumerate(frames):
+                if not river:
+                    announce("write-bank", group)
+                tick = perf_counter()
                 if adaptive and river:
                     size, = struct.unpack_from("<I", data)
                     key = sha256(memoryview(data)[4:4+size]).digest()
@@ -196,25 +229,127 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                         data = struct.pack("<IBB", 0, *shared[key]) + data[4+size:]
                     else:
                         shared[key] = group, river
+                digest = sha256(data).hexdigest()
+                _span(timings, "block_index_hash_wall_s", tick)
+                tick = perf_counter()
                 sink.write_block(data)
-                index.append([group, river, len(data), sha256(data).hexdigest()])
-            if group and response is not None:
-                # _encode has installed the decoded strategy, including quantization.
-                start = perf_counter()
-                response.run(layout, group, policy, best=True)
-                audit_seconds += perf_counter() - start
+                _span(timings, "file_write_wall_s", tick)
+                index.append([group, river, len(data), digest])
+            timings["bank_groups_completed"] += 1
             if progress:
                 progress(len(index), count)
-            del values, policy, actions, blocks
+
+        def build_group(group, values, policy, actions):
+            local = replay.fork()
+            err = np.zeros(5)
+            spent = {}
+            try:
+                frames = list(_encode(layout, group, local, mode, values, policy.copy(), actions,
+                                      err, sink, spent))
+                return frames, local.sums, err, spent
+            except Exception as exc:
+                exc.save_task_timings = spent
+                raise
+
+        pending = deque()
+        def consume():
+            group, future = pending.popleft()
+            announce("wait-encode", group)
+            tick = perf_counter()
+            try:
+                frames, sums, err, spent = future.result()
+            except Exception as exc:
+                timings["failed_task_count"] += 1
+                for key, value in getattr(exc, "save_task_timings", {}).items():
+                    timings[key] = timings.get(key, 0.) + value
+                raise
+            finally:
+                _span(timings, "bank_wait_wall_s", tick)
+            tick = perf_counter()
+            # IEEE-754 addition order matches the serial deck-order producer.
+            replay.sums += sums
+            errors[:] = np.maximum(errors, err)
+            for key, value in spent.items():
+                timings[key] = timings.get(key, 0.) + value
+            _span(timings, "group_reduce_wall_s", tick)
+            write(group, frames)
+
+        with (ThreadPoolExecutor(worker_count) if worker_count > 1 else nullcontext()) as pool:
+            bank_stream = iter(banks)
+            while True:
+                sink.check()
+                announce("evaluate-bank")
+                tick = perf_counter()
+                bank = next(bank_stream, None)
+                _span(timings, "source_wait_wall_s", tick)
+                if bank is None:
+                    break
+                group, values, policy, actions = bank
+                del bank
+                tick = perf_counter()
+                _check(type(group) is int and 0 <= group <= tree.groups and group not in seen,
+                       "duplicate or invalid bank")
+                seen.add(group)
+                timings["bank_groups_started"] += 1
+                for plane, shape in zip((values, policy, actions), shapes[int(bool(group))]):
+                    _check(plane.dtype == "<f4" and plane.shape == shape and plane.flags.c_contiguous
+                           and np.isfinite(plane).all(), "invalid bank")
+                _check(not np.any(policy < 0), "negative strategy")
+                del plane
+                _span(timings, "bank_validate_wall_s", tick)
+                if pool is not None and group:
+                    announce("encode-bank", group)
+                    pending.append((group, pool.submit(build_group, group, values, policy, actions)))
+                    timings["maximum_pending_banks"] = max(timings["maximum_pending_banks"], len(pending))
+                    del values, policy, actions
+                    if len(pending) == worker_count:
+                        consume()
+                    continue
+                while pending:
+                    consume()
+                if group and direct:
+                    announce("encode-bank", group)
+                    # Current-street producer obtained displays from this same policy.
+                    if audit or verify_quality:
+                        recovered, ev = replay.run(layout, group, policy)
+                        _check(np.array_equal(recovered, values) and np.array_equal(ev, actions),
+                               "invalid river bank")
+                        del recovered, ev
+                    tick = perf_counter()
+                    frames = [codec.pack(codec.shuffle(policy))]
+                    _span(timings, "river_compress_task_s", tick)
+                elif group:
+                    announce("encode-bank", group)
+                    if mode != "full":
+                        policy = policy.copy()
+                    frames = _encode(layout, group, replay, mode, values, policy, actions, errors, sink, timings,
+                                     lambda phase: announce(phase, group))
+                else:
+                    _check(np.array_equal(top, policy), "initial strategy mismatch")
+                    trunk_values = values.copy()
+                    tick = perf_counter()
+                    frames = [_front(policy, values, actions)]
+                    _span(timings, "front_pack_task_s", tick)
+                write(group, frames)
+                if group and response is not None:
+                    # _encode installed the decoded strategy, including quantization.
+                    start = perf_counter()
+                    response.run(layout, group, policy, best=True, projection="summary")
+                    audit_seconds += perf_counter() - start
+                del values, policy, actions, frames
+            while pending:
+                consume()
         _check(len(index) == count and len(seen) == tree.groups+1, "incomplete S3")
+        announce("root-check")
+        tick = perf_counter()
         if not direct or audit or verify_quality:
             # Gate the actual stored policy as well as the lossless trunk display.
             trunk = Layout(tree, trunk=True)
-            root, _ = replay.run(trunk, 0, top)
+            root, _ = replay.run(trunk, 0, top, projection="all" if direct else "summary", cancel=sink.cancel)
             if response is not None:
                 from cuda.worker.game import joint as joint_mass
                 start = perf_counter()
-                response.run(trunk, 0, top, best=True)
+                response.run(trunk, 0, top, best=True, projection="summary")
                 mass = joint_mass(game.masks, game.weights)
                 def scores(run):
                     return [float(np.dot(weights, row) / mass / 100)
@@ -237,25 +372,35 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                         trunk_values[0, 0, at:at+len(weights)])
                 _check(abs(np.dot(joint, diff)) <= .0001*joint.sum(), "root EV exceeds limit")
                 at += len(weights)
+        _span(timings, "root_check_wall_s", tick)
         meta = dict(meta, storage=FORMAT, storageMode=mode, strategyEncoding=(
             "raw-average-fp32" if mode == "full" or direct else
             "river-positive-simplex/2" if adaptive else "river-positive-simplex/1"))
+        if meta["provenance"].get("backend") == "compact-cpu":
+            pin = meta["provenance"].get("policySha256", "")
+            _check(isinstance(pin, str) and len(pin) == 64 and all(c in "0123456789abcdef" for c in pin),
+                   "missing CPU source policy pin")
         stats = dict(zip(("strategy", "normalization", "evBb", "eq", "actionEvBb"), errors.tolist()))
         layout_name = "current-1" if direct else {
             "full": "physical", "compact": "physical-2", "standard": "physical-3"
         }[mode]
+        announce("flush-manifest")
         manifest = sink.finish(dict(storageMode=mode, meta=meta, layout=layout_name,
-                                    blocks=index, maximumError=stats))
+                                    blocks=index, maximumError=stats), timings=timings)
         size = sink.tell()
+        tick = perf_counter()
         if audit:
             from .physical import Physical
             with Physical(sink.fp.name, manifest) as db:
                 db.verify(sink.check)
         if validate:
             validate(sink.fp.name, manifest)
+        _span(timings, "optional_verify_wall_s", tick)
         sink.check()
+        tick = perf_counter()
+    _span(timings, "publication_wall_s", tick)
     return dict(manifestSha256=manifest, mode=mode, gameId=meta["gameId"], nodes=tree.nodes,
                 sourceManifestSha256=meta["provenance"].get("manifestSha256"),
                 handCounts=tree.widths, archiveBytes=size, totalBytes=size+budget.cache_bytes,
                 checkpointBytes=budget.checkpoint_bytes, temporaryPeakBytes=size,
-                maximumError=stats, seconds=perf_counter()-begin, **extra)
+                maximumError=stats, seconds=perf_counter()-begin, saveTimings=timings, **extra)

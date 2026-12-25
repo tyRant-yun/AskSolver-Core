@@ -90,6 +90,22 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
     # A verification pass holds one more physical bank and a replay slot map.
     audit_bytes = encode + max(trunk, bank) + 12*max(tree.units) if audit else 0
     workers = 1
+    serial_save_bytes = encode
+    parallel_group_bytes = 0
+    if not audit and mode in ("standard", "compact") and tree.groups == 49:
+        # Bounded overlap: producer builds one dense raw bank, workers each
+        # retain at most one input/decoded bank, policy codes, private frames,
+        # residual scratch and one physical showdown preparation.  Eight dense
+        # bank equivalents is deliberately conservative for two concurrently
+        # live groups; actual capacity never assumes beneficial parallelism.
+        parallel_group_bytes = 8*bank + 49*sum(tree.widths)*80 + 64*MIB
+        reserve = template + 2*trunk + 1177*sum(tree.widths)*40 + queue + index*6
+        room = min(int(native["budget"]), encode+1536*MIB)
+        # Small banks measured slower with parallel worker overhead. Preserve
+        # the established serial admission when two safe banks don't fit.
+        if threads >= 2 and bank >= 2*MIB and reserve+2*parallel_group_bytes <= room:
+            workers = 2
+            encode = max(encode, reserve+workers*parallel_group_bytes)
     if not audit and mode == "full" and tree.groups == 49:
         # Fit parallel raw, dense and encoded banks within the existing
         # single-job allowance. The encoder also caps outstanding bytes.
@@ -117,8 +133,8 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
     trainable = train <= available
     blocked = [k for k, v in checks.items() if v["deficit"]]
     return dict(mode=mode, native=native, estimatedBytes=estimates, auditBytes=audit_bytes,
-                audit=audit, encoderWorkers=workers,
-                saveBytes=encode, peakBytes=peak, targetBytes=LIMITS[mode], aboveTarget=persistent>LIMITS[mode], canTrain=trainable, canExport=not blocked,
+                audit=audit, encoderWorkers=workers, parallelGroupBytes=parallel_group_bytes,
+                saveBytes=encode, serialSaveBytes=serial_save_bytes if mode != "full" else encode, peakBytes=peak, targetBytes=LIMITS[mode], aboveTarget=persistent>LIMITS[mode], canTrain=trainable, canExport=not blocked,
                 canReopen=reopen <= available and index <= blocks.MAX_INDEX,
                 canComplete=not blocked, blocked=blocked, memoryBound=native["bound"],
                 checks=checks, trainBytes=train, replayBytes=replay, restoreBytes=restore,
@@ -133,6 +149,14 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
                 advice=[{"memory": "free RAM or raise the explicit cap",
                          "disk": "choose a larger volume", "archive": "review explicit storage quota",
                          "index": "requires a different writer"}[key] for key in blocked])
+
+
+def serial_if_headroom_changed(quote, room, mode, audit):
+    if (not audit and mode in ("standard", "compact") and quote["encoderWorkers"] > 1 and
+            room < quote["saveBytes"] and room >= quote["serialSaveBytes"]):
+        quote.update(encoderWorkers=1, saveBytes=quote["serialSaveBytes"])
+        return True
+    return False
 
 
 def available():
@@ -283,11 +307,26 @@ def run(args, frame, emit):
         def refresh(phase):
             room = available()
             disk = shutil.disk_usage(folder).free
-            emit(stage="resources", phase=phase, memory=room, disk=disk)
+            if phase == "save":
+                args.save_timings.update(admission_room_bytes=room, admission_disk_bytes=disk,
+                                         planned_encoder_workers=quote["encoderWorkers"])
+            if phase == "save" and serial_if_headroom_changed(quote, room, args.mode, args.audit):
+                # The finished training must not be discarded merely because
+                # other applications consumed optional overlap headroom.
+                args.save_timings["memory_fallback"] = 1
+                emit(stage="resources", phase=phase, memory=room, disk=disk,
+                     encoderWorkers=1, encoderFallback="memory-headroom")
+            else:
+                emit(stage="resources", phase=phase, memory=room, disk=disk,
+                     encoderWorkers=quote["encoderWorkers"])
             recheck(quote, room, disk, phase)
 
         refresh("train")
         _, stats = worker(args, frame, folder, args.rounds, emit)
+        args.native_timings = {key: float(stats[key]) for key in
+                               ("prepare_s", "train_s", "checks_s", "audit_s", "replay_and_final_s", "freeze_s")
+                               if key in stats and math.isfinite(float(stats[key]))}
+        args.save_timings = {}
         emit(stage="evaluate")
         if digest(folder / "topology.tsv") != quote["topologySha256"]:
             raise Failure("topology")
@@ -329,6 +368,7 @@ def run(args, frame, emit):
         # is temporary and outside the persistent library quota.
         temporary = sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
         budget = replace(args.budget, library_bytes=args.library_bytes+temporary)
+        save_started = monotonic()
         try:
             options = dict(budget=budget,
                            cancel=lambda: bool(args.cancel_file and args.cancel_file.exists()),
@@ -339,14 +379,20 @@ def run(args, frame, emit):
                                             publishing=lambda: emit(stage="publish"))
             else:
                 receipt = compact.save_shared(frame, folder, dest, provenance, **options,
-                                              mode=args.mode, validate=verify, audit=args.audit)
+                                              mode=args.mode, validate=verify, audit=args.audit,
+                                              workers=quote["encoderWorkers"], timings=args.save_timings,
+                                              activity=lambda **data: emit(stage="save-progress", data=data))
         except InterruptedError as exc:
             raise Failure("cancelled") from exc
         except ValueError as exc:
             if any(word in str(exc) for word in ("capacity", "limit", "disk")):
                 raise Failure("storage-limit") from exc
             raise Failure("verification") from exc
+        finally:
+            args.save_timings["save_total_wall_s"] = monotonic()-save_started
         receipt.update(checks)
+        receipt.setdefault("saveTimings", {}).update(args.save_timings)
+        receipt["nativeTimings"] = args.native_timings
         emit(stage="saved", result=receipt)
 
 
@@ -418,7 +464,10 @@ def main():
         code = "memory"
     except (ValueError, TypeError, KeyError, OverflowError):
         code = "invalid-data"
-    emit(stage="cancelled" if code == "cancelled" else "failed", code=code)
+    fields = {"saveTimings": args.save_timings} if hasattr(args, "save_timings") else {}
+    if hasattr(args, "native_timings"):
+        fields["nativeTimings"] = args.native_timings
+    emit(stage="cancelled" if code == "cancelled" else "failed", code=code, **fields)
     return 1
 
 

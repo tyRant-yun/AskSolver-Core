@@ -79,19 +79,28 @@ def metadata(g, tree, provenance):
 
 
 @contextmanager
-def source(frame, folder, provenance, *, audit=True):
+def source(frame, folder, provenance, *, audit=True, timings=None, validate_planes=True, defer_hash=False, cancel=None):
     """Common (game, tree, identity, top, banks) producer, scoped to one frozen job."""
+    tick = perf_counter()
     g, tree = geometry(frame)
     digest = witness(tree, folder / "topology.tsv")
     if len(g.board) == 3:
         tree.layouts(g.masks, g.cards)
     path = folder / "policy.f32"
+    if timings is not None:
+        timings["geometry_prepare_wall_s"] = perf_counter()-tick
     if path.stat().st_size != 4 * (tree.turn_cells + tree.river_cells):
         raise ValueError("invalid policy length")
     with path.open("rb") as fp:
         initial = path.stat()
-        frozen = file_digest(fp, "sha256").hexdigest()
-        pins = dict(inputSha256=sha256(frame).hexdigest(), topologySha256=digest, policySha256=frozen)
+        defer_hash = defer_hash and not audit and len(g.board) == 3
+        pins = dict(inputSha256=sha256(frame).hexdigest(), topologySha256=digest)
+        stream_hash = sha256() if defer_hash else None
+        if not defer_hash:
+            tick = perf_counter()
+            pins["policySha256"] = file_digest(fp, "sha256").hexdigest()
+            if timings is not None:
+                timings["spool_hash_wall_s"] = perf_counter()-tick
         if any(provenance.get(key, val) != val for key, val in pins.items()):
             raise ValueError("frozen source identity mismatch")
         fp.seek(0)
@@ -102,22 +111,44 @@ def source(frame, folder, provenance, *, audit=True):
         shapes = tuple(_shapes(tree))
 
         def banks():
-            producer = evaluate
             if len(g.board) != 3:
                 from .remaining import evaluate_current
-                producer = evaluate_current
-            for group, values, strategy, actions in producer(fp, g, tree):
-                for data, shape in zip((values, strategy, actions), shapes[int(bool(group))]):
-                    if data.shape != shape or not np.isfinite(data).all():
-                        raise ValueError("invalid evaluation")
-                if group == 0 and not np.array_equal(top, strategy):
-                    raise ValueError("root order mismatch")
+                producer = evaluate_current(fp, g, tree)
+            else:
+                def read_policy(handle, count):
+                    raw = _read(handle, count)
+                    if stream_hash is not None:
+                        tick = perf_counter()
+                        stream_hash.update(raw)
+                        timings["spool_hash_wall_s"] = timings.get("spool_hash_wall_s", 0.) + perf_counter()-tick
+                    return raw
+                producer = evaluate(fp, g, tree, read=read_policy, timings=timings, cancel=cancel)
+            for group, values, strategy, actions in producer:
+                if validate_planes:
+                    for data, shape in zip((values, strategy, actions), shapes[int(bool(group))]):
+                        if data.shape != shape or not np.isfinite(data).all():
+                            raise ValueError("invalid evaluation")
+                    if group == 0 and not np.array_equal(top, strategy):
+                        raise ValueError("root order mismatch")
+                    del data
                 yield group, values, strategy, actions
-                del data, values, strategy, actions
+                del values, strategy, actions
             _unchanged(path, initial)
+            if stream_hash is not None:
+                # The private producer hashes exactly the frozen bytes it used,
+                # before the writer serializes its manifest / commits the file.
+                if fp.tell() != initial.st_size or fp.read(1):
+                    raise ValueError("unconsumed policy bytes")
+                pins["policySha256"] = stream_hash.hexdigest()
+                if provenance.get("policySha256", pins["policySha256"]) != pins["policySha256"]:
+                    raise ValueError("frozen source identity mismatch")
+                final = metadata(g, tree, dict(provenance, **pins))
+                if final["gameId"] != meta["gameId"]:
+                    raise ValueError("frozen source game changed")
+                meta.update(final)
             if audit:
                 fp.seek(0)
-                if file_digest(fp, "sha256").hexdigest() != frozen:
+                if file_digest(fp, "sha256").hexdigest() != pins["policySha256"]:
                     raise ValueError("policy changed")
         yield g, tree, meta, top, banks()
 
@@ -194,7 +225,7 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
 
 
 def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None, progress=None,
-                preview=False, validate=None, audit=True):
+                preview=False, validate=None, audit=True, workers=1, timings=None, activity=None):
     """Streaming S3 bridge. The common writer owns quotas, codec and atomic publication."""
     try:
         from .archive import save_banks
@@ -203,9 +234,15 @@ def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None,
         raise ValueError("shared writer unavailable") from exc
     if FORMAT != "riverline-study/3" or mode not in ("compact", "standard", "full"):
         raise ValueError("unsupported shared storage version or mode")
-    with source(frame, folder, provenance, audit=audit) as inputs:
+    timings = {} if timings is None else timings
+    if activity is not None:
+        activity(phase="prepare-frozen", group=None, completedGroups=0, totalGroups=None,
+                 encoderWorkers=workers, elapsedSeconds=0., estimatedRemainingSeconds=None)
+    with source(frame, folder, provenance, audit=audit, timings=timings, validate_planes=False,
+                defer_hash=mode in ("compact", "standard") and not preview, cancel=cancel) as inputs:
         receipt = save_banks(output, *inputs, mode=mode, budget=budget, cancel=cancel,
-                             progress=progress, preview=preview, validate=validate, audit=audit)
+                             progress=progress, preview=preview, validate=validate, audit=audit,
+                             workers=workers, timings=timings, activity=activity)
         if not preview:
             receipt["provenance"] = inputs[2]["provenance"]
         return receipt
