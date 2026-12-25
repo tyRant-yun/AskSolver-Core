@@ -18,6 +18,9 @@ _EQUITY = ("equity-range",)
 
 
 def serve(db, mode, source, sink, budget=MAX_WORK_BYTES):
+    if mode=="hybrid":
+        from .policy_hybrid import serve_hybrid
+        return serve_hybrid(db,source,sink,budget)
     stamp = archive_stamp(db)
     metrics = None
     equity = None
@@ -62,7 +65,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("archive")
     parser.add_argument("digest")
-    parser.add_argument("mode", choices=("strategy", "metrics", "equity"))
+    parser.add_argument("mode", choices=("strategy", "metrics", "equity", "hybrid"))
     parser.add_argument("--budget-bytes",type=int,default=MAX_WORK_BYTES)
     args = parser.parse_args(argv)
     if not 0<args.budget_bytes<=MAX_WORK_BYTES:

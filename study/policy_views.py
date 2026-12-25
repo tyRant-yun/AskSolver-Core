@@ -119,18 +119,22 @@ class FlopFrontiers:
         self.bank_runs+=1
 
 
-def _flop(db, p, cancel, limit, frontiers=None, progress=None):
+def _flop(db, p, cancel, limit, frontiers=None, progress=None, cooperative=False):
     g, t = db._game, db._tree
     width = sum(g.widths)
     frontier_bytes=len(t.frontier)*width*8
     retained=frontiers is not None and frontier_bytes<=frontiers.limit
+    if cooperative and not retained:
+        raise ResourceBudgetExceeded("cooperative frontier exceeds retained cache budget")
+    if cooperative and (len(t.group)*width+t.units[1])*t.groups>MAX_STREAM_VISIT_CELLS:
+        raise ResourceBudgetExceeded("fixed-policy total work exceeds streaming limit")
     if retained and frontiers.stamp!=archive_stamp(db):
         raise ValueError("policy frontier changed")
     cached=frontiers.completed if retained else 0
     # Replay.weights, sums, optional cache and atomic per-bank scratch are
     # separately bounded; keep the old conservative node/layout estimate.
     extra=frontier_bytes*(5 if retained else 2)
-    estimated = (_admit(len(t.group), t.units[1], width, 49, t.groups, limit)
+    estimated = (_admit(len(t.group), t.units[1], width, 49, 1 if cooperative else t.groups, limit)
                  if cached<t.groups else 0)
     root_bytes = _admit(len(t.trunk), t.units[0], width, 1177, 1, limit)
     if estimated + root_bytes + extra > min(limit,_host_room()):
@@ -392,7 +396,7 @@ class PolicyMetrics:
         self.evaluator = evaluator_identity()
         self.frontiers = FlopFrontiers(db)
 
-    def read(self, path, cancel=None, *, progress=None):
+    def read(self, path, cancel=None, *, progress=None, cooperative=False):
         key = (self.source, self.evaluator, self.db._key(path))
         _cancel(cancel)
         with self.lock:
@@ -413,8 +417,12 @@ class PolicyMetrics:
                     v,a,est,_=_turn_stream(self.db,p,key[-1],cancel,self.limit); route="river-frontiers"
             else:
                 try:
-                    v,a,est=_flop(self.db,p,cancel,self.limit,self.frontiers,progress); route="bulk-bank"
+                    v,a,est=_flop(self.db,p,cancel,self.limit,self.frontiers,progress,cooperative); route="bulk-bank"
                 except ResourceBudgetExceeded:
+                    # Cooperative jobs may not silently fall back to a long
+                    # restart-only whole-root path. Report its bounded limit.
+                    if cooperative:
+                        raise
                     v,a,est=_flop_stream(self.db,p,key[-1],cancel,self.limit); route="turn-frontiers"
             _cancel(cancel)
             if self.stamp != archive_stamp(self.db):
