@@ -140,6 +140,85 @@ class StreamEvaluation(unittest.TestCase):
                 self.assertEqual(row["actionEv"], [0, 4.5])
 
 
+    def test_valued_strategy_gate_preserves_stored_values_and_bounds_bank_owner(self):
+        from unittest.mock import patch
+        from weakref import ref
+        from study import codec, physical, reports as views
+        from study.replay import Replay
+        from study.stream_reader import strategy_query
+        from study.test_valued_strategy import projected
+        with TemporaryDirectory() as folder:
+            src = Path(folder) / "small.rlp"
+            digest = fixture(src, spot("jam"), uniform=True)
+            archive = src.with_suffix(".rls")
+            pin = produce(src, digest, archive, mode="compact")["manifestSha256"]
+            path = [0, 0, "2d", 0, 0, "2h"]
+            with open_study(archive, pin) as db:
+                want = views.range_report(db, path, 0)
+                self.assertTrue(any(row["actionEv"] is not None for row in want["rows"]))
+            # No oversized bank may be retained between requests. Only strategy
+            # unshuffle is permitted; old combined front frames still decompress.
+            with patch.object(physical, "_CACHE_BYTES", 1), open_study(archive, pin) as db:
+                blocks = db._blocks
+                decode, unshuffle, refs, keys = blocks._policy_decode, codec.unshuffle, [], []
+                def policy_only(group, river):
+                    self.assertTrue(all(r() is None for r in refs))
+                    size = blocks.geometry[int(bool(group))][3][river]
+                    def only_policy(data, dtype):
+                        self.assertEqual(len(data), size*4)
+                        return unshuffle(data, dtype)
+                    with patch.object(codec, "unshuffle", side_effect=only_policy):
+                        result = decode(group, river)
+                    refs.append(ref(result))
+                    keys.append((group, river))
+                    return result
+                with patch.object(blocks, "_policy_decode", side_effect=policy_only), \
+                     patch.object(blocks, "_decode", side_effect=AssertionError("strategy value bank decode")), \
+                     patch.object(Replay, "run", side_effect=AssertionError("strategy replay")):
+                    self.assertEqual(strategy_query(db, "strategy-range", path), projected(want))
+                self.assertEqual(len(keys), len(set(keys)))
+                self.assertEqual(len(keys), 3)
+                self.assertIsNone(blocks.temporary_policy)
+                self.assertTrue(all(r() is None for r in refs))
+                self.assertFalse(blocks.cache or blocks.policy_cache)
+                with patch.object(blocks, "_decode", wraps=blocks._decode) as decode:
+                    self.assertEqual(views.range_report(db, path, 0), want)
+                    self.assertEqual(views.range_report(db, path, 0), want)
+                    self.assertEqual(decode.call_count, 1)
+
+    def test_lazy_archive_metadata_cannot_advertise_stored_value_reader(self):
+        from io import BytesIO
+        from study import policy_archive, policy_view
+        from study.capacity import directory, MAGIC
+        from study.store import _encode
+        with TemporaryDirectory() as folder:
+            src = Path(folder) / "small.rlp"
+            digest = fixture(src, spot("jam"), uniform=True)
+            archive = src.with_suffix(".rls")
+            pin = policy_archive.save_rlp_policy(src, digest, archive)["manifestSha256"]
+            # This is a valid independently authenticated test archive, not a
+            # mutation of an open reader. Capability is a reader fact, not metadata.
+            with archive.open("r+b") as fp:
+                manifest, end, _ = directory(fp, pin)
+                manifest["meta"]["valueReaderProtocol"] = "stored-values/1"
+                data = _encode(manifest)
+                pin = sha256(data).hexdigest()
+                fp.seek(end)
+                fp.write(data + bytes.fromhex(pin) + len(data).to_bytes(8, "little") + MAGIC)
+                fp.truncate()
+            with policy_archive.open_policy(archive, pin) as db:
+                self.assertEqual(db.meta["valueReaderProtocol"], "stored-values/1")
+                sink = BytesIO()
+                policy_view.serve(db, "strategy", BytesIO(b'{"op":"meta"}\n{"op":"strategy-range"}\n{"op":"range"}\n'), sink)
+                ready, meta, refusal, normal = [json.loads(line) for line in sink.getvalue().splitlines()]
+                self.assertTrue(ready["ready"])
+                self.assertNotIn("valueReaderProtocol", meta)
+                self.assertEqual(meta["readerProtocol"], "chance-menu/1")
+                self.assertIn("error", refusal)
+                self.assertEqual(normal["node"]["valueStatus"], "deferred")
+                self.assertEqual(db.meta["valueReaderProtocol"], "stored-values/1")
+
+
 def load_tests(loader, tests, pattern):
     # Include the same gates in local discovery and the existing Study CI job.
     from . import s3_checks
