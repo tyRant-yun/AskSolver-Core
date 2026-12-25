@@ -59,6 +59,7 @@ struct Evaluator {
     bool dense = false;
     bool best = false;
     bool full = false;
+    bool responses = true;
     int rootCards = 3;
     // 0: all displays; 1: only river residuals; 2: root EV plus frontier sums.
     int projection = 0;
@@ -202,7 +203,11 @@ struct Evaluator {
         // by any decision recurrence. An early showdown still needs the
         // exact runout sweep. If an ancestor computed only compatible mass,
         // lazily upgrade the inherited statistics at that terminal.
-        const bool difference = projection == 0 || n.kind == 's' ||
+        const bool carryResponses = full && responses;
+        // Full stores turn displays, not river displays. For the value-only
+        // writer the discarded river checkdown sweep is unnecessary except
+        // at a showdown; the inherited Stats guard upgrades it there.
+        const bool difference = (projection == 0 && (!full || responses || !n.board)) || n.kind == 's' ||
                                 (display && projection == 1 && n.kind != 'f');
         Stats fresh[2];
         const Stats* stats[2];
@@ -211,7 +216,7 @@ struct Evaluator {
             if (!inheritedComplete) measure(fresh[s], s, n, reach[1-s], difference);
             stats[s] = inheritedComplete ? reuse : &fresh[s];
         }
-        Vec out(full ? 2*size : size);
+        Vec out(carryResponses ? 2*size : size);
         if (n.kind == 'f' || n.kind == 's') {
             base.fill(n.amount2 / 2.);
             for (int s : {0, 1}) {
@@ -219,7 +224,7 @@ struct Evaluator {
                 const auto& v = n.kind == 'f' ? stats[s]->mass : stats[s]->difference;
                 for (int i = 0; i < width[s]; ++i) out[(s ? width[0] : 0)+i] = v[i] * scale;
             }
-            if (full) std::copy_n(out.data(), size, out.data()+size);
+            if (carryResponses) std::copy_n(out.data(), size, out.data()+size);
         } else if (n.kind == 'c') {
             if (trunk) {
                 const auto src = frontier + n.offset * size;
@@ -252,7 +257,7 @@ struct Evaluator {
                     auto x = child[start+i];
                     if (best) out[start+i] = k ? std::max(out[start+i], x) : x;
                     else out[start+i] += prob[i] * x;
-                    if (full) {
+                    if (carryResponses) {
                         auto& br = out[size+start+i];
                         double xbr = child[size+start+i];
                         br = k ? std::max(br, xbr) : xbr;
@@ -264,7 +269,7 @@ struct Evaluator {
                 int other = s ? 0 : w;
                 for (int i = other; i < other + width[1-s]; ++i) {
                     out[i] += child[i];
-                    if (full) out[size+i] += child[size+i];
+                    if (carryResponses) out[size+i] += child[size+i];
                 }
             }
         }
@@ -407,14 +412,16 @@ extern "C" __declspec(dllexport) int replay_position(
 // The S3 Full writer only stores turn displays and dense physical policies.
 // Use the same FP64 traversal as the reference, carrying best responses
 // alongside expected values. Each parallel turn owns its frontier sums.
-extern "C" __declspec(dllexport) int full_bank(
+static int full_bank_impl(
     int a, int b, int count, int roots, int length, int dense, int front, int turnRows,
     const Node* nodes, const Edge* edges, const int* starts, const Mask* hands,
     const Mask* boards, const double* weights, const float* raw, double* sums,
-    float* values, float* strategy, float* actions) {
+    float* values, float* strategy, float* actions, bool responses, Cancel cancel) {
     try {
         Evaluator e{{a, b}, a+b, false, nodes, edges, raw, sums, values,
                     strategy, actions, {}, {}, raw == strategy, false, true};
+        e.responses=responses;
+        e.cancel=cancel;
         // Direct Full supplies the physical accumulator rows already in
         // output order. Preserve their padding and normalize only into mix.
         require(!e.dense || length == dense);
@@ -431,13 +438,39 @@ extern "C" __declspec(dllexport) int full_bank(
             double base = nodes[id].amount2 / 4.;
             auto reach = weights + j * e.size;
             auto out = e.visit(id, {reach, reach+a}, {base, base});
-            for (int pass = 0; pass < 2; ++pass)
+            for (int pass = 0; pass < (responses ? 2 : 1); ++pass)
                 std::copy_n(out.data()+pass*e.size, e.size, sums+(pass*roots+j)*e.size);
         }
         return 0;
-    } catch (...) {
-        return 1;
-    }
+    } catch (const Cancelled&) { return 2; }
+    catch (...) { return 1; }
+}
+
+// Existing audited ABI remains unchanged. The value-only ABI emits exactly
+// one frontier sum plane and preserves the same stored Full value layout.
+extern "C" __declspec(dllexport) int full_bank(
+    int a,int b,int count,int roots,int length,int dense,int front,int turnRows,
+    const Node* nodes,const Edge* edges,const int* starts,const Mask* hands,
+    const Mask* boards,const double* weights,const float* raw,double* sums,
+    float* values,float* strategy,float* actions) {
+    return full_bank_impl(a,b,count,roots,length,dense,front,turnRows,nodes,edges,starts,hands,
+                         boards,weights,raw,sums,values,strategy,actions,true,nullptr);
+}
+extern "C" __declspec(dllexport) int full_policy_bank(
+    int a,int b,int count,int roots,int length,int dense,int front,int turnRows,
+    const Node* nodes,const Edge* edges,const int* starts,const Mask* hands,
+    const Mask* boards,const double* weights,const float* raw,double* sums,
+    float* values,float* strategy,float* actions) {
+    return full_bank_impl(a,b,count,roots,length,dense,front,turnRows,nodes,edges,starts,hands,
+                         boards,weights,raw,sums,values,strategy,actions,false,nullptr);
+}
+extern "C" __declspec(dllexport) int full_policy_cancel_bank(
+    int a,int b,int count,int roots,int length,int dense,int front,int turnRows,
+    const Node* nodes,const Edge* edges,const int* starts,const Mask* hands,
+    const Mask* boards,const double* weights,const float* raw,double* sums,
+    float* values,float* strategy,float* actions, Cancel cancel) {
+    return full_bank_impl(a,b,count,roots,length,dense,front,turnRows,nodes,edges,starts,hands,
+                         boards,weights,raw,sums,values,strategy,actions,false,cancel);
 }
 
 #include "policy_codec.hpp"

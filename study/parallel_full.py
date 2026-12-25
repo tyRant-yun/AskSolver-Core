@@ -15,7 +15,7 @@ from .physical import Physical
 from .replay import Layout, Replay
 from .store import _check
 from .stream import _meta
-from .stream_eval import _library, _template
+from .stream_eval import _library, _template, _cancel_callback
 
 
 def _authenticate(array, digest):
@@ -67,7 +67,7 @@ class Encoder:
         _authenticate(raw, digest)
         return self.evaluate(group, raw)
 
-    def evaluate(self, group, raw, *, direct=False, timings=None):
+    def evaluate(self, group, raw, *, direct=False, timings=None, quality_response=True, cancel=None):
         # Each profiled task owns its own dict. The consumer combines times
         # after future.result(); these worker-wall spans can overlap.
         start = perf_counter() if timings is not None else None
@@ -75,7 +75,7 @@ class Encoder:
         turn = r.game.cards[group-1]
         dead = r.flop | (1 << turn)
         cards = np.array([dead]+[dead | (1 << x) for x in r.game.cards if x != turn], "<u8")
-        sums = np.empty((2, *r.weights.shape), "<f8")
+        sums = np.empty((2 if quality_response else 1, *r.weights.shape), "<f8")
         policy = raw if direct else np.empty(self.length, "<f4")
         front = int(self.ends[0])
         values = np.empty((self.turn, 2, len(r.hands)), "<f4")
@@ -85,8 +85,18 @@ class Encoder:
         if timings is not None:
             timings["group_setup_task_s"] = perf_counter()-start
             start = perf_counter()
-        status = self.run(*r.game.widths, len(self.nodes), len(self.starts), len(raw),
-                          self.length, front, self.turn, *(a.ctypes.data for a in arrays))
+        args=(*r.game.widths, len(self.nodes), len(self.starts), len(raw),
+              self.length, front, self.turn, *(a.ctypes.data for a in arrays))
+        if quality_response:
+            status=self.run(*args)
+        else:
+            interrupt=_cancel_callback(cancel)
+            run=_library().full_policy_bank if interrupt is None else _library().full_policy_cancel_bank
+            run.argtypes=[c_int]*8+[c_void_p]*11+([type(interrupt)] if interrupt is not None else [])
+            run.restype=c_int
+            status=run(*args,*([interrupt] if interrupt is not None else []))
+        if status==2:
+            raise InterruptedError("Full value generation cancelled")
         if timings is not None:
             timings["group_native_eval_task_s"] = perf_counter()-start
             start = perf_counter()
@@ -115,6 +125,17 @@ class Encoder:
         if timings is not None:
             timings["group_hash_task_s"] = perf_counter()-tick
         return sums, result
+
+
+def _value_root(game,top,tree,ev,*,cancel=None):
+    from cuda.worker.game import joint
+    values,actions=ev.run(Layout(tree,trunk=True),0,top,cancel=cancel)
+    mass=joint(game.masks,game.weights)
+    v=[float(np.dot(w,row)/mass/100) for w,row in
+       zip(game.weights,np.split(ev.root,[game.widths[0]]),strict=True)]
+    _check(np.isfinite(values).all() and np.isfinite(actions).all() and abs(sum(v))<1e-7,
+           "invalid physical FP64 values")
+    return _front(top,values,actions),v
 
 
 def _quality(game, top, tree, ev, br):
@@ -157,7 +178,8 @@ def write_groups(sink, t, ev, br, workers, load, progress, *, hashes=None, timin
                 timings[key] = timings.get(key, 0.)+value
             tick = perf_counter()
         ev.sums += sums[0]
-        br.sums += sums[1]
+        if br is not None:
+            br.sums += sums[1]
         if timings is not None:
             timings["group_reduce_wall_s"] += perf_counter()-tick
             tick = perf_counter()
@@ -174,7 +196,11 @@ def write_groups(sink, t, ev, br, workers, load, progress, *, hashes=None, timin
             sink.check()
             data = load(group)
             task = {} if timings is not None else None
-            if timings is not None:
+            if br is None:
+                _check(hashes is None,"value-only Full requires an authenticated consuming source")
+                future=pool.submit(encoder.evaluate,group,data,timings=task,quality_response=False,
+                                   cancel=getattr(sink,"cancel",None))
+            elif timings is not None:
                 future = pool.submit(encoder.evaluate, group, data, timings=task)
             elif hashes is None:
                 future = pool.submit(encoder.evaluate, group, data)
