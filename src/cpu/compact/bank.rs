@@ -169,21 +169,32 @@ pub(super) fn policy<T: Cell, const R: bool>(
         let (y, z) = tail.split_at(h);
         assert_eq!(c.len(), h);
         assert_eq!(z.len(), h);
-        for i in 0..h {
-            let u = pos(x[i].read::<R>());
-            let v = pos(y[i].read::<R>());
-            let w = pos(z[i].read::<R>());
-            let sum = u + v + w;
-            let inv = sum.recip();
-            a[i] = if sum > 0. { u * inv } else { 1. / 3. };
-            b[i] = if sum > 0. { v * inv } else { 1. / 3. };
-            c[i] = if sum > 0. { w * inv } else { 1. / 3. };
-        }
+        // Keep the same normalization and multiplication order; when
+        // propagating opponent reach, avoid rereading and rewriting all
+        // three already normalized rows.
         if let Some(weights) = reach {
-            for dst in out.chunks_exact_mut(h) {
-                for (d, &w) in dst.iter_mut().zip(weights) {
-                    *d *= w;
-                }
+            assert_eq!(weights.len(), h);
+            for i in 0..h {
+                let u = pos(x[i].read::<R>());
+                let v = pos(y[i].read::<R>());
+                let w = pos(z[i].read::<R>());
+                let sum = u + v + w;
+                let inv = sum.recip();
+                let weight = weights[i];
+                a[i] = (if sum > 0. { u * inv } else { 1. / 3. }) * weight;
+                b[i] = (if sum > 0. { v * inv } else { 1. / 3. }) * weight;
+                c[i] = (if sum > 0. { w * inv } else { 1. / 3. }) * weight;
+            }
+        } else {
+            for i in 0..h {
+                let u = pos(x[i].read::<R>());
+                let v = pos(y[i].read::<R>());
+                let w = pos(z[i].read::<R>());
+                let sum = u + v + w;
+                let inv = sum.recip();
+                a[i] = if sum > 0. { u * inv } else { 1. / 3. };
+                b[i] = if sum > 0. { v * inv } else { 1. / 3. };
+                c[i] = if sum > 0. { w * inv } else { 1. / 3. };
             }
         }
     } else {
