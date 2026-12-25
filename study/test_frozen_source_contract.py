@@ -103,12 +103,17 @@ class FrozenSourceContract(unittest.TestCase):
                         verify_target_facets(intent, invalid, source, start_street="flop",
                                              consumed_policy_sha256=pin("5"), consumed_policy_bytes=400)
                 witness["verification"]["byteScope"] = "full-readback"
+                with self.assertRaisesRegex(ValueError, "unexpected full readback"):
+                    verify_target_facets(intent, witness, source, start_street="flop",
+                                         consumed_policy_sha256=pin("5"), consumed_policy_bytes=400)
+                verify_target_facets(intent, witness, source, start_street="flop",
+                                     consumed_policy_sha256=pin("5"), consumed_policy_bytes=400, trust_boundary="uncertain-recovery")
                 verify_target_facets(intent, witness, source, start_street="flop",
                                      consumed_policy_sha256=pin("5"), consumed_policy_bytes=400, release_gate=True)
                 witness["verification"]["numericAudit"] = "independent-physical-fp64"
                 with self.assertRaisesRegex(ValueError, "numeric audit"):
                     verify_target_facets(intent, witness, source, start_street="flop",
-                                         consumed_policy_sha256=pin("5"), consumed_policy_bytes=400)
+                                         consumed_policy_sha256=pin("5"), consumed_policy_bytes=400, release_gate=True)
         self.assertEqual(target_expectation(COMPACT, "cpu", "turn")["layout"], "current-1")
         self.assertEqual(target_expectation(POLICY, "gpu", "flop")["layout"], POLICY)
         with self.assertRaises(ValueError):

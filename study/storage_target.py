@@ -54,7 +54,7 @@ def target_intent(profile, *, byte_audit=False, quality_audit=False):
 
 
 def verify_target_facets(intent, actual, source, *, start_street, consumed_policy_sha256,
-                         consumed_policy_bytes, release_gate=False):
+                         consumed_policy_bytes, release_gate=False, trust_boundary="fresh"):
     """Check a target witness, not a substitute for actual encoder/readback tests.
 
     Fresh operation can claim writer-index + root readback, never full-byte scan
@@ -83,8 +83,11 @@ def verify_target_facets(intent, actual, source, *, start_street, consumed_polic
     _check(v["byteScope"] in BYTE_SCOPES and v["numericAudit"] in NUMERIC_AUDITS and
            v["rootReadback"] is True and v["indexedOnAccess"] is True,
            "missing source/target readback evidence")
-    if release_gate or intent["audit"] == "independent-full":
+    _check(trust_boundary in ("fresh", "import", "uncertain-recovery"), "invalid verification boundary")
+    if release_gate or intent["audit"] == "independent-full" or trust_boundary != "fresh":
         _check(v["byteScope"] == "full-readback", "independent full readback required")
+    else:
+        _check(v["byteScope"] == "writer-index", "unexpected full readback on fresh default")
     _check((v["numericAudit"] == "independent-physical-fp64") == intent["qualityAudit"],
            "numeric audit differs from explicit intent")
     return dict(actual)
