@@ -4,7 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 import sys
 from . import reports
-from .policy_window import PolicyWindow,MetricPage,PROFILE
+from .policy_window import PolicyWindow,MetricPage,PROFILE,MIB
 from .view import _MAX_LINE,_decode,_encode,_error,_send,_validate
 
 STRATEGY=("meta","node","range","verify")
@@ -16,7 +16,7 @@ def evaluator_sha():
     paths=[Path(__file__),*(Path(m.__file__) for m in (policy_window,evaluate,cards,model,reports))]
     return sha256(EVALUATOR.encode()+b"".join(sha256(path.read_bytes()).digest() for path in paths)).hexdigest()
 
-def serve(db,mode,source,sink):
+def serve(db,mode,source,sink,*,budget=256*MIB):
     _send(sink,_encode(dict(ready=True,profile=PROFILE,mode=mode)))
     cache_key=cache=None
     while line:=source.readline(_MAX_LINE+1):
@@ -33,7 +33,7 @@ def serve(db,mode,source,sink):
             elif op=="range":out=reports.range_report(db,path,seat)
             else:
                 key=db._key(path);hit=key==cache_key
-                if not hit:cache=MetricPage(db,path);cache_key=key
+                if not hit:cache=MetricPage(db,path,limit=budget);cache_key=key
                 out=dict(reports.range_report(cache,path,seat),evaluation=dict(method=EVALUATOR,evaluatorSha256=evaluator_sha(),
                     archiveSha256=db.digest,cacheHit=hit,route="local"))
             db._unchanged()
@@ -42,9 +42,10 @@ def serve(db,mode,source,sink):
         _send(sink,result)
 
 def main(argv=None):
-    p=argparse.ArgumentParser(allow_abbrev=False);p.add_argument("archive");p.add_argument("digest");p.add_argument("mode",choices=("strategy","metrics"));args=p.parse_args(argv)
+    p=argparse.ArgumentParser(allow_abbrev=False);p.add_argument("archive");p.add_argument("digest");p.add_argument("mode",choices=("strategy","metrics"));p.add_argument("--budget-bytes",type=int,default=256*MIB);args=p.parse_args(argv)
     try:
-        with PolicyWindow(args.archive,args.digest) as db:serve(db,args.mode,sys.stdin.buffer,sys.stdout.buffer)
+        if not 0<args.budget_bytes<=256*MIB:raise ValueError("explicit river fixed-policy resource budget exceeded")
+        with PolicyWindow(args.archive,args.digest) as db:serve(db,args.mode,sys.stdin.buffer,sys.stdout.buffer,budget=args.budget_bytes)
     except Exception as e:
         _send(sys.stdout.buffer,_encode(_error(e)));return 1
     return 0

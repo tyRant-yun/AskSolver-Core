@@ -346,8 +346,8 @@ class PolicyWindow:
 
 
 class MetricPage:
-    def __init__(self,db,path):
-        self.meta=db.meta;self.data=db.metric_report(path)
+    def __init__(self,db,path,*,limit=256*MIB):
+        self.meta=db.meta;self.data=db.metric_report(path,limit=limit)
     def summary(self,path):
         _check(list(path)==self.data["path"],"metric position mismatch")
         return {k:v for k,v in self.data.items() if k!="rows"}
