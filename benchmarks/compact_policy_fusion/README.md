@@ -9,11 +9,13 @@ device-specific instructions are used.
 
 ```powershell
 New-Item -ItemType Directory -Force target/policy-fusion | Out-Null
-git show cb1005e5b0e6c15ec6f49926b7bd4260dc731f8a:src/cpu/compact/bank.rs | Set-Content -Encoding utf8 target/policy-fusion/old-bank.rs
+git show 9e53893bb3125102243153034b552bce33aaff8f:src/cpu/compact/bank.rs | Set-Content -Encoding utf8 target/policy-fusion/old-bank.rs
 Copy-Item benchmarks/compact_policy_fusion/probe.rs target/policy-fusion/bank_probe.rs
 rustc -C opt-level=3 -C target-cpu=x86-64 --edition 2021 target/policy-fusion/bank_probe.rs -o target/policy-fusion/bank_probe.exe
 & target/policy-fusion/bank_probe.exe
 ```
+
+The baseline bank blob is unchanged in the later cadence-only candidate, so the published base commit is a stable comparison source.
 
 The public synthetic widths include a common mid-width row and maximum
 physical-combo stress; the test contains negative/all-zero/mixed row
