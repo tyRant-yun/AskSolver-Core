@@ -376,6 +376,32 @@ extern "C" __declspec(dllexport) int replay_projected_bank(
                        hands,boards,weights,raw,sums,values,strategy,actions,root,cancel);
 }
 
+
+// Evaluate only a selected physical turn/river continuation. The caller
+// supplies exact path reach and both previously committed amounts. Unlike a
+// frontier start, a decision facing a wager need not have equal commitments.
+extern "C" __declspec(dllexport) int replay_position(
+    int a, int b, int count, int length, int boardCount,
+    const Node* nodes, const Edge* edges, const Mask* hands,
+    const Mask* boards, const double* weights, const double* base,
+    const float* raw, float* values, float* strategy, float* actions) {
+    try {
+        require(count > 0 && boardCount > 0);
+        Evaluator e{{a, b}, a+b, false, nodes, edges, raw, nullptr, values,
+                    strategy, actions, {}, {}, true};
+        for (int i = 0; i < count; ++i) {
+            const auto& n = nodes[i];
+            require(n.board >= 0 && n.board < boardCount);
+            if (n.kind == 'd') require(n.output >= 0 &&
+                n.output <= length - n.count * e.width[n.actor]);
+        }
+        e.prepare(hands, boards, count, length, boardCount);
+        e.visit(0, {weights, weights+a}, {base[0], base[1]});
+        return 0;
+    } catch (...) {
+        return 1;
+    }
+}
 // The S3 Full writer only stores turn displays and dense physical policies.
 // Use the same FP64 traversal as the reference, carrying best responses
 // alongside expected values. Each parallel turn owns its frontier sums.
