@@ -275,6 +275,43 @@ def recover_native_candidate(args, state, failure):
     return failure
 
 
+def recover_study_source(args,state,failure,*,cancelled=False):
+    candidate=state.get("candidate")
+    output=candidate["path"] if candidate else state.get("studyPath")
+    if output is not None:
+        try:
+            output.unlink(missing_ok=True)
+        except OSError as exc:
+            failure["quarantinedStudyPath"]=str(output)
+            failure["studyCleanupError"]=stage_failure(exc,"recovery")
+    frozen=state.get("nativeCandidate")
+    failure.update(trainingCompleted=state.get("trainingCompleted",False),nativePolicyRetained=False)
+    if not frozen:
+        return failure
+    path,receipt=frozen["path"],frozen["receipt"]
+    if not path.is_file():
+        return failure
+    lease=state.get("nativeLease")
+    if lease and state.get("contextVerified"):
+        verified=state.get("nativeSourceVerified",False)
+        failure.update(nativePolicyRetained=True,recovery=dict(
+            kind="verified-native-frozen-policy" if verified else "native-frozen-writer-index",
+            archivePath=str(path),archiveBytes=receipt["archiveBytes"],
+            nativeReceipt=receipt,sourceCommit=args.source_commit,
+            manifestSha256=receipt["manifestSha256"],contextVerified=True,
+            writerIndexVerified=True,archiveByteVerified=verified,archiveSemanticVerified=False,
+            requiresFullSourceAuthentication=True,sourceQuality=receipt["sourceQuality"],**lease))
+        return failure
+    # Incomplete/uncertain freeze must not be advertised as a usable recovery.
+    failure.pop("recovery",None)
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as exc:
+        failure["quarantinePath"]=str(path)
+        failure["recoveryError"]=stage_failure(exc,"recovery")
+    return failure
+
+
 def native_budget(need, info, *, reopen=False):
     # Native export needs a full representative pull, not a physical bank.
     # Current process geometry is already resident; reserve additional host
@@ -292,17 +329,34 @@ def execute(args, cleanup):
     # This preserves a single complete file if teardown or the rename fails.
     start = now()
     state = {"phase": "preflight"}
-    native = getattr(args,"direct_native_policy",False)
+    study_mode = getattr(args,"direct_study",None)
+    native = bool(getattr(args,"direct_native_policy",False) or study_mode)
     try:
         result = _execute(args, cleanup, state)
         if result.get("study"):
+            if study_mode:
+                encode(result)
+                if args.cancel and args.cancel.exists():raise Cancelled("cancel requested")
             promote_full(state["candidate"]["path"], args.out)
+            if study_mode:
+                # Promotion already committed a complete study. No fallible
+                # cleanup may turn that success into a failed publication.
+                path=state["nativeCandidate"]["path"]
+                try:
+                    path.unlink(missing_ok=True)
+                    Path(state["nativeLease"]["leasePath"]).unlink(missing_ok=True)
+                    result["nativeStagingRetired"]=True
+                except OSError:
+                    result.update(nativeStagingRetired=False,retainedNativeSourcePath=str(path),
+                                  retainedLeasePath=state["nativeLease"]["leasePath"])
         if result.get("nativePolicy"):
             # No JSON serialization failure may occur after final publication.
             encode(result)
             if args.cancel and args.cancel.exists():raise Cancelled("cancel requested")
             promote_native(state["nativeCandidate"]["path"],args.out)
     except (Cancelled, KeyboardInterrupt):
+        if study_mode:
+            return recover_study_source(args,state,dict(ok=False,code="cancelled",phase=state["phase"]),cancelled=True)
         candidate = state.get("candidate") or state.get("nativeCandidate")
         if candidate:
             try:
@@ -317,6 +371,8 @@ def execute(args, cleanup):
         return result
     except Exception as exc:
         failure = stage_failure(exc, state["phase"])
+        if study_mode:
+            return recover_study_source(args,state,failure)
         if not args.direct_full and not native and failure["phase"] == "save":
             failure["code"] = "timeout" if isinstance(exc, TimeoutError) else "rejected"
         if "saveFailure" in state:
@@ -401,8 +457,9 @@ def _execute(args, cleanup, state):
     if args.auto_layout_v2:
         summary["layoutSelection"] = train.selection
     direct = args.direct_full
-    native = getattr(args,"direct_native_policy",False)
-    check(not (direct and native),"choose one export target")
+    study_mode = getattr(args,"direct_study",None)
+    native = bool(getattr(args,"direct_native_policy",False) or study_mode)
+    check(sum(bool(x) for x in (direct,getattr(args,"direct_native_policy",False),study_mode))<=1,"choose one export target")
     if native:
         check(args.dcfr and args.e6m9,"native policy needs DCFR E6M9")
         import packed_native
@@ -410,8 +467,19 @@ def _execute(args, cleanup, state):
         state["nativePlan"]=native_plan
         mapping_pin=packed_native.mapping_digest(game,t,train)
         summary.update(policyExport=packed_native.PRODUCER,nativePlan=native_plan,
-                       mappingSha256=mapping_pin,nativeFormat=packed_native.FORMAT,
-                       nativeCapabilities=dict(strategy=True,reach=True,ev=False,eq=False,nodeLock=False,rlp=False))
+                       mappingSha256=mapping_pin,nativeFormat=packed_native.FORMAT)
+        if study_mode:
+            sys.path.insert(0,str(HERE.parents[1]))
+            from study import gpu_frozen
+            study_plan=gpu_frozen.requirements(t,train,study_mode)
+            summary.update(policyExport=gpu_frozen.PRODUCER,requestedMode=study_mode,studyPlan=study_plan)
+            if args.cmd!="plan":
+                from monitor import memory
+                host_info=memory()
+                gpu_frozen.check_host(study_plan,min(host_info["commit"],host_info["available"]))
+                summary["encoderSha256"]=gpu_frozen.encoder_identity()
+        else:
+            summary["nativeCapabilities"]=dict(strategy=True,reach=True,ev=False,eq=False,nodeLock=False,rlp=False)
         if args.cmd!="plan":
             from monitor import memory
             mem=memory();summary["hostAvailable"]=dict(commit=mem["commit"],ram=mem["available"])
@@ -440,7 +508,21 @@ def _execute(args, cleanup, state):
     if args.cmd == "solve":
         native_limit=getattr(args,"native_limit_mib",None)
         if native:
-            check(args.out.suffix==".native" and not os.path.lexists(args.out),"new .native destination required")
+            suffix=".rls" if study_mode else ".native"
+            check(args.out.suffix==suffix and not os.path.lexists(args.out),"new "+suffix+" destination required")
+            if study_mode:
+                from study.capacity import Budget, MIB
+                import re
+                check(isinstance(args.source_commit,str) and re.fullmatch(r"[0-9a-f]{40}",args.source_commit)
+                    is not None,"exact Core source commit required for direct study")
+                study_limit=getattr(args,"study_limit_mib",None)
+                if study_limit is not None:integer(study_limit,1_000_000)
+                study_budget=Budget(study_bytes=None if study_limit is None else study_limit*MIB)
+                plan_status=study_budget.plan(args.out,study_mode,study_plan["archiveEstimateBytes"])
+                check(not plan_status["reasons"],", ".join(plan_status["reasons"]))
+                check(study_plan["estimatedTemporaryPeakBytes"]<=plan_status["availableBytes"] and
+                      study_plan["estimatedTemporaryPeakBytes"]+plan_status["libraryBytes"]<=study_budget.library_bytes,
+                      "insufficient disk or library budget for native freeze plus valued archive")
             if native_limit is not None:
                 integer(native_limit,1_000_000)
                 native_limit*=1<<20
@@ -448,7 +530,10 @@ def _execute(args, cleanup, state):
             from shutil import disk_usage
             check(disk_usage(args.out.parent).free>=native_plan["diskUpperBytes"],"insufficient disk for native policy")
         else:
-            check(native_limit is None,"native limit requires --direct-native-policy")
+            check(native_limit is None,"native limit requires native freeze")
+        if not study_mode:
+            check(getattr(args,"study_limit_mib",None) is None and not getattr(args,"study_verify_quality",False),
+                  "study options require direct study")
         if direct:
             if args.full_workers is None:
                 args.full_workers = 10
@@ -647,12 +732,49 @@ def _execute(args, cleanup, state):
         # Neither the device nor original Python geometry is needed for the
         # independent reader. Release before reconstructing the mapping.
         del solver,e,ranks,train,t,game
+        if study_mode:
+            # Final freeze already has a trusted writer-index manifest. Bind
+            # context teardown in a durable lease before possible CPU pressure
+            # or cancel; a later resume independently authenticates the source.
+            state["nativeLease"]=gpu_frozen.seal_native_lease(candidate["path"],candidate["receipt"],
+                source_commit=args.source_commit,mode=study_mode,plan=study_plan,
+                audit=args.audit,verify_quality=getattr(args,"study_verify_quality",False))
         native_budget(native_plan,memory(),reopen=True)
         if args.trace:
             with args.trace.open("xb") as log:
                 cleanup.callback(args.trace.unlink,missing_ok=True)
                 m.trace(log)
             summary["traceSha256"]=sha256(args.trace.read_bytes()).hexdigest()
+        if study_mode:
+            host_info=memory()
+            host_room=min(host_info["commit"],host_info["available"])
+            gpu_frozen.check_host(study_plan,host_room)
+            def cancelled():
+                return bool((args.cancel and args.cancel.exists()) or (deadline is not None and now()>=deadline))
+            def progress(*_):
+                poll()
+            def verified_source():
+                state["nativeSourceVerified"]=True
+            study_path=args.out.parent.resolve()/f".{args.out.stem}.{uuid4().hex}.candidate.rls"
+            state["studyPath"]=study_path
+            try:
+                if args.phase_progress:print("rl-progress encode",record["rounds"],file=sys.stderr,flush=True)
+                study=gpu_frozen.save_native_s3(candidate["path"],candidate["receipt"]["manifestSha256"],
+                    study_path,mode=study_mode,source_commit=args.source_commit,expected=candidate["receipt"],
+                    budget=study_budget,cancel=cancelled,poll=poll,progress=progress,
+                    verify_quality=getattr(args,"study_verify_quality",False),audit=args.audit,
+                    host_room=host_room,source_verified=verified_source)
+            except InterruptedError:
+                poll()
+                raise
+            state["candidate"]=dict(path=study_path,study=study)
+            study.update(policyReadbackBytes=candidate["receipt"]["policyReadbackBytes"],
+                         representativePulls=candidate["receipt"]["representativePulls"])
+            return dict(**summary,manifestSha256=study["manifestSha256"],study=study,
+                        policyValidated=True,archiveVerified=study["archiveByteVerified"],
+                        archiveByteVerified=study["archiveByteVerified"],archiveSemanticVerified=False,
+                        quality=study["quality"],sourceQuality=study["sourceQuality"],
+                        qualityTargetMet=None,stopReason=reason,phase="save")
         if args.phase_progress:print("rl-progress audit",record["rounds"],file=sys.stderr,flush=True)
         verify_native_candidate(candidate["path"],candidate["receipt"],poll)
         poll()
@@ -749,6 +871,31 @@ def _execute(args, cleanup, state):
     )
 
 
+def storage_capabilities(source_commit):
+    """Cold host-only compatibility probe. No device or CUDA context opened."""
+    import re
+    check(isinstance(source_commit,str) and re.fullmatch(r"[0-9a-f]{40}",source_commit) is not None,
+          "exact source commit required")
+    sys.path.insert(0,str(HERE.parents[1]))
+    from study import gpu_frozen, frozen_source, storage_target
+    import packed_native
+    root=Path(gpu_frozen.__file__).parent
+    study_names=("gpu_frozen.py","frozen_source.py","storage_target.py","archive.py","capacity.py",
+                 "parallel_full.py","stream_eval.py","replay.py","codec.py","physical.py",
+                 "policy_archive.py","stream.py","store.py")
+    worker_names=("worker.py","packed_native.py","export_fast.py","game.py","resident_layout.py","e6m9.py","reader.py")
+    def pins(base,names):
+        return {name:sha256((base/name).read_bytes()).hexdigest() for name in names}
+    return dict(storageCapability=gpu_frozen.PRODUCER,sourceCommit=source_commit,
+                sourceCommitBasis="host-pinned",nativeBuildSha256=build_hash(native=True),
+                encoderSha256=gpu_frozen.encoder_identity(),nativeFormat=packed_native.FORMAT,
+                frozenSourceFormat=frozen_source.FORMAT,mappingImplementationSha256=packed_native.mapping_implementation(),
+                workerPins=pins(HERE,worker_names),studyPins=pins(root,study_names),
+                profiles={mode:dict(profile=profile,**storage_target.target_expectation(profile,"gpu","flop"))
+                          for mode,profile in (("full",storage_target.FULL),("standard",storage_target.STANDARD),("compact",storage_target.COMPACT))},
+                recovery="native-frozen-writer-index/lease",cudaInitialized=False)
+
+
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="cmd", required=True)
@@ -772,6 +919,8 @@ def main():
         p.add_argument("--auto-layout-v2", action="store_true", help="select packed private hands and compact reach when smaller")
         p.add_argument("--direct-full", action="store_true", help="plan or publish S3 Full without an RLP")
         p.add_argument("--direct-native-policy",action="store_true",help="research only: freeze native E6M9 representative average; no RLP/EV/NodeLock")
+        p.add_argument("--direct-study",choices=("full","standard","compact"),help="valued S3 from exact native frozen source; no physical RLP")
+        p.add_argument("--source-commit",help="trusted exact Core source pin for direct Study receipt")
         if cmd == "solve":
             p.add_argument("out", type=Path)
             p.add_argument("--save-timeout", type=int, default=DEFAULT_SAVE_TIMEOUT_SECONDS,
@@ -783,6 +932,8 @@ def main():
             p.add_argument("--full-workers", type=int)
             p.add_argument("--full-limit-mib", type=int)
             p.add_argument("--native-limit-mib",type=int)
+            p.add_argument("--study-limit-mib",type=int)
+            p.add_argument("--study-verify-quality",action="store_true",help="explicit decoded-policy EV/BR audit")
             p.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS)
             p.add_argument("--trace", type=Path, help="optional new NVML/PDH CSV gzip file")
             p.add_argument("--delay", type=int, default=0)
@@ -802,6 +953,16 @@ def main():
         if cmd=="native-query":
             p.add_argument("path")
             p.add_argument("--start",type=int,default=0)
+    p=commands.add_parser("storage-capabilities",help="cold host-only valued storage compatibility probe")
+    p.add_argument("--source-commit",required=True)
+    p=commands.add_parser("resume-study",help="encode an explicit native recovery lease without CUDA training")
+    p.add_argument("lease",type=Path)
+    p.add_argument("out",type=Path)
+    p.add_argument("--lease-sha256",required=True)
+    p.add_argument("--storage",choices=("full","standard","compact"),required=True)
+    p.add_argument("--study-limit-mib",type=int)
+    p.add_argument("--cancel",type=Path)
+    p.add_argument("--timeout",type=int,default=DEFAULT_SAVE_TIMEOUT_SECONDS)
     args = parser.parse_args()
     def emit(result):
         print(encode(dict(protocol=PROTOCOL, **result)).decode(), flush=True)
@@ -812,7 +973,33 @@ def main():
 
             serve(args, sys.stdin.buffer, emit)
             return 0
-        if args.cmd in ("native-open","native-query"):
+        if args.cmd=="storage-capabilities":
+            result=storage_capabilities(args.source_commit)
+        elif args.cmd=="resume-study":
+            sys.path.insert(0,str(HERE.parents[1]))
+            from study import gpu_frozen
+            from study.capacity import Budget,MIB
+            from monitor import memory
+            integer(args.timeout,MAX_TIMEOUT_SECONDS)
+            if args.study_limit_mib is not None:integer(args.study_limit_mib,1_000_000)
+            deadline=now()+args.timeout
+            def poll():
+                if args.cancel and args.cancel.exists():raise Cancelled("cancel requested")
+                if now()>=deadline:raise TimeoutError("native recovery deadline exceeded")
+            def cancelled():
+                return bool((args.cancel and args.cancel.exists()) or now()>=deadline)
+            room=memory()
+            try:
+                study=gpu_frozen.resume_native_s3(args.lease,args.lease_sha256,args.out,mode=args.storage,
+                    budget=Budget(study_bytes=None if args.study_limit_mib is None else args.study_limit_mib*MIB),
+                    cancel=cancelled,poll=poll,host_room=min(room["commit"],room["available"]))
+            except InterruptedError:
+                poll()
+                raise
+            result=dict(study=study,manifestSha256=study["manifestSha256"],contextVerified=True,
+                        policyValidated=True,archiveByteVerified=study["archiveByteVerified"],
+                        archiveSemanticVerified=False,sourceRetained=True,phase="recovery")
+        elif args.cmd in ("native-open","native-query"):
             from packed_native import NativePolicy
             check(args.archive.suffix==".native","expected research .native file")
             with NativePolicy(args.archive,args.manifest) as db:

@@ -6,9 +6,10 @@ from .store import _check
 from .stream_eval import _read
 
 
-def evaluate_current(fp, game, tree):
+def evaluate_current(fp, game, tree, *, read=None):
     fp.seek(0)
-    top = _read(fp, tree.units[0])
+    read_policy = read or _read
+    top = read_policy(fp, tree.units[0])
     replay = Replay(game, tree, top)
     if tree.groups:
         layout = Layout(tree)
@@ -16,7 +17,7 @@ def evaluate_current(fp, game, tree):
         for group, card in enumerate(game.cards, 1):
             keep = [(m & (1 << card)) == 0 for m in masks]
             width = [int(np.count_nonzero(h)) for h in keep]
-            raw = _read(fp, sum(len(n.edges)*width[n.seat] for n in tree.group if n.kind == "d"))
+            raw = read_policy(fp, sum(len(n.edges)*width[n.seat] for n in tree.group if n.kind == "d"))
             policy = np.zeros(tree.units[1], dtype="<f4")
             start = 0
             for n in tree.group:

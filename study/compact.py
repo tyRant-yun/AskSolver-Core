@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from hashlib import file_digest, sha256
 from itertools import chain
+import re
 from os import fstat
 from time import perf_counter
 
@@ -80,11 +81,50 @@ def metadata(g, tree, provenance):
                 capabilities=["strategy", "eq", "ev", "actionEv", "reports"])
 
 
+NATIVE_PINS = ("policySha256", "nativePolicySha256", "nativePolicyDescriptorSha256", "nativePolicy")
+
+
+def _captured_native(fp, provenance, cancel):
+    # A complete durable source receipt is still checked against exactly the
+    # consumed raw and logical words. Avoid an additional full policy scan.
+    if all(name in provenance for name in NATIVE_PINS):
+        return fp.bind_expected(provenance)
+    return fp.capture(cancel)
+
+
 def _native_source(provenance):
     encoding = provenance.get("policySourceEncoding", "physical-average/2")
     if encoding not in ("physical-average/2", PACKED_FORMAT):
         raise ValueError("unknown CPU frozen policy source encoding")
     return encoding == PACKED_FORMAT
+
+
+def bind_valued_source(provenance, pins, slots):
+    """Seal actual consumed CPU source into the immutable archive manifest.
+
+    Only call after the raw/packed producer has checked its consumed hashes
+    and byte count. Legacy callers without a frozen receipt are unchanged.
+    """
+    frozen = provenance.get("frozenSource")
+    if frozen is None:
+        if "frozenSourceSha256" in provenance or "physicalPolicySha256" in provenance:
+            raise ValueError("orphan frozen source binding")
+        return {}
+    from .frozen_source import bind_consumed_policy, canonical_sha
+    from .cpu_frozen import quality as source_quality
+    binding = bind_consumed_policy(frozen, pins["policySha256"], 4*slots)
+    if (binding["frozenSourceSha256"] != provenance.get("frozenSourceSha256")
+            or provenance.get("physicalPolicySha256", binding["physicalPolicySha256"]) != binding["physicalPolicySha256"]
+            or frozen["backend"] != "cpu"
+            or frozen["inputSha256"] != pins["inputSha256"]
+            or frozen["topologySha256"] != pins["topologySha256"]
+            or frozen["sourceCommit"] != provenance.get("sourceCommit")
+            or frozen["buildSha256"] != provenance.get("candidateSha256")
+            or frozen["rounds"] != provenance.get("rounds")
+            or frozen["encoding"] != provenance.get("policySourceEncoding", "physical-average/2")
+            or frozen["sourceQualitySha256"] != canonical_sha(source_quality(provenance))):
+        raise ValueError("frozen source binding mismatch")
+    return binding
 
 
 @contextmanager
@@ -105,17 +145,26 @@ def source(frame, folder, provenance, *, audit=True, timings=None, validate_plan
         if not native and initial.st_size != 4 * slots:
             raise ValueError("invalid policy length")
         _unchanged(path, initial, fp)
-        defer_hash = defer_hash and not audit and not native and len(g.board) == 3
+        # A previously authenticated source pin allows hashing the actual
+        # consumed banks (including current turn/river and explicit audit).
+        # A missing pin retains the original initial capture behavior.
+        bound = "policySha256" in provenance
+        if bound and (not isinstance(provenance["policySha256"], str)
+                     or not re.fullmatch(r"[a-f0-9]{64}", provenance["policySha256"])):
+            raise ValueError("invalid frozen source pin")
+        defer_hash = not native and (bound or (defer_hash and not audit and len(g.board) == 3))
         pins = dict(inputSha256=sha256(frame).hexdigest(), topologySha256=digest)
         stream_hash = sha256() if defer_hash else None
         if not defer_hash:
             tick = perf_counter()
             if native:
-                pins.update(fp.capture(cancel))
+                pins.update(_captured_native(fp, provenance, cancel))
             else:
                 pins["policySha256"] = file_digest(fp, "sha256").hexdigest()
             if timings is not None:
                 timings["spool_hash_wall_s"] = perf_counter()-tick
+        elif bound:
+            pins["policySha256"] = provenance["policySha256"]
         if any(provenance.get(key, val) != val for key, val in pins.items()):
             raise ValueError("frozen source identity mismatch")
         fp.seek(0)
@@ -127,17 +176,18 @@ def source(frame, folder, provenance, *, audit=True, timings=None, validate_plan
         shapes = tuple(_shapes(tree))
 
         def banks():
+            def read_policy(handle, count):
+                raw = _read(handle, count)
+                if stream_hash is not None:
+                    tick = perf_counter()
+                    stream_hash.update(raw)
+                    if timings is not None:
+                        timings["spool_hash_wall_s"] = timings.get("spool_hash_wall_s", 0.) + perf_counter()-tick
+                return raw
             if len(g.board) != 3:
                 from .remaining import evaluate_current
-                producer = evaluate_current(fp, g, tree)
+                producer = evaluate_current(fp, g, tree, read=read_policy)
             else:
-                def read_policy(handle, count):
-                    raw = _read(handle, count)
-                    if stream_hash is not None:
-                        tick = perf_counter()
-                        stream_hash.update(raw)
-                        timings["spool_hash_wall_s"] = timings.get("spool_hash_wall_s", 0.) + perf_counter()-tick
-                    return raw
                 producer = evaluate(fp, g, tree, read=read_policy, timings=timings, cancel=cancel)
             for group, values, strategy, actions in producer:
                 if validate_planes:
@@ -158,19 +208,21 @@ def source(frame, folder, provenance, *, audit=True, timings=None, validate_plan
                 pins["policySha256"] = stream_hash.hexdigest()
                 if provenance.get("policySha256", pins["policySha256"]) != pins["policySha256"]:
                     raise ValueError("frozen source identity mismatch")
-                final = metadata(g, tree, dict(provenance, **pins))
-                if final["gameId"] != meta["gameId"]:
-                    raise ValueError("frozen source game changed")
-                meta.update(final)
             if native:
                 fp.finish()
                 if source_stats is not None:
                     source_stats.update(fp.stats)
-            elif audit:
+            elif audit and stream_hash is None:
                 fp.seek(0)
                 if file_digest(fp, "sha256").hexdigest() != pins["policySha256"]:
                     raise ValueError("policy changed")
             _unchanged(path, initial, fp)
+            binding = bind_valued_source(provenance, pins, slots)
+            if stream_hash is not None or binding:
+                final = metadata(g, tree, dict(provenance, **pins, **binding))
+                if final["gameId"] != meta["gameId"]:
+                    raise ValueError("frozen source game changed")
+                meta.update(final)
         yield g, tree, meta, top, banks()
 
 
@@ -184,18 +236,36 @@ def _unchanged(path, initial, fp=None):
         raise ValueError("policy changed")
 
 
-def save_full(frame, folder, output, provenance, *, budget, workers, cancel, progress, publishing):
+def save_full(frame, folder, output, provenance, *, budget, workers, cancel, progress, publishing,
+              quality_response=True, validate=None):
     """Private native spool. Hash exactly the bytes consumed by the Full encoder."""
     from .archive import estimate
     from .capacity import FORMAT, publish
-    from .parallel_full import _quality, write_groups
+    from .parallel_full import _quality, _value_root, write_groups
     from .replay import Replay
     from .store import _check
 
     start = perf_counter()
     g, tree = geometry(frame)
     _check(len(g.board) == 3 and 1 <= workers <= 16, "invalid Full job")
+    if not quality_response:
+        from .frozen_source import validate_frozen_receipt, receipt_sha256
+        source=validate_frozen_receipt(provenance.get("frozenSource"))
+        from .frozen_source import canonical_sha
+        from .cpu_frozen import quality as source_quality
+        _check(source["backend"]=="cpu" and source["policySha256"]==provenance.get("policySha256")
+               and receipt_sha256(source)==provenance.get("frozenSourceSha256")
+               and source["rounds"]==provenance.get("rounds")
+               and source["inputSha256"]==sha256(frame).hexdigest()
+               and source["sourceCommit"]==provenance.get("sourceCommit")
+               and source["buildSha256"]==provenance.get("candidateSha256")
+               and source["sourceQualitySha256"]==canonical_sha(source_quality(provenance)),
+               "value-only Full requires exact frozen source receipt")
     topology = witness(tree, folder / "topology.tsv")
+    if not quality_response:
+        _check(source["topologySha256"]==topology and source["publicNodes"]==tree.nodes
+               and source["logicalPolicyBytes"]==4*(tree.turn_cells+tree.river_cells),
+               "value-only Full frozen geometry mismatch")
     tree.layouts(g.masks, g.cards)
     native = _native_source(provenance)
     path = folder / (PACKED_DATA if native else "policy.f32")
@@ -207,7 +277,7 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
     with publish(output, "full", estimate(tree, "full"), budget, cancel) as sink, (PackedPhysicalPolicy(folder, slots, provenance["bits"]) if native else path.open("rb")) as fp:
         initial = fstat(fp.fileno())
         _unchanged(path, initial, fp)
-        captured = fp.capture(cancel) if native else {}
+        captured = _captured_native(fp, provenance, cancel) if native else {}
         if any(provenance.get(key,val) != val for key,val in captured.items()):
             raise ValueError("frozen source identity mismatch")
 
@@ -224,7 +294,8 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
         raw = read(tree.units[0])
         top = np.concatenate([raw[n.offset:n.offset+len(n.edges)*tree.widths[n.seat]]
                               for n in tree.trunk if n.kind == "d"])
-        ev, br = Replay(g, tree, top), Replay(g, tree, top)
+        ev = Replay(g, tree, top)
+        br = Replay(g, tree, top) if quality_response else None
         index, limit, _ = write_groups(sink, tree, ev, br, workers,
                                        lambda i: read(tree.infos[i-1][0]),
                                        lambda i: progress(i*49, 2402), timings=timings)
@@ -234,7 +305,14 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
             fp.finish()
             native_stats.update(fp.stats)
         tick = perf_counter()
-        front, quality = _quality(g, top, tree, ev, br)
+        if quality_response:
+            front, quality = _quality(g, top, tree, ev, br)
+            value_evidence={}
+        else:
+            front, value_ev = _value_root(g,top,tree,ev,cancel=cancel)
+            quality=None
+            value_evidence=dict(encodingValues={"method":"physical-fp64-values/1","evBb":value_ev},
+                                qualityAudit="not-independently-audited")
         timings["root_quality_pack_wall_s"] = perf_counter()-tick
         tick = perf_counter()
         sink.write_block(front)
@@ -245,11 +323,17 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
         pins = dict(provenance, inputSha256=sha256(frame).hexdigest(), topologySha256=topology,
                     policySha256=captured["policySha256"] if native else frozen.hexdigest())
         pins.update(captured)
+        if any(provenance.get(name, pins[name]) != pins[name] for name in ("policySha256","inputSha256","topologySha256")):
+            raise ValueError("frozen source identity mismatch")
+        pins.update(bind_valued_source(provenance, pins, slots))
         meta = dict(metadata(g, tree, pins), storage=FORMAT, storageMode="full")
         errors = dict.fromkeys(("strategy", "normalization", "evBb", "eq", "actionEvBb"), 0.)
         manifest = sink.finish(dict(storageMode="full", meta=meta, layout="physical",
                                     blocks=index, maximumError=errors), timings=timings)
         size = sink.tell()
+        if validate is not None:
+            validate(sink.fp.name,manifest)
+        sink.check()
         publishing()
         publish_started = perf_counter()
     timings["publication_wall_s"] = perf_counter()-publish_started
@@ -258,11 +342,11 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
                 archiveBytes=size, totalBytes=size+budget.cache_bytes, checkpointBytes=budget.checkpoint_bytes,
                 temporaryPeakBytes=size, maximumError=errors, seconds=perf_counter()-start,
                 provenance=meta["provenance"], encodingQuality=quality, workers=limit,
-                saveTimings=timings, **({"nativeFreezeRead":native_stats} if native else {}))
+                saveTimings=timings, **value_evidence, **({"nativeFreezeRead":native_stats} if native else {}))
 
 
 def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None, progress=None,
-                preview=False, validate=None, audit=True, workers=1, timings=None, activity=None):
+                preview=False, validate=None, audit=True, workers=1, timings=None, activity=None, byte_audit=None):
     """Streaming S3 bridge. The common writer owns quotas, codec and atomic publication."""
     try:
         from .archive import SaveAbort, save_banks
@@ -281,7 +365,8 @@ def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None,
                 defer_hash=mode in ("compact", "standard") and not preview, cancel=abort.cancel, source_stats=source_stats) as inputs:
         receipt = save_banks(output, *inputs, mode=mode, budget=budget, cancel=cancel,
                              progress=progress, preview=preview, validate=validate, audit=audit,
-                             workers=workers, timings=timings, activity=activity, abort=abort)
+                             workers=workers, timings=timings, activity=activity, abort=abort,
+                             **({"byte_audit":byte_audit} if byte_audit is not None else {}))
         if not preview:
             receipt["provenance"] = inputs[2]["provenance"]
             if source_stats:

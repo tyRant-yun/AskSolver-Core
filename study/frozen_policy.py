@@ -6,6 +6,7 @@ Decoded groups are exactly the legacy physical FP32 raw average codes.
 from dataclasses import dataclass
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 from stat import S_ISREG
 from time import perf_counter
@@ -145,7 +146,28 @@ class PackedPhysicalPolicy:
         self.expected = self._complete()
         self.stats["captureSeconds"] += perf_counter()-tick
         self.seek(0)
-        return self.expected.copy()
+        return dict(self.expected,nativePolicy=self.metadata.copy())
+
+    def bind_expected(self, pins):
+        """Bind an already captured source; finish authenticates consumed bytes.
+
+        The receipt's raw and logical hashes are not re-read up front. The
+        actual reader must still consume and authenticate every word before
+        publication. Descriptor metadata/digest must match immediately.
+        """
+        names = ("policySha256", "nativePolicySha256", "nativePolicyDescriptorSha256", "nativePolicy")
+        if any(name not in pins for name in names):
+            raise ValueError("incomplete native policy source pin")
+        expected = {name:pins[name] for name in names}
+        for name in names[:3]:
+            if not isinstance(expected[name], str) or not re.fullmatch(r"[a-f0-9]{64}", expected[name]):
+                raise ValueError("invalid native policy source pin")
+        if (expected["nativePolicyDescriptorSha256"] != self.descriptor_hash or
+                expected["nativePolicy"] != self.metadata):
+            raise ValueError("native policy descriptor pin mismatch")
+        self.expected = dict(expected, nativePolicy=self.metadata.copy())
+        self.seek(0)
+        return dict(self.expected,nativePolicy=self.metadata.copy())
 
     def finish(self):
         """Require exact raw+decoded bytes consumed in deck order."""
