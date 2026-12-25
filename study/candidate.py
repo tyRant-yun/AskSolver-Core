@@ -486,15 +486,16 @@ def run(args, frame, emit):
         if (not 0 < args.target <= 1000000 or type(args.quality_max_gap) is not int
                 or not args.interval <= args.quality_max_gap <= 1000):
             raise Failure("quality-cadence-arguments")
-        try:
-            cadence = subprocess.check_output([args.exe, "--describe-cadence"], timeout=10).decode().strip()
-        except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
-            raise Failure("quality-cadence-handshake") from exc
-        if cadence != "compact-quality-cadence/1 profiles=no-target,fixed-target,adaptive-v1 adaptive-max-gap=1000":
-            raise Failure("quality-cadence-handshake")
+        if args.action!="resume":
+            try:
+                cadence = subprocess.check_output([args.exe, "--describe-cadence"], timeout=10).decode().strip()
+            except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+                raise Failure("quality-cadence-handshake") from exc
+            if cadence != "compact-quality-cadence/1 profiles=no-target,fixed-target,adaptive-v1 adaptive-max-gap=1000":
+                raise Failure("quality-cadence-handshake")
     elif args.quality_cadence != "fixed-target" or args.quality_max_gap is not None:
         raise Failure("quality-cadence-arguments")
-    if args.native_export:
+    if args.native_export and args.action!="resume":
         try:
             info = subprocess.check_output([args.exe,"--describe-packed-v1"], timeout=10).decode().strip()
         except (OSError,subprocess.SubprocessError,UnicodeError) as exc:
@@ -537,7 +538,9 @@ def run(args, frame, emit):
     with cpu_frozen.job_folder(args,dest,root) as (folder,durable):
         recovery = None
         if args.action == "resume":
+            recovered_at=monotonic()
             recovery,g,tree = cpu_frozen.restore(args,frame,folder)
+            recovery_open_seconds=monotonic()-recovered_at
             native=dict(recovery["native"])
             native["budget"]=min(int(native["budget"]),available())
             quote=capacity(tree,native,shutil.disk_usage(folder).free,args.archive_bytes,args.mode,
@@ -593,7 +596,7 @@ def run(args, frame, emit):
         if recovery is not None:
             provenance = recovery["provenance"]
             args.native_timings = recovery["nativeTimings"]
-            args.save_timings = {}
+            args.save_timings = {"source_recovery_open_wall_s":recovery_open_seconds}
             recovery_sha = args.recovery_sha256
             emit(stage="frozen-recovered", result=dict(receipt=recovery["receipt"],
                  receiptSha256=recovery["receiptSha256"],recoverySha256=recovery_sha))
@@ -666,11 +669,13 @@ def run(args, frame, emit):
                 except (KeyError, ValueError, TypeError) as exc:
                     raise Failure("quality-cadence-receipt") from exc
             if durable:
+                capture_started=monotonic()
                 try:
                     recovery,recovery_sha=cpu_frozen.seal(args,frame,folder,provenance,quote["native"],
                         args.native_timings,lambda: bool(args.cancel_file and args.cancel_file.exists()))
                 except InterruptedError as exc:
                     raise Failure("cancelled") from exc
+                args.save_timings["source_capture_wall_s"]=monotonic()-capture_started
                 provenance=recovery["provenance"]
                 emit(stage="frozen", result=dict(receipt=recovery["receipt"],
                      receiptSha256=recovery["receiptSha256"],recoverySha256=recovery_sha))
@@ -679,9 +684,62 @@ def run(args, frame, emit):
                             frozenSourceSha256=recovery["receiptSha256"])
         refresh("save")
         checks = dict(audited=args.audit, quality=None, maxRootErrorCbb=None)
+        target_proof={}
+
+        def verify_target(path, manifest):
+            # Inspect the actual complete temporary target *inside* the writer's
+            # atomic lease. A failed root/profile/explicit byte-audit must never
+            # promote the candidate to its final public path.
+            if not durable:
+                return
+            from .frozen_source import bind_consumed_policy
+            from .store import open_study
+            from .policy_archive import open_policy
+            from .capacity import directory
+            tick=monotonic()
+            with open(path,"rb") as fp:
+                stored,_,_=directory(fp,manifest)
+            policy_only=intent["profile"]==storage_target.POLICY
+            reader=open_policy if policy_only else open_study
+            with reader(path,manifest) as db:
+                node=db.policy_summary([]) if policy_only else db.summary([])
+                if policy_only:
+                    if node["ev"]!=[None,None] or node["eq"]!=[None,None]:
+                        raise Failure("verification")
+                    for seat in (0,1):
+                        page=db.policy_page([],seat)
+                        if not page["rows"] or any(row["ev"] is not None or row["eq"] is not None for row in page["rows"]):
+                            raise Failure("verification")
+                if (db.meta["gameId"]!=recovery["receipt"]["gameId"] or node["board"]!=db.meta["game"]["board"]
+                        or db.meta["provenance"]["frozenSourceSha256"]!=recovery["receiptSha256"]):
+                    raise Failure("verification")
+                args.save_timings["fresh_root_summary_s"]=monotonic()-tick
+                verified=False
+                if intent["audit"]=="independent-full":
+                    tick=monotonic()
+                    def check():
+                        if args.cancel_file and args.cancel_file.exists():
+                            raise Failure("cancelled")
+                    verified=db.verify(check)
+                    args.save_timings["fresh_full_readback_s"]=monotonic()-tick
+                    if not verified:
+                        raise Failure("verification")
+                consumed=recovery["receipt"]["logicalPolicyBytes"]
+                binding=bind_consumed_policy(recovery["receipt"],db.meta["provenance"]["policySha256"],consumed)
+                witness=dict(profile=intent["profile"],mode=db.meta["storageMode"],layout=stored["layout"],
+                    strategyEncoding=db.meta["strategyEncoding"],valueCoverage=profile["valueCoverage"],
+                    frozenSourceSha256=recovery["receiptSha256"],physicalPolicySha256=binding["physicalPolicySha256"],
+                    verification=dict(byteScope="full-readback" if verified else "writer-index",
+                        numericAudit="independent-physical-fp64" if checks["quality"] is not None else "not-independent",
+                        rootReadback=True,indexedOnAccess=True))
+                target_proof.update(binding,targetWitness=storage_target.verify_target_facets(intent,witness,
+                    recovery["receipt"],start_street=quote["startStreet"],
+                    consumed_policy_sha256=binding["physicalPolicySha256"],consumed_policy_bytes=consumed),
+                    logicalPolicyBytesConsumed=consumed,readback="full-readback" if verified else "root-verified-not-full-scan")
 
         def verify(path, digest):
             if not args.audit:
+                verify_target(path,digest)
                 emit(stage="publish")
                 return
             emit(stage="verify")
@@ -706,6 +764,7 @@ def run(args, frame, emit):
             if error > .005:
                 raise Failure("numerical")
             checks.update(quality=quality, maxRootErrorCbb=error)
+            verify_target(path,digest)
             emit(stage="publish")
 
         # Only the actual current spool, created in our private directory,
@@ -720,15 +779,16 @@ def run(args, frame, emit):
             if intent is not None and intent["profile"]==storage_target.POLICY:
                 from .policy_archive import save_policy
                 receipt=save_policy(frame,folder,dest,provenance,**options,workers=quote["encoderWorkers"],
-                                    frozen_source=recovery["receipt"])
+                                    frozen_source=recovery["receipt"],validate=verify)
             elif not args.audit and args.mode == "full" and quote["startStreet"] == "flop":
                 receipt = compact.save_full(frame, folder, dest, provenance, **options,
                                             workers=quote["encoderWorkers"],quality_response=not durable,
-                                            publishing=lambda: emit(stage="publish"))
+                                            validate=verify_target if durable else None,publishing=lambda: emit(stage="publish"))
             else:
                 receipt = compact.save_shared(frame, folder, dest, provenance, **options,
                                               mode=args.mode, validate=verify, audit=args.audit,
                                               workers=quote["encoderWorkers"], timings=args.save_timings,
+                                              byte_audit=False if durable else None,
                                               activity=lambda **data: emit(stage="save-progress", data=data))
         except InterruptedError as exc:
             raise Failure("cancelled") from exc
@@ -744,55 +804,10 @@ def run(args, frame, emit):
         if args.native_export:
             receipt["nativeFreezeRead"]["freezeSeconds"] = float(args.native_timings["freeze_s"])
         if durable:
-            from .frozen_source import bind_consumed_policy
-            from .store import open_study
-            from .policy_archive import open_policy
-            from .capacity import directory
-            consumed=recovery["receipt"]["logicalPolicyBytes"]
-            receipt.update(bind_consumed_policy(recovery["receipt"],receipt["provenance"]["policySha256"],consumed))
-            receipt.update(recoverySha256=recovery_sha,sourceRetained=True,
-                           logicalPolicyBytesConsumed=consumed,targetIntent=intent,
+            if not target_proof or target_proof["physicalPolicySha256"]!=receipt["provenance"]["policySha256"]:
+                raise Failure("verification")
+            receipt.update(target_proof,recoverySha256=recovery_sha,sourceRetained=True,targetIntent=intent,
                            sourceQuality=cpu_frozen.quality(recovery["provenance"]))
-            # Bounded independent reader: verify the manifest and actual root.
-            # A separate explicit full-byte audit runs only when requested.
-            tick=monotonic()
-            with dest.open("rb") as fp:
-                stored,_,_=directory(fp,receipt["manifestSha256"])
-            policy_only=intent["profile"]==storage_target.POLICY
-            reader=open_policy if policy_only else open_study
-            with reader(dest,receipt["manifestSha256"]) as db:
-                node=db.policy_summary([]) if policy_only else db.summary([])
-                if policy_only:
-                    if node["ev"]!=[None,None] or node["eq"]!=[None,None]:
-                        raise Failure("verification")
-                    for seat in (0,1):
-                        page=db.policy_page([],seat)
-                        if not page["rows"] or any(row["ev"] is not None or row["eq"] is not None for row in page["rows"]):
-                            raise Failure("verification")
-                if (db.meta["gameId"]!=receipt["gameId"] or node["board"]!=db.meta["game"]["board"]
-                        or db.meta["provenance"]["frozenSourceSha256"]!=recovery["receiptSha256"]):
-                    raise Failure("verification")
-                receipt["saveTimings"]["fresh_root_summary_s"]=monotonic()-tick
-                verified=False
-                if intent["audit"]=="independent-full":
-                    tick=monotonic()
-                    def check():
-                        if args.cancel_file and args.cancel_file.exists():
-                            raise Failure("cancelled")
-                    verified=db.verify(check)
-                    receipt["saveTimings"]["fresh_full_readback_s"]=monotonic()-tick
-                    if not verified:
-                        raise Failure("verification")
-                witness=dict(profile=intent["profile"],mode=db.meta["storageMode"],layout=stored["layout"],
-                    strategyEncoding=db.meta["strategyEncoding"],valueCoverage=profile["valueCoverage"],
-                    frozenSourceSha256=recovery["receiptSha256"],physicalPolicySha256=receipt["physicalPolicySha256"],
-                    verification=dict(byteScope="full-readback" if verified else "writer-index",
-                        numericAudit="independent-physical-fp64" if checks["quality"] is not None else "not-independent",
-                        rootReadback=True,indexedOnAccess=True))
-                receipt["targetWitness"]=storage_target.verify_target_facets(intent,witness,recovery["receipt"],
-                    start_street=quote["startStreet"],consumed_policy_sha256=receipt["physicalPolicySha256"],
-                    consumed_policy_bytes=consumed)
-            receipt["readback"]="full-readback" if verified else "root-verified-not-full-scan"
         emit(stage="saved", result=receipt)
 
 

@@ -207,7 +207,7 @@ def _unchanged(path, initial, fp=None):
 
 
 def save_full(frame, folder, output, provenance, *, budget, workers, cancel, progress, publishing,
-              quality_response=True):
+              quality_response=True, validate=None):
     """Private native spool. Hash exactly the bytes consumed by the Full encoder."""
     from .archive import estimate
     from .capacity import FORMAT, publish
@@ -221,10 +221,21 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
     if not quality_response:
         from .frozen_source import validate_frozen_receipt, receipt_sha256
         source=validate_frozen_receipt(provenance.get("frozenSource"))
+        from .frozen_source import canonical_sha
+        from .cpu_frozen import quality as source_quality
         _check(source["backend"]=="cpu" and source["policySha256"]==provenance.get("policySha256")
                and receipt_sha256(source)==provenance.get("frozenSourceSha256")
-               and source["rounds"]==provenance.get("rounds"),"value-only Full requires exact frozen source receipt")
+               and source["rounds"]==provenance.get("rounds")
+               and source["inputSha256"]==sha256(frame).hexdigest()
+               and source["sourceCommit"]==provenance.get("sourceCommit")
+               and source["buildSha256"]==provenance.get("candidateSha256")
+               and source["sourceQualitySha256"]==canonical_sha(source_quality(provenance)),
+               "value-only Full requires exact frozen source receipt")
     topology = witness(tree, folder / "topology.tsv")
+    if not quality_response:
+        _check(source["topologySha256"]==topology and source["publicNodes"]==tree.nodes
+               and source["logicalPolicyBytes"]==4*(tree.turn_cells+tree.river_cells),
+               "value-only Full frozen geometry mismatch")
     tree.layouts(g.masks, g.cards)
     native = _native_source(provenance)
     path = folder / (PACKED_DATA if native else "policy.f32")
@@ -289,6 +300,9 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
         manifest = sink.finish(dict(storageMode="full", meta=meta, layout="physical",
                                     blocks=index, maximumError=errors), timings=timings)
         size = sink.tell()
+        if validate is not None:
+            validate(sink.fp.name,manifest)
+        sink.check()
         publishing()
         publish_started = perf_counter()
     timings["publication_wall_s"] = perf_counter()-publish_started
@@ -301,7 +315,7 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
 
 
 def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None, progress=None,
-                preview=False, validate=None, audit=True, workers=1, timings=None, activity=None):
+                preview=False, validate=None, audit=True, workers=1, timings=None, activity=None, byte_audit=None):
     """Streaming S3 bridge. The common writer owns quotas, codec and atomic publication."""
     try:
         from .archive import SaveAbort, save_banks
@@ -320,7 +334,8 @@ def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None,
                 defer_hash=mode in ("compact", "standard") and not preview, cancel=abort.cancel, source_stats=source_stats) as inputs:
         receipt = save_banks(output, *inputs, mode=mode, budget=budget, cancel=cancel,
                              progress=progress, preview=preview, validate=validate, audit=audit,
-                             workers=workers, timings=timings, activity=activity, abort=abort)
+                             workers=workers, timings=timings, activity=activity, abort=abort,
+                             **({"byte_audit":byte_audit} if byte_audit is not None else {}))
         if not preview:
             receipt["provenance"] = inputs[2]["provenance"]
             if source_stats:

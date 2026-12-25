@@ -117,6 +117,19 @@ class FrozenRecovery(TestCase):
                 self.assertTrue(db.verify())
                 self.assertEqual(db.policy_summary([])["ev"],[None,None])
                 self.assertEqual(db.policy_page([],0)["rows"][0]["eq"],None)
+            # The actual writer may finish its manifest but a failed selected
+            # readback must still leave no final candidate or lease.
+            for profile,mode,reader in ((storage_target.FULL,"full","study.store.open_study"),
+                    (storage_target.STANDARD,"standard","study.store.open_study"),
+                    (storage_target.COMPACT,"compact","study.store.open_study"),
+                    (storage_target.POLICY,"compact","study.policy_archive.open_policy")):
+                args.mode=mode;args.output=root/("bad-"+profile.replace("/","-")+".rls");args.target_intent=storage_target.target_intent(profile)
+                with mock.patch.object(candidate,"worker",side_effect=AssertionError("retraining forbidden")),mock.patch.object(candidate,"available",return_value=10**10),mock.patch(reader,side_effect=ValueError("injected root readback failure")):
+                    with self.assertRaisesRegex(candidate.Failure,"verification"):
+                        candidate.run(args,SMALL,lambda **x:None)
+                self.assertFalse(args.output.exists());self.assertTrue((folder/cpu_frozen.NAME).exists())
+                self.assertFalse((root/".study-save.lock").exists())
+                self.assertFalse(list(root.glob("*.partial")))
             args.output=root/"rejected.rls";args.recovery_sha256="d"*64
             with mock.patch.object(candidate,"worker",side_effect=AssertionError("retraining forbidden")),mock.patch.object(candidate,"available",return_value=10**10):
                 with self.assertRaisesRegex(ValueError,"receipt changed"):
