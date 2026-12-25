@@ -51,12 +51,16 @@ compact-cpu --describe-cadence
 compact-cpu study-v2 16 1 30 256 full 0 0.01 10 0 adaptive-v1 50
 ```
 
-Append only to the existing `study-v2` syntax. In this example the target
-is 0.01 cbb, nominal check interval 10 and maximum check gap 50 rounds.
-The frame arrives on stdin and outputs go to a fresh directory. The profile
-requires a positive finite target and `interval <= maxGap <= 1000`. Old
-callers and the sealed Python/desktop adapter do not opt into this profile.
-It is not a default product optimization.
+Append only to the `study-v2` or explicit packed-transport
+`study-packed-v1` syntax. In this example the target is 0.01 cbb,
+nominal check interval 10 and maximum check gap 50 rounds. The frame
+arrives on stdin and outputs go to a fresh directory. The profile requires
+a positive finite target and `interval <= maxGap <= 1000`. Unextended
+callers keep the existing cadence. The sealed Python research adapter
+accepts explicit `--quality-cadence adaptive-v1 --quality-max-gap 50`,
+independently of `--native-export`; it validates the actual check trace
+and binds it to the result provenance. The desktop default does not
+request either. See [combined transport and cadence](../../study/CPU-CANONICAL-FREEZE.md).
 
 * Check after the first completed round and at the iteration cap. Reuse
   the last actual EV/BR only if it corresponds to the final policy round.

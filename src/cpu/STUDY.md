@@ -107,8 +107,12 @@ for i, board in enumerate(["Jh,9d,2d", "Jh,9d,2d,3c", "Jh,9d,2d,3c,4d"]):
   bounds the training loop, not verification or persistence. Zero disables
   time or target stopping. --target is half NashConv in cbb, checked at
   --interval. Target zero skips periodic checks but still evaluates the final
-  state exactly. The worker-only [adaptive research profile](COMPACT.md#quality-cadence-bounded-native-experiment)
-  is explicit and is not passed by this adapter. Distinguish provenance.stop, targetMet, solverTargetMet and
+  state exactly. The pinned research adapter supports the explicit
+  [adaptive research profile](COMPACT.md#quality-cadence-bounded-native-experiment)
+  with --quality-cadence adaptive-v1 --quality-max-gap N and positive target.
+  It authenticates the capability and verifies the actual checked-round
+  trace. This is not a product default. Distinguish provenance.stop, targetMet,
+  solverTargetMet and
   experimentalPrecision. --bits 8 is experimental, 16 default, 32 optional.
   --mode compact (default), standard and full only change storage.
 * By default the worker freezes a private physical FP32 policy after its
@@ -119,6 +123,12 @@ for i, board in enumerate(["Jh,9d,2d", "Jh,9d,2d,3c", "Jh,9d,2d,3c,4d"]):
   strategy can have a different score. The Full flop encoder computes
   encodingQuality from its input while producing the display planes.
   This field does not attest a subsequent read of the archive.
+* Pass --native-export explicitly on both plan and run to use the packed
+  physical freeze transport supported by the pinned native worker. The
+  archive format and decoded policy do not change; temporary spool bytes
+  and decode headroom differ. This opt-in composes with either cadence.
+  A worker that does not advertise an explicitly requested capability
+  is rejected, not silently downgraded.
 * Pass --audit on both plan and run for the independent checks. On flop
   starts this also enables native physical replay. The writer reopens the
   temporary archive and checks every block before audit_inputs compares

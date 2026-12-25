@@ -8,6 +8,15 @@
 
 [Format / 格式](../../study/S3.md) · [Storage, query and precision results / 验收记录](../../study/S3-RESULTS.md)
 
+## December CPU/GPU transport and storage research / 12月 CPU/GPU 传输和存储研究
+
+- [Compact CPU capacity audit and adaptive checks](../../src/cpu/COMPACT.md) and [opt-in exact packed freeze](../../study/CPU-CANONICAL-FREEZE.md): zero-round planning and explicit transport/cadence with identical logical policy witness. Existing default selection is unchanged.
+- [Three-action opponent reach fusion](../../benchmarks/compact_policy_fusion/README.md): bit-exact local kernel benchmark; not end-to-end speed evidence.
+- [Lossless strategy-only archive](../../study/POLICY-LOSSLESS-RESEARCH.md), [bounded compression pipeline](../../study/POLICY-ARCHIVE-PIPELINE.md) and [separately requested fixed-policy metrics](../../study/POLICY-VIEW-RESEARCH.md): research layout, not a production S3 reader replacement.
+- [Native GPU average archive](../GPU-PACKED-NATIVE-RESEARCH.md): explicit research worker mode, host-backed lifecycle proof; no new GPU hardware benchmark or product activation.
+
+以上是独立研究/验证入口，已保留旧求解及旧档读取契约，不代表全部功能已成为产品默认。容量报价不是实际峰值；小型核测试不是宽范围求解性能；GPU新路径需真实设备及安装包验收。
+
 ## Published three-street benchmark / 发布三街基准
 
 | Stage / 阶段 | Evidence / 证据 | Scope / 边界 |
