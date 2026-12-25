@@ -5,7 +5,7 @@ from array import array
 from copy import deepcopy
 from dataclasses import dataclass
 from functools import lru_cache
-from math import fsum, isfinite
+from math import fsum, isfinite, isclose
 from pathlib import Path
 
 from cuda.worker import game
@@ -232,6 +232,50 @@ class StreamStudy:
 
     def summary(self, path):
         return deepcopy(self._report(self._key(path)).summary)
+
+    def chance_menu(self, path):
+        """Physical deal probabilities from parent reach; no child strategy/value reads."""
+        key = self._key(path)
+        p = self._position(key)
+        if self._node(p.index).kind != "c" or len(p.board) not in (3, 4):
+            raise ValueError("expected a chance node")
+        masks = self._game.masks
+        joint = [[w * o for w, o in zip(ws, _opponents(masks[s], masks[1-s],
+                  p.reach[1-s], p.dead))]
+                 for s, ws in enumerate(p.reach)]
+        mass = fsum(joint[0])
+        if not isclose(mass, fsum(joint[1]), rel_tol=1e-9):
+            raise ValueError("inconsistent compatible mass")
+        blocked = [[] for _ in game.DECK]
+        for side, weights in zip(masks, joint):
+            for hand, weight in zip(side, weights):
+                if weight:
+                    blocked[(hand & -hand).bit_length() - 1].append(weight)
+                    blocked[hand.bit_length() - 1].append(weight)
+        deals = 52 - len(p.board) - 4
+        cards = []
+        for i, card in enumerate(game.DECK):
+            if card in p.board:
+                continue
+            probability = None
+            if mass:
+                alive = mass - fsum(blocked[i])
+                if alive <= mass * _TINY:
+                    # Marginal subtraction is unstable when almost all pairs
+                    # block this card. Recompute its remaining compatible mass.
+                    dead = p.dead | (1 << i)
+                    w1 = [0. if h & dead else w for h, w in zip(masks[1], p.reach[1])]
+                    opp = _opponents(masks[0], masks[1], w1, dead)
+                    alive = fsum(w * o for w, o in zip(p.reach[0], opp))
+                probability = (alive / mass) / deals
+            cards.append(dict(card=card, probability=probability))
+        if mass and not isclose(fsum(c["probability"] for c in cards), 1., rel_tol=1e-9):
+            raise ValueError("chance menu does not conserve reach")
+        chance = (1, 45, 1980)[len(p.board)-3] if len(self._game.board) == 3 else (44 if p.group else 1)
+        absolute = mass / self._initial / chance if key else 1.
+        return dict(schema="chance-menu/1", gameId=self.meta["gameId"], path=list(key),
+                    board=list(p.board), absoluteReach=absolute,
+                    probabilityStatus="known" if mass else "unreachable", cards=cards)
 
     def children(self, path):
         key = self._key(path)

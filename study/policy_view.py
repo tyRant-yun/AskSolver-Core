@@ -10,7 +10,7 @@ from .policy_archive import open_policy
 from .policy_views import PolicyMetrics, strategy_query, metric_query, archive_stamp, MAX_WORK_BYTES
 from .view import _MAX_LINE, _decode, _encode, _error, _send, _validate
 
-_STRATEGY = ("meta", "node", "range", "chance", "verify")
+_STRATEGY = ("meta", "node", "range", "chance", "chance-menu", "verify")
 _METRICS = ("metric-range",)
 
 
@@ -30,7 +30,7 @@ def serve(db, mode, source, sink, budget=MAX_WORK_BYTES):
                 raise ValueError("policy archive changed")
             op, path, seat = req["op"], req.get("path", []), req.get("seat", 0)
             if op == "meta":
-                out = db.meta
+                out = dict(db.meta, readerProtocol="chance-menu/1")
             elif op == "verify":
                 out = {"verified": db.verify()}
             elif op == "metric-range":

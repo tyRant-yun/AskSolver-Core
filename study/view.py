@@ -12,7 +12,7 @@ from study import reports
 from study.store import open_study as Study
 
 
-_OPS = ("meta", "node", "hand", "range", "page", "chance", "compare", "verify", "inspect",
+_OPS = ("meta", "node", "hand", "range", "page", "chance", "chance-menu", "compare", "verify", "inspect",
         "evaluate", "contributions", "blockers")
 _CLI_OPS = (*_OPS, "serve", "aggregate")
 _FIELDS = {"op", "path", "seat", "start", "combo"}
@@ -99,6 +99,8 @@ def _query(db, other, *, op, path=None, seat=0, start=0, combo=None):
     if op == "inspect":
         from study.inspection import inspect
         return inspect(db, path, seat, start)
+    if op == "chance-menu":
+        return reports.chance_menu(db, path)
     if op == "chance":
         return reports.chance(db, path)
     if op == "compare":
@@ -142,7 +144,11 @@ def _serve(db, other, source, sink):
             try:
                 request = _decode(line)
                 _validate(request)
-                result = _encode(_query(db, other, **request))
+                out = _query(db, other, **request)
+                # Additive wire capability, never rewrite archive metadata.
+                if request["op"] == "meta":
+                    out = dict(out, readerProtocol="chance-menu/1")
+                result = _encode(out)
             except Exception as exc:
                 result = _encode(_error(exc))
         _send(sink, result)

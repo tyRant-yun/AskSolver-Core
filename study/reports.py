@@ -184,6 +184,22 @@ def chance(db, path, *, progress=None, cancel=None):
     return dict(node=parent, cards=cards)
 
 
+def chance_menu(db, path):
+    """Navigation-only contract, distinct from the full analytical report."""
+    fast = getattr(db, "chance_menu", None)
+    if fast is not None:
+        return fast(path)
+    # Indexed historical readers already have child summaries resident.
+    # Preserve their authenticated path/ordering/probability semantics.
+    full = chance(db, path)
+    parent = full["node"]
+    return dict(schema="chance-menu/1", gameId=parent.get("gameId", db.meta["gameId"]),
+                path=parent["path"], board=parent["board"],
+                absoluteReach=parent["absoluteReach"],
+                probabilityStatus="known" if parent["absoluteReach"] else "unreachable",
+                cards=[dict(card=c["card"], probability=c["probability"]) for c in full["cards"]])
+
+
 def _identity(db, key):
     value = db.meta.get(key)
     if not isinstance(value, str) or not value.strip():

@@ -414,8 +414,10 @@ class PolicyReports:
 
 
 def strategy_query(db, op, path, seat=0):
-    if op not in ("node","range","chance"):
+    if op not in ("node","range","chance","chance-menu"):
         raise ValueError("unsupported strategy-only operation")
+    if op == "chance-menu":
+        return reports.chance_menu(db,path)
     facade = PolicyReports(db)
     return (reports.node(facade,path) if op=="node" else
             reports.range_report(facade,path,seat) if op=="range" else
