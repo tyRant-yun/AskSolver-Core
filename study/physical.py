@@ -14,6 +14,9 @@ from .store import _check
 from .stream_reader import StreamStudy
 
 
+_HASH_CHUNK = 1 << 20
+
+
 class PhysicalBlocks:
     def __init__(self, path, digest):
         self.fp = open(path, "rb", buffering=0)
@@ -95,10 +98,27 @@ class PhysicalBlocks:
     def verify(self, check=None):
         with self.lock:
             directory(self.fp, self.digest)
-        for key in self.index:
+        scratch = None
+        for key, (pos, size, checksum) in self.index.items():
             if check:
                 check()
-            self._raw(key)
+            if size <= _HASH_CHUNK:
+                self._raw(key)
+                continue
+            # Checksum-only verification must not retain a whole legal 128 MiB
+            # block merely to hash it. Share one buffer between large blocks.
+            if scratch is None:
+                scratch = memoryview(bytearray(_HASH_CHUNK))
+            digest = sha256()
+            remaining = size
+            with self.lock:
+                self.fp.seek(pos)
+                while remaining:
+                    chunk = scratch[:min(remaining, _HASH_CHUNK)]
+                    _check(self.fp.readinto(chunk) == len(chunk), "corrupt S3 block")
+                    digest.update(chunk)
+                    remaining -= len(chunk)
+            _check(digest.hexdigest() == checksum, "corrupt S3 block")
         return True
 
     def verify_semantic(self, check=None):
@@ -138,6 +158,24 @@ class PhysicalBlocks:
                 self.slice = self.replay = None
             return True
 
+    @staticmethod
+    def _unpack_dense_policy(data, size):
+        raw = codec.unpack(data, size * 4)
+        _check(len(raw) == size * 4, "wrong policy length")
+        return codec.unshuffle(raw, "<f4")
+
+    def policy_for_quality(self, group, river, layout):
+        # Flop-start Full river blocks store only physical FP32 policy. The
+        # quality pass already replays the complete bank for EV and BR; no
+        # display planes, residuals or parent reach are needed to read it.
+        if not (self.mode == "full" and not self.current and river):
+            return self._block(group, river)[0]
+        _, _, counts, slots = self.geometry[1]
+        size = slots[river]
+        _check(size == len(layout.slots[river]) and counts[river] == len(layout.rows[river]),
+               "river shape mismatch")
+        return self._unpack_dense_policy(self._raw((group, river)), size)
+
     def _decode(self, group, river, *, parent_policy=None):
         data = self._raw((group, river))
         _, _, counts, slots = self.geometry[int(bool(group))]
@@ -147,9 +185,7 @@ class PhysicalBlocks:
             if self.slice is None:
                 self.slice = Layout(self.tree)
                 self.replay = Replay(self.game, self.tree, self._block(0, 0)[0])
-            raw = codec.unpack(data, size*4)
-            _check(len(raw) == size*4, "wrong policy length")
-            policy = codec.unshuffle(raw, "<f4")
+            policy = self._unpack_dense_policy(data, size)
             self.replay.sums.fill(0)
             values, actions = self.replay.run(self.slice, group, policy)
             return policy, values.ravel(), actions
@@ -167,9 +203,7 @@ class PhysicalBlocks:
         rows, ix = layout.rows[1], layout.slots[1]
         _check(size == len(ix) and total == len(rows)*2*self.width, "river shape mismatch")
         if self.mode == "full":
-            raw = codec.unpack(data, size*4)
-            _check(len(raw) == size*4, "wrong policy length")
-            policy = codec.unshuffle(raw, "<f4")
+            policy = self._unpack_dense_policy(data, size)
         else:
             length, = struct.unpack_from("<I", data)
             if self.adaptive and not length:
