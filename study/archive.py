@@ -213,7 +213,8 @@ def save_tree(path, digest, output, *, mode="standard", budget=Budget(),
 
 def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=Budget(),
                progress=None, cancel=None, preview=False, validate=None, verify_quality=False,
-               audit=True, workers=1, timings=None, activity=None, abort=None, byte_audit=None):
+               audit=True, workers=1, timings=None, activity=None, abort=None, byte_audit=None,
+               owned_policy=False):
     """Product handoff from an authenticated CPU or GPU bank provider."""
     begin = perf_counter()
     _check(meta["spec"] == game.spec and meta["provenance"]["nodes"] == tree.nodes,
@@ -229,7 +230,15 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
     # Only the authenticated non-audit flop producer opts into this queue.
     # Current street, Full, external audit and quality keep their prior path.
     worker_count = workers if not audit and not verify_quality and mode != "full" and len(game.board) == 3 else 1
+    _check(type(owned_policy) is bool, "invalid policy ownership")
+    # Only a producer explicitly transferring a unique dense bank may opt in.
+    # Never mutate a shared/imported or audited strategy input.
+    borrow_policy = owned_policy and not audit and not verify_quality and mode in ("standard", "compact") and len(game.board) == 3
     timings["encoder_workers"] = worker_count
+    timings["owned_policy_banks"] = 0
+    timings["policy_copy_bytes"] = 0
+    timings["policy_copy_wall_s"] = 0.
+    timings["archive_packet_bytes"] = 0
     timings["bank_groups_completed"] = 0
     timings["bank_groups_started"] = 0
     timings["failed_task_count"] = 0
@@ -283,11 +292,22 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                 _span(timings, "block_index_hash_wall_s", tick)
                 tick = perf_counter()
                 sink.write_block(data)
+                timings["archive_packet_bytes"] += len(data)
                 _span(timings, "file_write_wall_s", tick)
                 index.append([group, river, len(data), digest])
             timings["bank_groups_completed"] += 1
             if progress:
                 progress(len(index), count)
+
+        def take_policy(policy):
+            if borrow_policy and policy.flags.owndata and policy.flags.writeable and policy.flags.c_contiguous:
+                timings["owned_policy_banks"] += 1
+                return policy
+            tick = perf_counter()
+            copy = policy.copy()
+            timings["policy_copy_bytes"] += policy.nbytes
+            _span(timings, "policy_copy_wall_s", tick)
+            return copy
 
         def build_group(group, values, policy, actions):
             spent = {}
@@ -295,7 +315,7 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                 sink.check()
                 local = replay.fork()
                 err = np.zeros(5)
-                frames = list(_encode(layout, group, local, mode, values, policy.copy(), actions,
+                frames = list(_encode(layout, group, local, mode, values, policy, actions,
                                       err, sink, spent))
                 sink.check()
                 return frames, local.sums, err, spent
@@ -347,7 +367,7 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                 _span(timings, "bank_validate_wall_s", tick)
                 if pool is not None and group:
                     announce("encode-bank", group)
-                    pending.append((group, pool.submit(build_group, group, values, policy, actions)))
+                    pending.append((group, pool.submit(build_group, group, values, take_policy(policy), actions)))
                     timings["maximum_pending_banks"] = max(timings["maximum_pending_banks"], len(pending))
                     del values, policy, actions
                     if len(pending) == worker_count:
@@ -369,7 +389,7 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                 elif group:
                     announce("encode-bank", group)
                     if mode != "full":
-                        policy = policy.copy()
+                        policy = take_policy(policy)
                     frames = _encode(layout, group, replay, mode, values, policy, actions, errors, sink, timings,
                                      lambda phase: announce(phase, group))
                 else:

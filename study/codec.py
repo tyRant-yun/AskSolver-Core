@@ -60,17 +60,31 @@ def policy(replay, group, river, nodes, values, mode, data=None):
 
 def corrections(ref, actual, unit, limit):
     # Delta codes are monotone positions plus signed multiples of the unit.
-    delta = np.rint((ref-actual) / unit)
+    # Keep the exact NumPy FP32 operations and rounding, but recycle the
+    # correction scratch instead of allocating one full array per ufunc.
+    delta = np.subtract(ref, actual)
+    np.divide(delta, unit, out=delta)
+    np.rint(delta, out=delta)
     indices = np.flatnonzero(delta)
     changes = delta.flat[indices]
     _check(np.all(np.abs(changes) < 2**31), "correction overflow")
-    actual.flat[indices] += changes * unit
-    error = float(np.max(np.abs(ref-actual), initial=0))
+    # Encode before scaling: the wire stores signed integer multiples.
+    encoded = changes.astype("<i4")
+    np.multiply(changes, unit, out=changes)
+    if actual.flags.c_contiguous:
+        actual.reshape(-1)[indices] += changes
+    else:
+        actual.flat[indices] += changes
+    np.subtract(ref, actual, out=delta)
+    np.abs(delta, out=delta)
+    error = float(np.max(delta, initial=0))
     _check(error <= limit, "value precision exceeds limit")
-    distance = np.diff(indices, prepend=0).astype("<u4")
+    distance = np.empty(len(indices), "<u4")
+    if len(indices):
+        distance[0] = indices[0]
+        np.subtract(indices[1:], indices[:-1], out=distance[1:], casting="unsafe")
     return (struct.pack("<I", len(indices)) + shuffle(distance) +
-            shuffle(changes.astype("<i4"))), error
-
+            shuffle(encoded)), error
 
 def restore(data, target, unit):
     _check(len(data) >= 4, "missing correction count")

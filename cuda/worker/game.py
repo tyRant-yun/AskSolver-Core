@@ -349,38 +349,91 @@ class Tree:
             "CUDA offset overflow",
         )
 
-    def layouts(self, masks, cards):
-        # Card-local inverse maps count the identical hand once and never
-        # collapse distinct histories, even when they reach the same pot.
-        self.infos = []
+    @staticmethod
+    def layout_dead(cards, turn):
+        return [1 << turn] + [(1 << turn) | (1 << r) for r in cards if turn != r]
+
+    @staticmethod
+    def layout_inverse(masks, dead, lookup=None):
+        if lookup is None:
+            lookup = array("H")
+        n = 0
+        for hand in masks:
+            lookup.append(65535 if hand & dead else n)
+            n += int(not hand & dead)
+        return lookup, n
+
+    def layout_order(self):
+        # River first, then turn prefix, preserving existing private-bank order.
+        for river in (True, False):
+            for s, k, ordinal, arity, _ in self.dec:
+                if bool(ordinal) == river:
+                    yield s, k, ordinal, arity
+
+    def layout_group(self, masks, cards, turn):
+        # One physical turn bank, used by both eager and lazy readers.
+        dead = self.layout_dead(cards, turn)
+        inv, pitches = [], []
+        for ms in masks:
+            lookup = array("H")
+            live = []
+            for mask in dead:
+                _, pitch = self.layout_inverse(ms, mask, lookup)
+                live.append(pitch)
+            inv.append(lookup)
+            pitches.append(live)
+        indices = [array("I", [0]) * (2 * side) for side in self.slots]
+        pos = split = 0
+        for s, k, ordinal, arity in self.layout_order():
+            pitch = pitches[s][ordinal]
+            indices[s][2 * k] = pos
+            indices[s][2 * k + 1] = (ordinal << 16) | pitch
+            pos += arity * pitch
+            if ordinal:
+                split = pos
+        return pos, split, indices, inv
+
+    def layout_counts(self, masks, cards):
+        """Exact bank sizes/pitches from card incidence, without inverse maps.
+
+        A legal physical hand has two distinct cards and occurs once per range.
+        Removing two public cards excludes each card's incidence and adds back
+        exactly their shared combo if present. Use canonical ordinal order.
+        """
+        counts, hands = [], []
+        for side in masks:
+            count = {c: 0 for c in cards}
+            unique = set(side)
+            check(len(unique) == len(side), "duplicate physical hand")
+            for hand in side:
+                first = hand & -hand
+                rest = hand ^ first
+                check(bool(first) and bool(rest) and not (rest & (rest-1)), "invalid physical hand")
+                a, b = first.bit_length()-1, rest.bit_length()-1
+                check(a in count and b in count, "blocked physical hand")
+                count[a] += 1
+                count[b] += 1
+            counts.append(count)
+            hands.append(unique)
+        arities = [[0] * len(cards) for _ in masks]
+        for s, _, ordinal, arity, _ in self.dec:
+            arities[s][ordinal] += arity
+        result = []
         for c in cards:
-            dead = [1 << c] + [(1 << c) | (1 << r) for r in cards if c != r]
-            inv, pitches = [], []
-            for ms in masks:
-                lookup = array("H")
-                live = []
-                for mask in dead:
-                    n = 0
-                    for h in ms:
-                        lookup.append(65535 if h & mask else n)
-                        n += int(not h & mask)
-                    live.append(n)
-                inv.append(lookup)
-                pitches.append(live)
-            # Allocate river first, prefix second.
-            indices = [array("I", [0]) * (2 * side) for side in self.slots]
-            pos = 0
-            for river in (True, False):
-                for s, k, ord_, arity, _ in self.dec:
-                    if bool(ord_) != river:
-                        continue
-                    pitch = pitches[s][ord_]
-                    indices[s][2 * k] = pos
-                    indices[s][2 * k + 1] = (ord_ << 16) | pitch
-                    pos += arity * pitch
-                if river:
-                    split = pos
-            self.infos.append((pos, split, indices, inv))
+            pitches = [[len(ms)-counts[s][c]] + [
+                len(ms)-counts[s][c]-counts[s][r]+int(((1 << c) | (1 << r)) in hands[s])
+                for r in cards if r != c] for s, ms in enumerate(masks)]
+            turn = sum(p[0]*a[0] for p, a in zip(pitches, arities, strict=True))
+            river = sum(sum(p[i]*a[i] for i in range(1, len(cards)))
+                        for p, a in zip(pitches, arities, strict=True))
+            result.append((turn+river, river, pitches))
+        check(sum(r[1] for r in result) == self.river_cells
+              and sum(r[0]-r[1] for r in result)+self.units[0] == self.turn_cells,
+              "live count mismatch")
+        return result
+
+    def layouts(self, masks, cards):
+        self.infos = [self.layout_group(masks, cards, c) for c in cards]
         check(
             sum(r[1] for r in self.infos) == self.river_cells
             and sum(r[0] - r[1] for r in self.infos) + self.units[0] == self.turn_cells,

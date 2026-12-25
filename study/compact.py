@@ -366,6 +366,7 @@ def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None,
         receipt = save_banks(output, *inputs, mode=mode, budget=budget, cancel=cancel,
                              progress=progress, preview=preview, validate=validate, audit=audit,
                              workers=workers, timings=timings, activity=activity, abort=abort,
+                             owned_policy=len(inputs[0].board)==3 and not audit,
                              **({"byte_audit":byte_audit} if byte_audit is not None else {}))
         if not preview:
             receipt["provenance"] = inputs[2]["provenance"]

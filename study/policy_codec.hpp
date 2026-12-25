@@ -109,16 +109,24 @@ extern "C" __declspec(dllexport) int policy_codec(
                 double p[16]{}, total = 0;
                 int q[16]{}, main = 0;
                 bool uniform = true;
+                int nonzero = 0;
                 if (!reading) {
                     for (int h = 0; h < k; ++h) {
                         p[h] = row[h*w+i];
                         total += p[h];
+                        nonzero += int(p[h]!=0);
                         if (p[h] > p[main]) main = h;
                         if (p[h] != p[0]) uniform = false;
                     }
-                    for (int h = 0; h < k; ++h) {
-                        p[h] = total ? p[h]/total : 1./k;
-                        if (h != main && p[h]) q[h] = std::max(1, int(std::sqrt(p[h])*scale+.5));
+                    // Uniform rows are directly coded below; no q values are consumed.
+                    // A finite positive pure row normalizes exactly to a unit vector.
+                    if (!uniform) {
+                        if (nonzero == 1 && std::isfinite(total) && total > 0) {
+                            for (int h = 0; h < k; ++h) p[h] = h == main ? 1. : 0.;
+                        } else for (int h = 0; h < k; ++h) {
+                            p[h] = total ? p[h]/total : 1./k;
+                            if (h != main && p[h]) q[h] = std::max(1, int(std::sqrt(p[h])*scale+.5));
+                        }
                     }
                 }
                 int ctx = k * 64 + status * 16;
