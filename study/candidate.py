@@ -301,6 +301,7 @@ def worker(args, frame, folder, rounds, emit):
         cmd.extend(("adaptive-v1", str(args.quality_max_gap)))
     native = {}
     stats = {}
+    cadence_rounds, cadence_triggers = [], []
     with subprocess.Popen(cmd, cwd=folder, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
         try:
@@ -337,6 +338,15 @@ def worker(args, frame, folder, rounds, emit):
                             raise Failure(error)
                     raise Failure("input-or-unsupported")
                 elif fields:
+                    if "checked" in fields and getattr(args, "quality_cadence", "fixed-target") == "adaptive-v1":
+                        try:
+                            cadence_rounds.append(int(fields["checked"]))
+                            trigger = fields["check_trigger"]
+                            if trigger not in ("initial", "final", "scheduled", "budget"):
+                                raise ValueError("unknown adaptive check trigger")
+                            cadence_triggers.append(trigger)
+                        except (KeyError, ValueError) as exc:
+                            raise Failure("quality-cadence-receipt") from exc
                     stats.update(fields)
                     emit(stage="quality" if "checked" in fields else
                          "iteration" if "iteration" in fields else "solver", data=fields)
@@ -351,6 +361,9 @@ def worker(args, frame, folder, rounds, emit):
                 proc.wait()
     if not native or int(native["bits"]) != args.bits:
         raise Failure("protocol")
+    if getattr(args, "quality_cadence", "fixed-target") == "adaptive-v1" and rounds:
+        stats["quality_checked_rounds"] = cadence_rounds
+        stats["quality_check_triggers"] = cadence_triggers
     return native, stats
 
 
@@ -506,12 +519,25 @@ def run(args, frame, emit):
                         or not 1 <= int(stats["quality_checks"]) <= provenance["rounds"]
                         or stats["final_quality_reused"] not in ("true", "false")):
                     raise ValueError("adaptive cadence receipt mismatch")
+                trace = list(stats["quality_checked_rounds"])
+                triggers = list(stats["quality_check_triggers"])
+                reused = stats["final_quality_reused"] == "true"
+                if (not trace or trace[0] != 1 or len(trace) != len(triggers)
+                        or trace[-1] > provenance["rounds"]
+                        or reused != (trace[-1] == provenance["rounds"])):
+                    raise ValueError("invalid adaptive check trace")
+                if not reused:
+                    trace.append(provenance["rounds"])
+                    triggers.append("final-audit")
+                if (len(trace) != int(stats["quality_checks"])
+                        or any(not 1 <= b-a <= args.quality_max_gap for a,b in zip(trace,trace[1:]))):
+                    raise ValueError("adaptive check gap/count mismatch")
                 provenance["qualityCadence"] = dict(
                     profile="adaptive-v1", interval=args.interval,
                     maxGap=args.quality_max_gap, targetCbb=args.target,
                     timeMs=args.time_ms, checks=int(stats["quality_checks"]),
                     finalCheckedRound=int(stats["final_checked_round"]),
-                    finalReused=stats["final_quality_reused"] == "true")
+                    finalReused=reused, checkedRounds=trace, checkTriggers=triggers)
             except (KeyError, ValueError, TypeError) as exc:
                 raise Failure("quality-cadence-receipt") from exc
         checks = dict(audited=args.audit, quality=None, maxRootErrorCbb=None)

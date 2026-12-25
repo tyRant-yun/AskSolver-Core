@@ -82,6 +82,10 @@ class CombinedNative(unittest.TestCase):
                     self.assertEqual(c["targetCbb"],target)
                     self.assertEqual(c["checks"],int(quality["quality_checks"]))
                     self.assertEqual(c["maxGap"],10)
+                    self.assertEqual(c["checkedRounds"][0],1)
+                    self.assertEqual(c["checkedRounds"][-1],p["rounds"])
+                    self.assertEqual(len(c["checkTriggers"]),c["checks"])
+                    self.assertTrue(all(1<=b-a<=10 for a,b in zip(c["checkedRounds"],c["checkedRounds"][1:])))
                 if packed:
                     self.assertEqual(receipt["nativeFreezeRead"]["nativeSpoolBytes"],q["spoolBytes"])
                     self.assertEqual(q["spoolBytes"]*2,receipt["nativeFreezeRead"]["logicalSpoolBytes"])
