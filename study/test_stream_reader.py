@@ -124,6 +124,36 @@ class StreamTests(unittest.TestCase):
             self.assertEqual(turn["potBb"], 4)
             self.assertEqual(len(reports.chance(db, [0, 0, "2h", 0, 0])["cards"]), 48)
 
+    def test_chance_menu_preserves_probabilities_without_child_or_value_reads(self):
+        # CI always exercises the navigation path, not only optional archives.
+        # Fresh caches for known flop/turn parents and blocked unreachable turn.
+        for path in ([0, 0], [0, 0, "2h", 0, 0], [0, 0, "3c", 0, 0]):
+            with self.subTest(path=path), _open(self.planes) as db:
+                self.planes.reads.clear()
+                menu = reports.chance_menu(db, path)
+                parent_group = db._position(tuple(path)).group
+                self.assertTrue(self.planes.reads)
+                self.assertTrue(all(section == "strategies" and group in (0, parent_group)
+                                    for group, section, _, _ in self.planes.reads))
+                first_reads = list(self.planes.reads)
+                self.assertEqual(reports.chance_menu(db, path), menu)
+                self.assertEqual(self.planes.reads, first_reads)
+                full = reports.chance(db, path)
+                self.assertEqual(menu["absoluteReach"], full["node"]["absoluteReach"])
+                self.assertEqual(menu["probabilityStatus"],
+                                 "known" if menu["absoluteReach"] else "unreachable")
+                self.assertTrue(any(section == "values" for _, section, _, _ in self.planes.reads))
+                for actual, expected in zip(menu["cards"], full["cards"], strict=True):
+                    self.assertEqual(actual["card"], expected["card"])
+                    self.assertEqual(set(actual), {"card", "probability"})
+                    self.assertTrue({"ev", "eq", "absoluteReach"} <= set(expected))
+                    if expected["probability"] is None:
+                        self.assertIsNone(actual["probability"])
+                    else:
+                        self.assertAlmostEqual(actual["probability"], expected["probability"], places=12)
+                if menu["probabilityStatus"] == "known":
+                    self.assertTrue(any(c["probability"] == 0 for c in menu["cards"]))
+
     def test_physical_river_index_and_seat_stride(self):
         # Turn 2h is the second group. After removing 2h, 2s is the second
         # river. The first check/check runout has 9 nodes and 20 action cells.

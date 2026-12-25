@@ -78,3 +78,20 @@ result = reports.aggregate([(db, [*turn_path, "4c"], 1),
 
 定向复验使用 `python -B -S -m unittest study.test_reports`。
 [手算用例](test_reports.py) 覆盖存档重开、多页范围、实体阻断、未选动作、发牌守恒、差值和跨牌面缺失值。
+
+### 轻量发牌导航（chance-menu/1）
+
+`chance_menu(db, path)` / JSONL `{"op":"chance-menu","path":[...]}` 仅返回
+`schema`、`gameId`、物理 `path`、`board`、`absoluteReach`、
+`probabilityStatus` 及 `cards:[{card, probability}]`。
+候选牌的顺序与旧 `chance` 一致（按实体牌索引，49/48 张）。
+根据父节点两侧到达范围计算相容底牌组合质量 M 和包含候选牌 c 的
+质量 B(c)，条件概率为 (M-B(c))/M/(52-|board|-4)；近零相减回退到
+该牌阻断后的直接相容质量计算。M=0 时状态 unreachable、概率 null；
+M>0 时状态 known，完全受阻的牌保留合法位置并返回 0，不剪掉。
+若远小于正常数值范围的绝对到达发生下溢，条件概率仍以可表示的父质量计算。
+相对守恒测试 1e-9，不读取任何子节点 EV/EQ/策略；物理分块读者只读父路径策略。
+旧行索引档用已认证子摘要实现同一轻量合同，不改变存档。
+完整 `chance` 报告继续提供各牌子摘要、EV、EQ、策略和原有检查。
+JSONL `meta` 向后兼容地附加 `readerProtocol: "chance-menu/1"`；底层
+存档 meta 与单次 CLI meta 不修改，老产品可继续使用原协议。

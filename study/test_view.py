@@ -17,8 +17,8 @@ class ViewTest(unittest.TestCase):
         self.other = object()
         self.open_study = Mock(side_effect=lambda path, _: nullcontext(
             {"first": self.db, "second": self.other}[path]))
-        self.reports = Mock(spec=("node", "hand", "range_report", "chance", "compare"))
-        for operation in ("node", "hand", "range_report", "chance", "compare"):
+        self.reports = Mock(spec=("node", "hand", "range_report", "chance", "chance_menu", "compare"))
+        for operation in ("node", "hand", "range_report", "chance", "chance_menu", "compare"):
             getattr(self.reports, operation).return_value = {"report": operation}
         self.enterContext(patch.object(view, "Study", self.open_study))
         self.enterContext(patch.object(view, "reports", self.reports))
@@ -41,6 +41,7 @@ class ViewTest(unittest.TestCase):
             ("hand", "hand", ["--seat", "1", "--combo", "AcAd"], (self.db, path, 1, "AcAd")),
             ("range", "range_report", ["--seat", "1"], (self.db, path, 1)),
             ("chance", "chance", [], (self.db, path)),
+            ("chance-menu", "chance_menu", [], (self.db, path)),
             ("compare", "compare", ["--other", "second", "digest2"],
              (self.db, self.other, path)),
         ):
@@ -92,7 +93,7 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(result[0], {"ready": True})
         self.assertEqual(result[1 + len(bad_lines):],
-                         [{"rows": [], "ev": [0, None]}, {"report": "compare"}, self.db.meta])
+                         [{"rows": [], "ev": [0, None]}, {"report": "compare"}, dict(self.db.meta, readerProtocol="chance-menu/1")])
         for error in result[1:1 + len(bad_lines)]:
             self.assertEqual(set(error), {"error"})
         self.assertEqual(self.open_study.call_args_list,
