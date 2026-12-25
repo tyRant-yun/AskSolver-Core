@@ -31,6 +31,8 @@ def serve(db, mode, source, sink, budget=MAX_WORK_BYTES):
             op, path, seat = req["op"], req.get("path", []), req.get("seat", 0)
             if op == "meta":
                 out = dict(db.meta, readerProtocol="chance-menu/1")
+                # A policy-only reader never provides stored-value capabilities.
+                out.pop("valueReaderProtocol", None)
             elif op == "verify":
                 out = {"verified": db.verify()}
             elif op == "metric-range":

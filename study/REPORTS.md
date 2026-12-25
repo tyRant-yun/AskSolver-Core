@@ -95,3 +95,22 @@ M>0 时状态 known，完全受阻的牌保留合法位置并返回 0，不剪�
 完整 `chance` 报告继续提供各牌子摘要、EV、EQ、策略和原有检查。
 JSONL `meta` 向后兼容地附加 `readerProtocol: "chance-menu/1"`；底层
 存档 meta 与单次 CLI meta 不修改，老产品可继续使用原协议。
+
+### 已存值档的策略优先接口（stored-values/1）
+
+JSONL `meta` 仅对受支持的 S2 / 物理 S3 值档附加
+`valueReaderProtocol: "stored-values/1"`。普通导航可查询
+`strategy-node`、`strategy-range`；返回原节点/范围策略及实体权重，
+节点附 `valueStatus:"stored-deferred"`，EV/EQ/EQR/action EV/损失均明确
+缺省为 null（不是数值 0，也不是无此牌）。显式 `node` / `range`
+等原值接口继续读取真实已存值与原修正规则，结果不变。
+不将已经保存的值与 policy-only 的未物化值混为一谈。
+旧读取器/行式存档未宣告能力时保持原合同。
+
+物理存档策略读取复用原实体牌与既有 positive-simplex 编解码器，不创建 Replay。
+前街历史 zstd 帧共封策略/值/行动 EV，认证和原始解压仍覆盖整帧，
+但仅解出策略数组；河牌值修正和 Replay 仅在显式值查询执行。
+两个缓存共享原 32 MiB 解码保留上限；超限策略银行最多由单请求临时持有一份，
+请求结束即释放。显式值查询一次读出节点值和行动 EV 两个小切片，
+即使所在整个银行超限也不重复 Replay，缓存节点切片，不增加整银行保留上限。
+完整读回/校验与存储格式不变。

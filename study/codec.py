@@ -29,6 +29,14 @@ def unshuffle(data, dtype):
     return np.frombuffer(data, 'u1').reshape(d.itemsize, -1).T.copy().view(d).ravel()
 
 
+class PolicyCodecContext:
+    """Card geometry only, independent of replay's reach/value arrays."""
+    def __init__(self, game):
+        self.game = game
+        self.hands = np.array([*game.masks[0], *game.masks[1]], dtype="<u8")
+        self.flop = sum(1 << k for k in game.board)
+
+
 def policy(replay, group, river, nodes, values, mode, data=None):
     _check(values.dtype == "<f4" and values.ndim == 1 and values.flags.c_contiguous
            and values.flags.writeable and nodes.dtype == "<i4" and nodes.ndim == 2

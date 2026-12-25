@@ -13,7 +13,7 @@ from study.store import open_study as Study
 
 
 _OPS = ("meta", "node", "hand", "range", "page", "chance", "chance-menu", "compare", "verify", "inspect",
-        "evaluate", "contributions", "blockers")
+        "evaluate", "contributions", "blockers", "strategy-node", "strategy-range")
 _CLI_OPS = (*_OPS, "serve", "aggregate")
 _FIELDS = {"op", "path", "seat", "start", "combo"}
 _CARDS = {rank + suit for rank in "23456789TJQKA" for suit in "cdhs"}
@@ -78,6 +78,9 @@ def _validate(request, operations=_OPS):
 
 def _query(db, other, *, op, path=None, seat=0, start=0, combo=None):
     path = [] if path is None else path
+    if op in ("strategy-node", "strategy-range"):
+        from study.stream_reader import strategy_query
+        return strategy_query(db, op, path, seat)
     if op == "evaluate":
         if not hasattr(getattr(db, "_blocks", None), "geometry"):
             raise ValueError("evaluation requires physical S3")
@@ -145,9 +148,13 @@ def _serve(db, other, source, sink):
                 request = _decode(line)
                 _validate(request)
                 out = _query(db, other, **request)
-                # Additive wire capability, never rewrite archive metadata.
+                # Additive reader capabilities; never change archive metadata.
                 if request["op"] == "meta":
+                    from study.stream_reader import STORED_VALUE_PROTOCOL, supports_stored_strategy
                     out = dict(out, readerProtocol="chance-menu/1")
+                    out.pop("valueReaderProtocol", None)
+                    if supports_stored_strategy(db):
+                        out["valueReaderProtocol"] = STORED_VALUE_PROTOCOL
                 result = _encode(out)
             except Exception as exc:
                 result = _encode(_error(exc))
