@@ -56,7 +56,7 @@ class FrozenSourceContract(unittest.TestCase):
         self.assertEqual(bind_consumed_policy(r, pin("5"), 400)["physicalPolicySha256"], pin("5"))
         self.assertEqual(bind_consumed_policy(g, pin("5"), 400)["physicalPolicySha256"], pin("5"))
         self.assertIsNone(g["policySha256"])  # frozen descriptor stays immutable
-        for source, digest, size in ((r, pin("8"), 400), (g, pin("5"), 396)):
+        for source, digest, size in ((r, pin("8"), 400), (g, pin("5"), 396), (g, pin("5"), 400.0)):
             with self.assertRaises(ValueError):
                 bind_consumed_policy(source, digest, size)
         with self.assertRaises(ValueError):
@@ -95,6 +95,13 @@ class FrozenSourceContract(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "full readback"):
                     verify_target_facets(intent, witness, source, start_street="flop",
                                          consumed_policy_sha256=pin("5"), consumed_policy_bytes=400, release_gate=True)
+                for invalid in (dict(witness, mode="wrong"), dict(witness, frozenSourceSha256=pin("9")),
+                                dict(witness, physicalPolicySha256=pin("0")),
+                                dict(witness, verification=dict(witness["verification"], rootReadback=False)),
+                                dict(witness, verification=dict(witness["verification"], indexedOnAccess=False))):
+                    with self.assertRaises(ValueError):
+                        verify_target_facets(intent, invalid, source, start_street="flop",
+                                             consumed_policy_sha256=pin("5"), consumed_policy_bytes=400)
                 witness["verification"]["byteScope"] = "full-readback"
                 verify_target_facets(intent, witness, source, start_street="flop",
                                      consumed_policy_sha256=pin("5"), consumed_policy_bytes=400, release_gate=True)

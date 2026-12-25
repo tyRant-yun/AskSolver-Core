@@ -149,7 +149,7 @@ def bind_consumed_policy(receipt, consumed_sha256, consumed_bytes):
     not from decoded Standard/Compact output and not from caller labels.
     """
     source = validate_frozen_receipt(receipt)
-    _check(_digest(consumed_sha256) and consumed_bytes == source["logicalPolicyBytes"],
+    _check(_digest(consumed_sha256) and type(consumed_bytes) is int and consumed_bytes == source["logicalPolicyBytes"],
            "incomplete logical policy consumption")
     _check(source["policySha256"] in (None, consumed_sha256), "logical source policy changed")
     return dict(frozenSource=source, frozenSourceSha256=receipt_sha256(source),
