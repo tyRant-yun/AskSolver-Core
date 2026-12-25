@@ -65,6 +65,9 @@ struct Evaluator {
     int projection = 0;
     Cancel cancel = nullptr;
     unsigned visited = 0;
+    // Selected native display is a compact single-node output, not a
+    // dense array indexed by the entire continuation's template.
+    int target = -1;
     void check_cancel() const { if (cancel && cancel()) throw Cancelled(); }
     void prepare(const Mask* hands, const Mask* dead, int count, int length, int boardCount = 0) {
         check_cancel();
@@ -162,8 +165,10 @@ struct Evaluator {
         } else {
             // Check down with current opponent reach. Each compatible private
             // deal has 44 legal rivers, or C(45,2) unordered flop runouts.
-            for (size_t c = 1; c < boards.size(); ++c)
+            for (size_t c = 1; c < boards.size(); ++c) {
+                if (!(c & 7)) check_cancel();
                 sweep(boards[c], seat, opp, stats, tiny);
+            }
             for (double& x : stats.difference) x /= rootCards == 3 ? 990. : 44.;
         }
     }
@@ -198,7 +203,8 @@ struct Evaluator {
     Vec visit(int id, Reach reach, Base base, int inherited = -1, const Stats* reuse = nullptr) {
         if (!(visited++ & 255)) check_cancel();
         const auto& n = nodes[id];
-        const bool display = projection == 0 || (projection == 1 ? n.board != 0 : trunk && id == 0);
+        const bool display = target >= 0 ? id == target :
+            (projection == 0 || (projection == 1 ? n.board != 0 : trunk && id == 0));
         // On a discarded turn/root projection, checkdown equity is not used
         // by any decision recurrence. An early showdown still needs the
         // exact runout sweep. If an ancestor computed only compatible mass,
@@ -207,8 +213,9 @@ struct Evaluator {
         // Full stores turn displays, not river displays. For the value-only
         // writer the discarded river checkdown sweep is unnecessary except
         // at a showdown; the inherited Stats guard upgrades it there.
-        const bool difference = (projection == 0 && (!full || responses || !n.board)) || n.kind == 's' ||
-                                (display && projection == 1 && n.kind != 'f');
+        const bool difference = target >= 0 ? (display || n.kind == 's') :
+            ((projection == 0 && (!full || responses || !n.board)) || n.kind == 's' ||
+             (display && projection == 1 && n.kind != 'f'));
         Stats fresh[2];
         const Stats* stats[2];
         for (int s : {0, 1}) {
@@ -252,7 +259,8 @@ struct Evaluator {
                 // Actor sees the same board and opponent reach after any
                 // action. Its compatible mass and checkdown are unchanged.
                 auto child = visit(dest, child_reach, paid, s, stats[s]);
-                auto ev = !actions || !display || (full && n.board) ? nullptr : actions + n.output + k*w;
+                auto ev = !actions || !display || (full && n.board) ? nullptr :
+                    actions + (target >= 0 ? 0 : n.output) + k*w;
                 for (int i = 0; i < w; ++i) {
                     auto x = child[start+i];
                     if (best) out[start+i] = k ? std::max(out[start+i], x) : x;
@@ -274,7 +282,7 @@ struct Evaluator {
             }
         }
         if (!display || (full && n.board)) return out;
-        auto output = values + size_t(full ? n.offset : id) * 2 * size;
+        auto output = values + size_t(target >= 0 ? 0 : (full ? n.offset : id)) * 2 * size;
         for (int s : {0, 1}) {
             for (int i = 0; i < width[s]; ++i) {
                 int j = (s ? width[0] : 0) + i;
@@ -336,12 +344,14 @@ static int replay_impl(
     int a, int b, int trunk, int count, int roots, int length, int boardCount, int best, int projection,
     const Node* nodes, const Edge* edges, const int* starts, const Mask* hands,
     const Mask* boards, const double* weights, const float* raw, double* sums,
-    float* values, float* strategy, float* actions, double* root, Cancel cancel) {
+    float* values, float* strategy, float* actions, double* root, Cancel cancel, int target = -1) {
     try {
         Evaluator e{{a, b}, a+b, bool(trunk), nodes, edges, raw, sums, values,
                     strategy, actions, {}, {}, true, bool(best)};
         require(projection >= 0 && projection <= 2);
+        require(target == -1 || (trunk && target >= 0 && target < count));
         e.projection = projection;
+        e.target = target;
         e.cancel = cancel;
         for (int i = 0; i < count; ++i) {
             const auto& n = nodes[i];
@@ -382,19 +392,32 @@ extern "C" __declspec(dllexport) int replay_projected_bank(
 }
 
 
+// Project a selected flop-trunk display while reusing verified frontier
+// sums. Output capacity is exactly 2*width and selected action slots.
+extern "C" __declspec(dllexport) int replay_selected_bank(
+    int a, int b, int trunk, int count, int roots, int length, int boardCount, int best, int target,
+    const Node* nodes, const Edge* edges, const int* starts, const Mask* hands,
+    const Mask* boards, const double* weights, const float* raw, double* sums,
+    float* values, float* strategy, float* actions, double* root, Cancel cancel) {
+    return replay_impl(a,b,trunk,count,roots,length,boardCount,best,0,nodes,edges,starts,
+                       hands,boards,weights,raw,sums,values,strategy,actions,root,cancel,target);
+}
+
 // Evaluate only a selected physical turn/river continuation. The caller
 // supplies exact path reach and both previously committed amounts. Unlike a
 // frontier start, a decision facing a wager need not have equal commitments.
-extern "C" __declspec(dllexport) int replay_position(
+static int replay_position_impl(
     int a, int b, int count, int length, int boardCount, int split,
     const Node* nodes, const Edge* edges, const Mask* hands,
     const Mask* boards, const double* weights, const double* base,
     const float* raw, float* values, float* strategy, float* actions,
-    double* frontier, double* centred) {
+    double* frontier, double* centred, bool selected, Cancel cancel) {
     try {
         require(count > 0 && boardCount > 0);
         Evaluator e{{a, b}, a+b, bool(split), nodes, edges, raw, frontier, values,
                     strategy, actions, {}, {}, true};
+        e.target = selected ? 0 : -1;
+        e.cancel = cancel;
         for (int i = 0; i < count; ++i) {
             const auto& n = nodes[i];
             require(n.board >= 0 && n.board < boardCount);
@@ -405,10 +428,60 @@ extern "C" __declspec(dllexport) int replay_position(
         const auto out = e.visit(0, {weights, weights+a}, {base[0], base[1]});
         std::copy(out.begin(), out.end(), centred);
         return 0;
-    } catch (...) {
-        return 1;
-    }
+    } catch (const Cancelled&) { return 2; }
+    catch (...) { return 1; }
 }
+
+extern "C" __declspec(dllexport) int replay_position(
+    int a, int b, int count, int length, int boardCount, int split,
+    const Node* nodes, const Edge* edges, const Mask* hands,
+    const Mask* boards, const double* weights, const double* base,
+    const float* raw, float* values, float* strategy, float* actions,
+    double* frontier, double* centred) {
+    return replay_position_impl(a,b,count,length,boardCount,split,nodes,edges,hands,boards,
+        weights,base,raw,values,strategy,actions,frontier,centred,false,nullptr);
+}
+extern "C" __declspec(dllexport) int replay_selected_position(
+    int a, int b, int count, int length, int boardCount, int split,
+    const Node* nodes, const Edge* edges, const Mask* hands,
+    const Mask* boards, const double* weights, const double* base,
+    const float* raw, float* values, float* strategy, float* actions,
+    double* frontier, double* centred, Cancel cancel) {
+    return replay_position_impl(a,b,count,length,boardCount,split,nodes,edges,hands,boards,
+        weights,base,raw,values,strategy,actions,frontier,centred,true,cancel);
+}
+
+// Current reached-range showdown equity, no descendant strategy or EV
+// allocation. The caller converts zero compatible mass to unavailable.
+extern "C" __declspec(dllexport) int reached_equity(
+    int a, int b, int boardCount, const Mask* hands, const Mask* boards,
+    const double* weights, float* equity, double* mass, Cancel cancel) {
+    try {
+        require(a>0 && b>0 && boardCount>0);
+        const int street=std::popcount(boards[0]);
+        require((street==3 && boardCount==1177) || (street==4 && boardCount==49) ||
+                (street==5 && boardCount==1));
+        for (int c=1;c<boardCount;++c)
+            require(std::popcount(boards[c])==5 && (boards[c]&boards[0])==boards[0]);
+        Node n{int('d'),0,0,0,0,0,0,0};
+        Evaluator e{{a,b},a+b,false,&n,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,{}, {},true};
+        e.cancel=cancel;
+        e.prepare(hands,boards,1,0,boardCount);
+        for (int seat : {0,1}) {
+            Stats stats;
+            e.measure(stats,seat,n,weights+(seat?0:a),true);
+            const int offset=seat?a:0;
+            for (int i=0;i<e.width[seat];++i) {
+                const double m=stats.mass[i];
+                mass[offset+i]=m;
+                equity[offset+i]=m?std::clamp(.5+.5*stats.difference[i]/m,0.,1.):0.;
+            }
+        }
+        return 0;
+    } catch (const Cancelled&) { return 2; }
+    catch (...) { return 1; }
+}
+
 // The S3 Full writer only stores turn displays and dense physical policies.
 // Use the same FP64 traversal as the reference, carrying best responses
 // alongside expected values. Each parallel turn owns its frontier sums.

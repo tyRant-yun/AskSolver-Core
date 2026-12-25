@@ -1,22 +1,27 @@
 """Explicit research CLI for policy-lossless-1; existing Study CLI unchanged.
 
-Read-only, two separate JSONL processes so a slow fixed-policy value request
-cannot block strategy navigation. Trusted host supplies archive and manifest.
+Read-only separate JSONL modes: strategy, fixed-policy metrics, reached
+equity. Slow value requests must not block navigation or independent equity.
+Trusted host supplies archive and manifest; the new mode is opt-in.
 """
 import argparse
 import sys
 
 from .policy_archive import open_policy
 from .policy_views import PolicyMetrics, strategy_query, metric_query, archive_stamp, MAX_WORK_BYTES
+from .policy_equity import PolicyEquity, equity_query
 from .view import _MAX_LINE, _decode, _encode, _error, _send, _validate
 
 _STRATEGY = ("meta", "node", "range", "chance", "chance-menu", "verify")
 _METRICS = ("metric-range",)
+_EQUITY = ("equity-range",)
 
 
 def serve(db, mode, source, sink, budget=MAX_WORK_BYTES):
     stamp = archive_stamp(db)
     metrics = None
+    equity = None
+    operations={"strategy":_STRATEGY,"metrics":_METRICS,"equity":_EQUITY}[mode]
     _send(sink, _encode({"ready": True, "profile": "fixed-policy-lazy/1", "mode": mode}))
     while line := source.readline(_MAX_LINE + 1):
         try:
@@ -25,7 +30,7 @@ def serve(db, mode, source, sink, budget=MAX_WORK_BYTES):
                     line = source.readline(_MAX_LINE + 1)
                 raise ValueError("request line too long")
             req = _decode(line)
-            _validate(req, _STRATEGY if mode == "strategy" else _METRICS)
+            _validate(req, operations)
             if archive_stamp(db) != stamp:
                 raise ValueError("policy archive changed")
             op, path, seat = req["op"], req.get("path", []), req.get("seat", 0)
@@ -39,6 +44,10 @@ def serve(db, mode, source, sink, budget=MAX_WORK_BYTES):
                 if metrics is None:
                     metrics = PolicyMetrics(db,limit=budget)
                 out = metric_query(db, metrics, path, seat)
+            elif op == "equity-range":
+                if equity is None:
+                    equity=PolicyEquity(db,limit=budget)
+                out=equity_query(db,equity,path,seat)
             else:
                 out = strategy_query(db, op, path, seat)
             if archive_stamp(db) != stamp:
@@ -53,7 +62,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("archive")
     parser.add_argument("digest")
-    parser.add_argument("mode", choices=("strategy", "metrics"))
+    parser.add_argument("mode", choices=("strategy", "metrics", "equity"))
     parser.add_argument("--budget-bytes",type=int,default=MAX_WORK_BYTES)
     args = parser.parse_args(argv)
     if not 0<args.budget_bytes<=MAX_WORK_BYTES:
