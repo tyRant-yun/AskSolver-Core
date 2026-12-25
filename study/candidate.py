@@ -12,19 +12,18 @@ import shutil
 import subprocess
 import sys
 from time import monotonic
-from tempfile import TemporaryDirectory
 
 from cuda.worker import game
 from . import blocks, compact, stream_eval, archive, audit_s3
 from .capacity import Budget, FORMAT, LIMITS
-from . import frozen_policy
+from . import frozen_policy, cpu_frozen, storage_target
 from .stream import _shapes
 
 PROTOCOL = "compact-study/2"
 MODE = "compact"
 MIB = 1 << 20
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ("study/frozen_policy.py", "study/parallel_full.py", "study/archive.py", "study/audit_s3.py", "study/capacity.py", "study/codec.py",
+SOURCES = ("study/cpu_frozen.py", "study/frozen_source.py", "study/storage_target.py", "study/policy_archive.py", "study/frozen_policy.py", "study/parallel_full.py", "study/archive.py", "study/audit_s3.py", "study/capacity.py", "study/codec.py",
            "study/physical.py", "study/remaining.py", "study/replay.py", "study/policy_codec.hpp",
            "study/system_zstd.py", "study/candidate.py", "study/compact.py", "study/public_tree.py", "study/blocks.py",
            "study/stream.py", "study/stream_eval.py", "study/stream_eval.cpp", "study/model.py",
@@ -55,7 +54,34 @@ def manifest(exe):
                 evaluatorSha256=digest(library), evaluatorFile=library.name,
                 frame="riverline-current/2", streets=["flop", "turn", "river"], policy="physical-average/2",
                 modes=list(LIMITS), defaultMode=MODE, storage=FORMAT, maxRounds=1000, bits=[8, 16, 32],
-                nodeLock=False, resume=False, guardedJobStdin=False)
+                nodeLock=False, resume=False, guardedJobStdin=False,
+                frozenSourceProtocol="asksolver-frozen-policy-source/1",
+                storageTargetProtocol="asksolver-storage-target/1",
+                storageTargetProfiles=[storage_target.FULL,storage_target.STANDARD,storage_target.COMPACT,storage_target.POLICY],
+                freezeRecovery=cpu_frozen.FORMAT)
+
+
+def storage_capabilities(exe, source):
+    """Actual host-only probe: native describe and installed evaluator, no training."""
+    from inspect import signature
+    from .policy_archive import save_policy
+    info=manifest(exe)
+    if info["sourceCommit"]!=source or "frozen_source" not in signature(save_policy).parameters:
+        raise Failure("storage-capability-mismatch")
+    library=stream_eval._library()
+    if not all(hasattr(library,name) for name in ("full_policy_bank","full_policy_cancel_bank")):
+        raise Failure("storage-capability-mismatch")
+    encodings=["physical-average/2"]
+    try:
+        packed=subprocess.check_output([exe,"--describe-packed-v1"],timeout=10).decode().strip()
+    except (OSError,subprocess.SubprocessError,UnicodeError):
+        packed=None
+    if packed==f"compact-study-packed/1 source={source} average={frozen_policy.FORMAT} rounds=1000 bits=8,16,32 streets=3,4,5":
+        encodings.append(frozen_policy.FORMAT)
+    return dict(protocol=info["storageTargetProtocol"],frozenSourceProtocol=info["frozenSourceProtocol"],
+                freezeRecovery=info["freezeRecovery"],storageTargetProfiles=info["storageTargetProfiles"],
+                sourceEncodings=encodings,sourceCommit=source,executableSha256=info["executableSha256"],
+                evaluatorSha256=info["evaluatorSha256"],evaluatorFile=info["evaluatorFile"],sources=info["sources"])
 
 
 def authenticate(args):
@@ -160,8 +186,52 @@ def shared_save_buffers(tree, trunk, bank, template, queue, index):
                 frontierBytes=frontier)
 
 
-def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1, native_export=False):
+def policy_capacity(tree,native,disk,limit,*,threads,native_export,resume):
+    """Bound strategy-only writer/readback independently of valued S3 planes."""
+    from .policy_archive import CHUNK
+    slots=tree.turn_cells+tree.river_cells
+    raw=4*slots
+    chunks=(raw+CHUNK-1)//CHUNK
+    estimate=raw+chunks*(CHUNK//255+1024)+MIB
+    spool=slots*(int(native["bits"])//8 if native_export else 4)
+    descriptor=frozen_policy.MAX_DESCRIPTOR if native_export else 0
+    # Exact source length, conservative host geometry/metadata and bounded
+    # codec queue. Later value materialization has a separate admission.
+    template=128*MIB+tree.n*1024+tree.map_bytes
+    index=chunks*256+MIB
+    root_policy=4*tree.units[0]
+    reopen=template+96*MIB+12*index+3*root_policy
+    room=int(native["budget"])
+    worker_bytes=16*MIB  # level1, no inline numerical/replay pass
+    serial=template+64*MIB+worker_bytes+index*6
+    workers=2 if threads>=2 and serial+worker_bytes<=room else 1
+    encode=serial+(workers-1)*worker_bytes
+    train=int(native["banks"])+int(native["workspace"])
+    replay=int(native["replay"])
+    peak=max(encode,reopen) if resume else max(train+max(replay,32*MIB)+96*MIB,encode,reopen)
+    need_disk=estimate if resume else estimate+spool+descriptor
+    checks={k:dict(required=n,available=h,deficit=max(0,n-h)) for k,n,h in (
+        ("memory",peak,room),("disk",need_disk,disk),("archive",estimate,limit if limit is not None else disk),("index",index,blocks.MAX_INDEX))}
+    blocked=[k for k,v in checks.items() if v["deficit"]]
+    return dict(mode="compact",native=native,estimatedBytes={"policy-lossless-1":estimate},
+        audit=False,auditBytes=0,encoderWorkers=workers,saveBytes=encode,serialSaveBytes=serial,
+        peakBytes=peak,targetBytes=LIMITS["compact"],aboveTarget=estimate>LIMITS["compact"],
+        canTrain=train<=room,canExport=not blocked,canReopen=reopen<=room and index<=blocks.MAX_INDEX,
+        canComplete=not blocked,blocked=blocked,checks=checks,memoryBound=native["bound"],
+        trainBytes=train,replayBytes=replay,restoreBytes=32*MIB,controllerBytes=96*MIB,
+        evaluationBytes=0,encoderQueueBytes=workers*worker_bytes,reopenBytes=reopen,templateBytes=template,
+        indexBound=index,spoolBytes=spool,nativeSpoolDescriptorBytes=descriptor,archiveEstimate=estimate,
+        temporaryPeakBytes=need_disk,largestBankBytes=CHUNK,planeBytes=raw,physicalActionSlots=slots,
+        nodes=tree.nodes,publicDecisions=sum(mult*sum(n.kind=="d" for n in nodes) for mult,nodes in ((1,tree.trunk),(tree.groups,tree.group))),
+        publicActions=sum(mult*sum(len(n.edges) for n in nodes if n.kind=="d") for mult,nodes in ((1,tree.trunk),(tree.groups,tree.group))),
+        sourceSpoolEncoding=frozen_policy.FORMAT if native_export else "physical-average/2",
+        **({"recoveredSource":True} if resume else {}))
+
+
+def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1, native_export=False, resume=False,strategy_only=False):
     """Estimate concurrent live buffers separately from the disk target."""
+    if strategy_only:
+        return policy_capacity(tree,native,disk,limit,threads=threads,native_export=native_export,resume=resume)
     trunk, bank = [4 * sum(math.prod(s) for s in shape) for shape in _shapes(tree)]
     raw = trunk + tree.groups*bank
     physical_slots = tree.turn_cells + tree.river_cells
@@ -229,9 +299,11 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1, nat
     # training. Scratch includes a bounded witness, row maps and writer buffer.
     restore = 32*MIB
     host = 96*MIB
-    peak = max(train + max(replay, restore) + host, encode, audit_bytes, reopen)
+    peak = max(encode, audit_bytes, reopen) if resume else max(train + max(replay, restore) + host, encode, audit_bytes, reopen)
     available = int(native["budget"])
-    need_disk = spool + descriptor + persistent
+    # A durable source is already present and counted by the library; a
+    # resumed writer only needs newly allocated target bytes.
+    need_disk = persistent if resume else spool + descriptor + persistent
 
     def entry(need, have):
         return dict(required=need, available=have, deficit=max(0, need-have))
@@ -249,7 +321,7 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1, nat
                 checks=checks, trainBytes=train, replayBytes=replay, restoreBytes=restore,
                 controllerBytes=host, evaluationBytes=evaluate, encoderQueueBytes=queue,
                 reopenBytes=reopen, templateBytes=template, indexBound=index, spoolBytes=spool,
-                temporaryPeakBytes=need_disk, planeBytes=raw, largestBankBytes=max(trunk, bank), archiveEstimate=persistent,
+                temporaryPeakBytes=need_disk, **({"recoveredSource":True} if resume else {}), planeBytes=raw, largestBankBytes=max(trunk, bank), archiveEstimate=persistent,
                 **(dict(sourceSpoolEncoding=frozen_policy.FORMAT, nativeSpoolDecodeBytes=native_decode,
                         nativeSpoolDescriptorBytes=descriptor) if native_export else {}),
                 physicalActionSlots=tree.turn_cells+tree.river_cells, nodes=tree.nodes,
@@ -378,7 +450,8 @@ def plan(args, frame, folder, emit):
     if tree.nodes != int(native["nodes"]) or g.widths != [int(native[k]) for k in ("oop", "ip")]:
         raise Failure("topology")
     result = capacity(tree, native, shutil.disk_usage(folder).free, args.archive_bytes, args.mode,
-                      audit=args.audit, threads=args.threads, native_export=getattr(args,"native_export",False))
+                      audit=args.audit, threads=args.threads, native_export=getattr(args,"native_export",False),
+                      strategy_only=getattr(args,"target_intent",None) is not None and args.target_intent["profile"]==storage_target.POLICY)
     result.update(startStreet=game.STREETS[len(g.board)-3], hands=g.widths,
                   activeThreads=1 if len(g.board) == 5 else args.threads)
     if getattr(args, "quality_cadence", "fixed-target") == "adaptive-v1":
@@ -393,7 +466,8 @@ def plan(args, frame, folder, emit):
         result["blocked"].append("library")
         result.update(canComplete=False, canExport=False)
     front_raw = 8*(tree.units[0] + tree.ntrunk*sum(g.widths))
-    if (max(tree.units) >= 1 << 28 or front_raw > 128*MIB
+    if (getattr(args,"target_intent",None) is None or args.target_intent["profile"]!=storage_target.POLICY) and (
+            max(tree.units) >= 1 << 28 or front_raw > 128*MIB
             or len(g.board) == 4 and 4*tree.units[1] > 128*MIB):
         result["blocked"].append("format")
         result.update(canComplete=False, canExport=False, canReopen=False)
@@ -438,17 +512,61 @@ def run(args, frame, emit):
         frame = b"\n".join(lines[:7] + [b"-"]*skip + lines[7:])
     if args.mode not in LIMITS:
         raise Failure("unsupported-mode")
+    intent=getattr(args,"target_intent",None)
+    if intent is not None:
+        try:
+            expected=storage_target.target_intent(intent["profile"],
+                byte_audit=intent["audit"]=="independent-full",quality_audit=intent["qualityAudit"])
+            g,_=compact.geometry(frame)
+            start_street=game.STREETS[len(g.board)-3]
+            profile=storage_target.target_expectation(expected["profile"],"cpu",start_street)
+            if (expected!=intent or profile["mode"]!=args.mode or intent["qualityAudit"]!=args.audit
+                    or intent["profile"] not in (storage_target.FULL,storage_target.STANDARD,storage_target.COMPACT,storage_target.POLICY)
+                    or (args.action!="plan" and getattr(args,"freeze_dir",None) is None)):
+                raise ValueError("target intent mismatch")
+        except (KeyError,TypeError,ValueError) as exc:
+            raise Failure("unsupported-target-intent") from exc
+    elif getattr(args,"freeze_dir",None) is not None or args.action=="resume":
+        raise Failure("target-intent-required")
     dest = args.output.absolute()
     if os.path.lexists(dest):
         raise Failure("already-exists")
     root = (args.library or dest.parent).resolve()
     args.budget = Budget(library=root, library_bytes=args.library_bytes, study_bytes=args.archive_bytes)
     emit(stage="planning", rounds=args.rounds, bits=args.bits, mode=args.mode)
-    with TemporaryDirectory(dir=dest.parent) as temp:
-        folder = Path(temp)
-        preview = folder / "plan"
-        preview.mkdir()
-        quote = plan(args, frame, preview, emit)
+    with cpu_frozen.job_folder(args,dest,root) as (folder,durable):
+        recovery = None
+        if args.action == "resume":
+            recovery,g,tree = cpu_frozen.restore(args,frame,folder)
+            native=dict(recovery["native"])
+            native["budget"]=min(int(native["budget"]),available())
+            quote=capacity(tree,native,shutil.disk_usage(folder).free,args.archive_bytes,args.mode,
+                           audit=args.audit,threads=args.threads,native_export=args.native_export,resume=True,
+                           strategy_only=intent["profile"]==storage_target.POLICY)
+            quote.update(startStreet=recovery["provenance"]["startStreet"],
+                         activeThreads=recovery["provenance"]["activeThreads"],
+                         topologySha256=recovery["provenance"]["topologySha256"])
+            quote["library"]=args.budget.plan(dest,args.mode,quote["archiveEstimate"])
+            if quote["library"]["reasons"]:
+                quote["blocked"].append("library")
+                quote.update(canComplete=False,canExport=False)
+        else:
+            preview = folder / "plan"
+            preview.mkdir()
+            quote = plan(args, frame, preview, emit)
+            if durable or intent is not None:
+                # Durable frozen inputs are persistent library bytes. Reserve
+                # source + archive + source receipt (separate from per-study cap).
+                reserved=(quote["spoolBytes"]+quote.get("nativeSpoolDescriptorBytes",0)+cpu_frozen.MAX_RECEIPT+
+                          sum(p.stat().st_size for p in preview.iterdir() if p.is_file()))
+                q=replace(args.budget,study_bytes=None).plan(dest,args.mode,quote["archiveEstimate"]+reserved)
+                quote["durableLibrary"]=q
+                if q["reasons"]:
+                    quote["blocked"].append("library")
+                    quote.update(canComplete=False,canExport=False)
+        if intent is not None:
+            quote["targetIntent"]=intent
+            quote["targetExpectation"]=profile
         emit(stage="preflight", result=quote)
         if args.action == "plan":
             return
@@ -472,74 +590,94 @@ def run(args, frame, emit):
                      encoderWorkers=quote["encoderWorkers"])
             recheck(quote, room, disk, phase)
 
-        refresh("train")
-        _, stats = worker(args, frame, folder, args.rounds, emit)
-        args.native_timings = {key: float(stats[key]) for key in
-                               ("prepare_s", "train_s", "checks_s", "audit_s", "replay_and_final_s", "freeze_s",
-                                "step_s", "final_quality_s")
-                               if key in stats and math.isfinite(float(stats[key]))}
-        args.save_timings = {}
-        emit(stage="evaluate")
-        if digest(folder / "topology.tsv") != quote["topologySha256"]:
-            raise Failure("topology")
-        if args.native_export:
-            try:
-                packed = frozen_policy.PackedPhysicalPolicy(folder, quote["physicalActionSlots"], args.bits)
-            except (ValueError,OSError) as exc:
-                raise Failure("policy-length") from exc
-            if (packed.metadata["bytes"] != quote["spoolBytes"] or (folder/"policy.f32").exists()
-                    or stats.get("freeze_bytes") != str(quote["spoolBytes"])
-                    or stats.get("freeze_bits") != str(args.bits)):
+        if recovery is not None:
+            provenance = recovery["provenance"]
+            args.native_timings = recovery["nativeTimings"]
+            args.save_timings = {}
+            recovery_sha = args.recovery_sha256
+            emit(stage="frozen-recovered", result=dict(receipt=recovery["receipt"],
+                 receiptSha256=recovery["receiptSha256"],recoverySha256=recovery_sha))
+        else:
+            refresh("train")
+            _, stats = worker(args, frame, folder, args.rounds, emit)
+            args.native_timings = {key: float(stats[key]) for key in
+                                   ("prepare_s", "train_s", "checks_s", "audit_s", "replay_and_final_s", "freeze_s",
+                                    "step_s", "final_quality_s")
+                                   if key in stats and math.isfinite(float(stats[key]))}
+            args.save_timings = {}
+            emit(stage="evaluate")
+            if digest(folder / "topology.tsv") != quote["topologySha256"]:
+                raise Failure("topology")
+            if args.native_export:
+                try:
+                    packed = frozen_policy.PackedPhysicalPolicy(folder, quote["physicalActionSlots"], args.bits)
+                except (ValueError,OSError) as exc:
+                    raise Failure("policy-length") from exc
+                if (packed.metadata["bytes"] != quote["spoolBytes"] or (folder/"policy.f32").exists()
+                        or stats.get("freeze_bytes") != str(quote["spoolBytes"])
+                        or stats.get("freeze_bits") != str(args.bits)):
+                    raise Failure("policy-length")
+            elif (folder / "policy.f32").stat().st_size != quote["spoolBytes"]:
                 raise Failure("policy-length")
-        elif (folder / "policy.f32").stat().st_size != quote["spoolBytes"]:
-            raise Failure("policy-length")
+            provenance = dict(sourceCommit=args.source, candidateSha256=args.pin,
+                              exeSha256=digest(args.exe), bits=args.bits, threads=args.threads,
+                              rounds=int(stats["rounds"]), stop=stats["stop"], targetCbb=args.target,
+                              evCbb=json.loads(stats.get("physical_ev", stats["ev"])),
+                              brCbb=json.loads(stats.get("physical_br", stats["br"])),
+                              trainingEvCbb=json.loads(stats["ev"]), trainingBrCbb=json.loads(stats["br"]),
+                              experimentalPrecision=args.bits == 8, startStreet=quote["startStreet"],
+                              activeThreads=quote["activeThreads"], auditRequested=args.audit,
+                              scoreSource="physical" if "physical_ev" in stats else "training",
+                              halfCbb=float(stats["half_cbb"]), symmetry=args.symmetry,
+                              targetMet=args.target > 0 and float(stats["half_cbb"]) <= args.target,
+                              solverTargetMet=stats["target_met"] == "true")
+            if args.native_export:
+                provenance["policySourceEncoding"] = frozen_policy.FORMAT
+            if args.quality_cadence == "adaptive-v1":
+                try:
+                    if (stats["quality_profile"] != args.quality_cadence
+                            or int(stats["quality_interval"]) != args.interval
+                            or int(stats["quality_max_gap"]) != args.quality_max_gap
+                            or float(stats["quality_target_cbb"]) != args.target
+                            or int(stats["quality_time_ms"]) != args.time_ms
+                            or int(stats["final_checked_round"]) != provenance["rounds"]
+                            or not 1 <= int(stats["quality_checks"]) <= provenance["rounds"]
+                            or stats["final_quality_reused"] not in ("true", "false")):
+                        raise ValueError("adaptive cadence receipt mismatch")
+                    trace = list(stats["quality_checked_rounds"])
+                    triggers = list(stats["quality_check_triggers"])
+                    reused = stats["final_quality_reused"] == "true"
+                    if (not trace or trace[0] != 1 or len(trace) != len(triggers)
+                            or trace[-1] > provenance["rounds"]
+                            or reused != (trace[-1] == provenance["rounds"])):
+                        raise ValueError("invalid adaptive check trace")
+                    if not reused:
+                        trace.append(provenance["rounds"])
+                        triggers.append("final-audit")
+                    if (len(trace) != int(stats["quality_checks"])
+                            or any(not 1 <= b-a <= args.quality_max_gap for a,b in zip(trace,trace[1:]))):
+                        raise ValueError("adaptive check gap/count mismatch")
+                    provenance["qualityCadence"] = dict(
+                        profile="adaptive-v1", interval=args.interval,
+                        maxGap=args.quality_max_gap, targetCbb=args.target,
+                        timeMs=args.time_ms, checks=int(stats["quality_checks"]),
+                        finalCheckedRound=int(stats["final_checked_round"]),
+                        finalReused=reused, checkedRounds=trace, checkTriggers=triggers)
+                except (KeyError, ValueError, TypeError) as exc:
+                    raise Failure("quality-cadence-receipt") from exc
+            if durable:
+                try:
+                    recovery,recovery_sha=cpu_frozen.seal(args,frame,folder,provenance,quote["native"],
+                        args.native_timings,lambda: bool(args.cancel_file and args.cancel_file.exists()))
+                except InterruptedError as exc:
+                    raise Failure("cancelled") from exc
+                provenance=recovery["provenance"]
+                emit(stage="frozen", result=dict(receipt=recovery["receipt"],
+                     receiptSha256=recovery["receiptSha256"],recoverySha256=recovery_sha))
+        if durable:
+            provenance=dict(provenance,frozenSource=recovery["receipt"],
+                            frozenSourceSha256=recovery["receiptSha256"])
         refresh("save")
-        provenance = dict(sourceCommit=args.source, candidateSha256=args.pin,
-                          exeSha256=digest(args.exe), bits=args.bits, threads=args.threads,
-                          rounds=int(stats["rounds"]), stop=stats["stop"], targetCbb=args.target,
-                          evCbb=json.loads(stats.get("physical_ev", stats["ev"])),
-                          brCbb=json.loads(stats.get("physical_br", stats["br"])),
-                          trainingEvCbb=json.loads(stats["ev"]), trainingBrCbb=json.loads(stats["br"]),
-                          experimentalPrecision=args.bits == 8, startStreet=quote["startStreet"],
-                          activeThreads=quote["activeThreads"], auditRequested=args.audit,
-                          scoreSource="physical" if "physical_ev" in stats else "training",
-                          halfCbb=float(stats["half_cbb"]), symmetry=args.symmetry,
-                          targetMet=args.target > 0 and float(stats["half_cbb"]) <= args.target,
-                          solverTargetMet=stats["target_met"] == "true")
-        if args.native_export:
-            provenance["policySourceEncoding"] = frozen_policy.FORMAT
-        if args.quality_cadence == "adaptive-v1":
-            try:
-                if (stats["quality_profile"] != args.quality_cadence
-                        or int(stats["quality_interval"]) != args.interval
-                        or int(stats["quality_max_gap"]) != args.quality_max_gap
-                        or float(stats["quality_target_cbb"]) != args.target
-                        or int(stats["quality_time_ms"]) != args.time_ms
-                        or int(stats["final_checked_round"]) != provenance["rounds"]
-                        or not 1 <= int(stats["quality_checks"]) <= provenance["rounds"]
-                        or stats["final_quality_reused"] not in ("true", "false")):
-                    raise ValueError("adaptive cadence receipt mismatch")
-                trace = list(stats["quality_checked_rounds"])
-                triggers = list(stats["quality_check_triggers"])
-                reused = stats["final_quality_reused"] == "true"
-                if (not trace or trace[0] != 1 or len(trace) != len(triggers)
-                        or trace[-1] > provenance["rounds"]
-                        or reused != (trace[-1] == provenance["rounds"])):
-                    raise ValueError("invalid adaptive check trace")
-                if not reused:
-                    trace.append(provenance["rounds"])
-                    triggers.append("final-audit")
-                if (len(trace) != int(stats["quality_checks"])
-                        or any(not 1 <= b-a <= args.quality_max_gap for a,b in zip(trace,trace[1:]))):
-                    raise ValueError("adaptive check gap/count mismatch")
-                provenance["qualityCadence"] = dict(
-                    profile="adaptive-v1", interval=args.interval,
-                    maxGap=args.quality_max_gap, targetCbb=args.target,
-                    timeMs=args.time_ms, checks=int(stats["quality_checks"]),
-                    finalCheckedRound=int(stats["final_checked_round"]),
-                    finalReused=reused, checkedRounds=trace, checkTriggers=triggers)
-            except (KeyError, ValueError, TypeError) as exc:
-                raise Failure("quality-cadence-receipt") from exc
         checks = dict(audited=args.audit, quality=None, maxRootErrorCbb=None)
 
         def verify(path, digest):
@@ -572,16 +710,20 @@ def run(args, frame, emit):
 
         # Only the actual current spool, created in our private directory,
         # is temporary and outside the persistent library quota.
-        temporary = sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
+        temporary = 0 if durable else sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
         budget = replace(args.budget, library_bytes=args.library_bytes+temporary)
         save_started = monotonic()
         try:
             options = dict(budget=budget,
-                           cancel=lambda: bool(args.cancel_file and args.cancel_file.exists()),
+                           cancel=(lambda: args.cancel_file.exists()) if args.cancel_file else None,
                            progress=lambda i, n: emit(stage="write", completed=i, total=n))
-            if not args.audit and args.mode == "full" and quote["startStreet"] == "flop":
+            if intent is not None and intent["profile"]==storage_target.POLICY:
+                from .policy_archive import save_policy
+                receipt=save_policy(frame,folder,dest,provenance,**options,workers=quote["encoderWorkers"],
+                                    frozen_source=recovery["receipt"])
+            elif not args.audit and args.mode == "full" and quote["startStreet"] == "flop":
                 receipt = compact.save_full(frame, folder, dest, provenance, **options,
-                                            workers=quote["encoderWorkers"],
+                                            workers=quote["encoderWorkers"],quality_response=not durable,
                                             publishing=lambda: emit(stage="publish"))
             else:
                 receipt = compact.save_shared(frame, folder, dest, provenance, **options,
@@ -600,13 +742,63 @@ def run(args, frame, emit):
         receipt.setdefault("saveTimings", {}).update(args.save_timings)
         receipt["nativeTimings"] = args.native_timings
         if args.native_export:
-            receipt["nativeFreezeRead"]["freezeSeconds"] = float(stats["freeze_s"])
+            receipt["nativeFreezeRead"]["freezeSeconds"] = float(args.native_timings["freeze_s"])
+        if durable:
+            from .frozen_source import bind_consumed_policy
+            from .store import open_study
+            from .policy_archive import open_policy
+            from .capacity import directory
+            consumed=recovery["receipt"]["logicalPolicyBytes"]
+            receipt.update(bind_consumed_policy(recovery["receipt"],receipt["provenance"]["policySha256"],consumed))
+            receipt.update(recoverySha256=recovery_sha,sourceRetained=True,
+                           logicalPolicyBytesConsumed=consumed,targetIntent=intent,
+                           sourceQuality=cpu_frozen.quality(recovery["provenance"]))
+            # Bounded independent reader: verify the manifest and actual root.
+            # A separate explicit full-byte audit runs only when requested.
+            tick=monotonic()
+            with dest.open("rb") as fp:
+                stored,_,_=directory(fp,receipt["manifestSha256"])
+            policy_only=intent["profile"]==storage_target.POLICY
+            reader=open_policy if policy_only else open_study
+            with reader(dest,receipt["manifestSha256"]) as db:
+                node=db.policy_summary([]) if policy_only else db.summary([])
+                if policy_only:
+                    if node["ev"]!=[None,None] or node["eq"]!=[None,None]:
+                        raise Failure("verification")
+                    for seat in (0,1):
+                        page=db.policy_page([],seat)
+                        if not page["rows"] or any(row["ev"] is not None or row["eq"] is not None for row in page["rows"]):
+                            raise Failure("verification")
+                if (db.meta["gameId"]!=receipt["gameId"] or node["board"]!=db.meta["game"]["board"]
+                        or db.meta["provenance"]["frozenSourceSha256"]!=recovery["receiptSha256"]):
+                    raise Failure("verification")
+                receipt["saveTimings"]["fresh_root_summary_s"]=monotonic()-tick
+                verified=False
+                if intent["audit"]=="independent-full":
+                    tick=monotonic()
+                    def check():
+                        if args.cancel_file and args.cancel_file.exists():
+                            raise Failure("cancelled")
+                    verified=db.verify(check)
+                    receipt["saveTimings"]["fresh_full_readback_s"]=monotonic()-tick
+                    if not verified:
+                        raise Failure("verification")
+                witness=dict(profile=intent["profile"],mode=db.meta["storageMode"],layout=stored["layout"],
+                    strategyEncoding=db.meta["strategyEncoding"],valueCoverage=profile["valueCoverage"],
+                    frozenSourceSha256=recovery["receiptSha256"],physicalPolicySha256=receipt["physicalPolicySha256"],
+                    verification=dict(byteScope="full-readback" if verified else "writer-index",
+                        numericAudit="independent-physical-fp64" if checks["quality"] is not None else "not-independent",
+                        rootReadback=True,indexedOnAccess=True))
+                receipt["targetWitness"]=storage_target.verify_target_facets(intent,witness,recovery["receipt"],
+                    start_street=quote["startStreet"],consumed_policy_sha256=receipt["physicalPolicySha256"],
+                    consumed_policy_bytes=consumed)
+            receipt["readback"]="full-readback" if verified else "root-verified-not-full-scan"
         emit(stage="saved", result=receipt)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=["seal", "describe", "plan", "run"])
+    p.add_argument("action", choices=["seal", "describe", "plan", "run", "resume"])
     p.add_argument("exe", type=Path)
     p.add_argument("manifest", type=Path)
     p.add_argument("--pin")
@@ -627,6 +819,10 @@ def main():
     p.add_argument("--time-ms", type=int, default=0)
     p.add_argument("--cancel-file", type=Path)
     p.add_argument("--mode", default=MODE)
+    p.add_argument("--target-intent",type=json.loads,help="explicit versioned target intent JSON")
+    p.add_argument("--freeze-dir",type=Path,help="explicit private durable source directory inside the library")
+    p.add_argument("--frozen-receipt-sha256",help="trusted prior source receipt digest, required for resume")
+    p.add_argument("--recovery-sha256",help="trusted prior recovery record digest, required for resume")
     p.add_argument("--native-export", action="store_true",
                    help="opt-in native-width physical average transport; archives retain existing modes")
     p.add_argument("--audit", action="store_true",
@@ -639,7 +835,7 @@ def main():
     started = monotonic()
 
     def emit(**event):
-        if event["stage"] not in ("saved", "cancelled", "failed", "sealed") and args.cancel_file and args.cancel_file.exists():
+        if event["stage"] not in ("saved", "cancelled", "failed", "sealed", "frozen", "frozen-recovered") and args.cancel_file and args.cancel_file.exists():
             raise Failure("cancelled")
         print(json.dumps(dict(protocol=PROTOCOL, requestId=args.request_id,
                               elapsedMs=int((monotonic()-started)*1000), **event),
