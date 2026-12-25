@@ -142,6 +142,10 @@ class Study3(unittest.TestCase):
         result = compact.save_shared(FRAME, spool, output, {}, mode="standard",
                                      budget=Budget(), audit=False, workers=2)
         self.assertEqual(result["provenance"]["policySha256"], expected)
+        self.assertEqual(result["saveTimings"]["owned_policy_banks"], 49)
+        self.assertEqual(result["saveTimings"]["policy_copy_bytes"], 0)
+        self.assertGreater(result["saveTimings"]["archive_packet_bytes"], 0)
+        self.assertGreater(result["saveTimings"]["dense_evaluation_bytes"], 0)
         self.assertEqual(previous.read_bytes(), output.read_bytes())
         bad = self.folder / "wrong.rls"
         with self.assertRaisesRegex(ValueError, "frozen source identity mismatch"):

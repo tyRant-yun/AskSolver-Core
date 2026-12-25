@@ -13,6 +13,7 @@ from math import fsum
 from pathlib import Path
 from os import fstat
 from threading import RLock, Event, Lock
+from sys import getsizeof
 from time import perf_counter
 
 import numpy as np
@@ -27,6 +28,8 @@ PROFILE = "fixed-policy-lazy/1"
 CHUNK = MIB
 CODEC = "fp32-byte-shuffle-zstd/1"
 DEFAULT_QUEUE_BYTES = 128*MIB
+MAX_LAYOUT_CACHE_BYTES = 32*MIB
+MAX_LAYOUT_CACHE_GROUPS = 4
 
 
 def _queue_config(workers, level, inline, queue_bytes):
@@ -316,7 +319,9 @@ def save_policy(frame, folder, output, provenance, *, budget=Budget(), cancel=No
 
             def read(self, size):
                 _check(type(size) is int and size >= 0 and size % 4 == 0, "invalid policy chunk read")
-                return self.packed.read_words(size//4).tobytes()
+                # A new contiguous array per call; workers hold this read-only view
+                # until ordered consumption, not a reused mutable buffer.
+                return memoryview(self.packed.read_words(size//4)).cast("B").toreadonly()
 
         with PackedPhysicalPolicy(folder, expected//4, provenance["bits"]) as packed:
             exact = {k: provenance[k] for k in ("policySha256", "nativePolicySha256",
@@ -504,8 +509,15 @@ class PolicyBlocks:
                _witness_sha(tree) == self.meta["provenance"]["topologySha256"] and
                self.policy_bytes == 4*(tree.turn_cells+tree.river_cells), "policy topology mismatch")
         self.game, self.tree = game, tree
-        tree.layouts(game.masks, game.cards)
-        self.bases = list(accumulate([tree.units[0], *(x[0] for x in tree.infos)], initial=0))
+        # Root strategy requires no physical turn mapping at all.
+        self.bank_counts = tree.layout_counts(game.masks, game.cards)
+        self.bases = list(accumulate([tree.units[0], *(x[0] for x in self.bank_counts)], initial=0))
+        self.layout_cache = OrderedDict()
+        self.layout_cache_bytes = 0
+        self.layout_cache_peak_bytes = 0
+        self.layout_builds = 0
+        # Bounds cover map/inverse arrays plus conservative container overhead.
+        self.layout_group_bytes = 8192+2*(8*sum(tree.slots)+2*len(game.cards)*sum(game.widths))
         self.offset_map = []
         for nodes, base in ((tree.trunk, 0), (tree.group, tree.ntrunk)):
             offset, lookup = 0, {}
@@ -555,6 +567,47 @@ class PolicyBlocks:
                 at += n
         return out
 
+    def _policy_address(self, group, seat, slot):
+        tree,g=self.tree,self.game
+        total,split,pitches=self.bank_counts[group-1]
+        with self.lock:
+            if group in self.layout_cache:
+                self.layout_cache.move_to_end(group)
+                layout=self.layout_cache[group]
+            elif self.layout_group_bytes <= MAX_LAYOUT_CACHE_BYTES:
+                while self.layout_cache and (len(self.layout_cache)>=MAX_LAYOUT_CACHE_GROUPS or
+                        self.layout_cache_bytes+self.layout_group_bytes>MAX_LAYOUT_CACHE_BYTES):
+                    self.layout_cache.popitem(last=False)
+                    self.layout_cache_bytes-=self.layout_group_bytes
+                layout=tree.layout_group(g.masks,g.cards,g.cards[group-1])
+                _check(layout[0]==total and layout[1]==split,"policy bank layout mismatch")
+                retained = getsizeof(layout)+sum(getsizeof(side)+sum(getsizeof(row) for row in side)
+                                                   for side in layout[2:])
+                _check(retained<=self.layout_group_bytes,"policy layout cache bound exceeded")
+                self.layout_cache[group]=layout
+                self.layout_cache_bytes+=self.layout_group_bytes
+                self.layout_cache_peak_bytes=max(self.layout_cache_peak_bytes,self.layout_cache_bytes)
+                self.layout_builds+=1
+            else:
+                # Oversized individual bank: address only the selected row in
+                # physical order, without allocating an oversized group map.
+                local=0
+                for s,k,ordinal,arity in tree.layout_order():
+                    pitch=pitches[s][ordinal]
+                    if (s,k)==(seat,slot):
+                        dead=tree.layout_dead(g.cards,g.cards[group-1])[ordinal]
+                        inverse,actual=tree.layout_inverse(g.masks[seat],dead)
+                        _check(actual==pitch,"policy row pitch mismatch")
+                        return local,pitch,np.asarray(inverse)
+                    local+=arity*pitch
+                raise ValueError("invalid policy slot")
+            _,_,offsets,inv=layout
+            local,packed=offsets[seat][2*slot:2*slot+2]
+            ordinal,pitch=divmod(packed,65536)
+            _check(pitch==pitches[seat][ordinal],"policy row pitch mismatch")
+            w=g.widths[seat]
+            return local,pitch,np.asarray(inv[seat][ordinal*w:(ordinal+1)*w])
+
     def decision(self, group, index, node):
         w, k = self.game.widths[node.seat], len(node.edges)
         _check(type(group) is int and 0 <= group <= self.tree.groups and type(index) is int, "invalid policy group")
@@ -562,11 +615,8 @@ class PolicyBlocks:
         _check(0 <= local < len(nodes) and nodes[local] is node and node.kind == "d", "wrong physical decision identity")
         if not group:
             return self.physical_words(node.offset, w*k)
-        _, _, offsets, inv = self.tree.infos[group-1]
         slot = self.tree.keys[index]
-        local, packed = offsets[node.seat][2*slot:2*slot+2]
-        ordinal, pitch = divmod(packed, 65536)
-        inverse = np.asarray(inv[node.seat][ordinal*w:(ordinal+1)*w])
+        local, pitch, inverse = self._policy_address(group,node.seat,slot)
         keep = inverse != 65535
         out = np.zeros((k,w), "<f4")
         raw = self.physical_words(self.bases[group]+local, pitch*k)
@@ -673,6 +723,9 @@ class PolicyBlocks:
 
     def close(self):
         self.cache.clear()
+        if hasattr(self,"layout_cache"):
+            self.layout_cache.clear()
+            self.layout_cache_bytes=0
         self.fp.close()
 
 
@@ -691,7 +744,7 @@ class PolicyStudy(StreamStudy):
             raise ValueError("closed study")
         return self._blocks.verify_compressed(check)
 
-    def policy_summary(self,path):
+    def _policy_report(self,path):
         key = self._key(path)
         p = self._position(key)
         n = self._node(p.index)
@@ -705,17 +758,20 @@ class PolicyStudy(StreamStudy):
         if actor is not None and mass:
             weights = joint[actor]; total = fsum(weights)
             frequencies = [fsum(w*row[a] for w,row in zip(weights,p.mix) if w)/total for a in range(len(actions))]
-        return dict(gameId=self.meta["gameId"],path=list(path),board=list(p.board),
+        summary = dict(gameId=self.meta["gameId"],path=list(path),board=list(p.board),
                     kind={"d":"decision","c":"chance"}.get(n.kind,"terminal"),actor=actor,
                     actions=actions,potBb=(self._game.pot+sum(p.paid))/100,
                     absoluteReach=mass/self._initial/chance if path else 1.,frequencies=frequencies,
                     ev=[None,None],eq=[None,None],metricsState="not-materialized")
+        return summary,p,opponents
+
+    def policy_summary(self,path):
+        return self._policy_report(path)[0]
 
     def policy_page(self,path,seat,start=0):
         _check(type(seat) is int and seat in (0,1) and type(start) is int and start>=0, "invalid seat/offset")
-        s = self.policy_summary(path); p=self._position(self._key(path)); w=self._game.widths[seat]
-        masks=self._game.masks
-        opp=_opponents(masks[seat],masks[1-seat],p.reach[1-seat],p.dead)
+        s,p,opponents=self._policy_report(path); w=self._game.widths[seat]
+        opp=opponents[seat]
         rows=[]
         for j in range(start,min(start+100,w)):
             mix=p.mix[j] if s["actor"]==seat else None

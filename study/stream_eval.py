@@ -140,6 +140,7 @@ def evaluate(fp, game, tree, *, read=None, timings=None, cancel=None):
         raw = read_bank(fp, count)
         if timings is not None:
             timings["spool_bank_read_wall_s"] = timings.get("spool_bank_read_wall_s", 0.) + perf_counter()-tick
+            timings["source_logical_bank_bytes"] = timings.get("source_logical_bank_bytes", 0) + raw.nbytes
         return raw
     top = load(tree.units[0])
     weights = _frontier(game, tree, top)
@@ -164,6 +165,7 @@ def evaluate(fp, game, tree, *, read=None, timings=None, cancel=None):
         status = lib.evaluate_bank(*args) if interrupt is None else lib.evaluate_cancel_bank(*args, interrupt)
         if timings is not None:
             timings["raw_eval_wall_s"] = timings.get("raw_eval_wall_s", 0.) + perf_counter()-tick
+            timings["dense_evaluation_bytes"] = timings.get("dense_evaluation_bytes", 0) + values.nbytes + strategy.nbytes + action_ev.nbytes
         if status == 2:
             raise InterruptedError("study evaluation cancelled")
         if status:
