@@ -355,3 +355,54 @@ fn direct_frozen_profiles_match_pair_oracles() {
     .unwrap();
     compare(actual, v.ev, v.best_response);
 }
+
+#[test]
+fn three_action_reach_normalization_preserves_exact_bits() {
+    fn check<T: Cell, const R: bool>() {
+        let h = 257;
+        let input: Vec<f32> = (0..3 * h)
+            .map(|i| {
+                let hand = i % h;
+                if hand % 7 == 0 {
+                    if R {
+                        -1.
+                    } else {
+                        0.
+                    }
+                } else if hand % 7 == 1 {
+                    0.
+                } else {
+                    let x = ((i * 42931 % 997) as f32 - 431.) / 37.;
+                    if R {
+                        x
+                    } else {
+                        x.abs()
+                    }
+                }
+            })
+            .collect();
+        let reach: Vec<f32> = (0..h).map(|i| (i % 73) as f32 / 73.).collect();
+        let mut stored = vec![T::default(); input.len()];
+        T::store::<R>(&mut stored, &input);
+        let mut reference = vec![0.; input.len()];
+        let mut actual = reference.clone();
+        let mut tmp = vec![0.; h];
+        bank::policy::<T, R>(&stored, 3, &mut reference, &mut tmp, None);
+        for row in reference.chunks_exact_mut(h) {
+            for (probability, &weight) in row.iter_mut().zip(&reach) {
+                *probability *= weight;
+            }
+        }
+        bank::policy::<T, R>(&stored, 3, &mut actual, &mut tmp, Some(&reach));
+        assert!(reference
+            .iter()
+            .zip(actual)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
+    check::<u8, true>();
+    check::<u8, false>();
+    check::<u16, true>();
+    check::<u16, false>();
+    check::<f32, true>();
+    check::<f32, false>();
+}

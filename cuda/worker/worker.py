@@ -5,6 +5,7 @@ import ctypes as C
 import json
 import os
 import sys
+from math import isfinite
 from contextlib import ExitStack, closing
 from copy import copy
 from hashlib import sha256
@@ -53,7 +54,7 @@ def encode(value):
     return json.dumps(value, allow_nan=False, separators=(",", ":")).encode()
 
 
-def build_hash():
+def build_hash(*, native=False):
     h = sha256()
     runtime = [
         HERE / (name + ".py")
@@ -73,6 +74,8 @@ def build_hash():
             "reader",
         )
     ]
+    if native:
+        runtime.append(HERE / "packed_native.py")
     for f in sorted([*runtime, *(HERE / "kernels").glob("*.ptx"), DLL]):
         h.update(f.name.encode() + b"\0" + sha256(f.read_bytes()).digest())
     return h.hexdigest()
@@ -212,18 +215,95 @@ def recover_full_candidate(args, state, failure):
     return failure
 
 
+def promote_native(candidate, output):
+    """Commit a fully verified native candidate only after device teardown."""
+    check(not os.path.lexists(output), "native destination already exists")
+    if os.name == "nt":
+        candidate.rename(output)
+    else:
+        os.link(candidate, output)
+        candidate.unlink()
+
+
+def verify_native_candidate(path, receipt, poll):
+    import packed_native
+    check(path.is_file() and path.stat().st_size == receipt["archiveBytes"], "native candidate length mismatch")
+    with packed_native.NativePolicy(path, receipt["manifestSha256"]) as db:
+        check(db.meta["inputSha256"] == receipt["inputSha256"] and
+              db.meta["buildSha256"] == receipt["buildSha256"] and db.meta["rounds"] == receipt["rounds"] and
+              db.meta["sourceQuality"] == receipt["sourceQuality"] and
+              db.meta["mappingSha256"] == receipt["mappingSha256"] and
+              db.meta["publicNodes"] == receipt["publicNodes"], "native candidate identity mismatch")
+        db.verify_all(poll)
+        root = db.query([])
+        check(root["kind"] == "decision" and root["path"] == [] and root["actions"],
+              "native candidate root strategy unavailable")
+        poll()
+
+
+def recover_native_candidate(args, state, failure):
+    candidate = state["nativeCandidate"]
+    path, receipt = candidate["path"], candidate["receipt"]
+    if not path.is_file():
+        failure["nativePolicyRetained"]=False
+        failure["recoveryError"] = dict(ok=False, code="recovery-rejected", phase="recovery",
+                                       message="native candidate missing")
+        return failure
+    proof = dict(kind="quarantined-native-policy", archivePath=str(path),
+                 manifestSha256=receipt["manifestSha256"], archiveBytes=path.stat().st_size,
+                 inputSha256=receipt["inputSha256"], buildSha256=receipt["buildSha256"],
+                 rounds=receipt["rounds"], contextVerified=state.get("contextVerified",False),
+                 archiveByteVerified=False, archiveSemanticVerified=False, sourceQuality=receipt["sourceQuality"])
+    failure["recovery"] = proof
+    if not proof["contextVerified"]:
+        return failure
+    deadline = now()+args.recovery_timeout
+    def poll():
+        if args.cancel and args.cancel.exists():
+            raise Cancelled("cancel requested")
+        if now()>=deadline:
+            raise TimeoutError("native recovery deadline exceeded")
+    try:
+        from monitor import memory
+        native_budget(state["nativePlan"],memory(),reopen=True)
+        verify_native_candidate(path,receipt,poll)
+        proof.update(kind="verified-native-policy",archiveByteVerified=True,rootStrategyVerified=True)
+    except (Cancelled,KeyboardInterrupt):
+        failure["recoveryError"]=dict(ok=False,code="cancelled",phase="recovery")
+    except Exception as exc:
+        failure["recoveryError"]=stage_failure(exc,"recovery")
+    return failure
+
+
+def native_budget(need, info, *, reopen=False):
+    # Native export needs a full representative pull, not a physical bank.
+    # Current process geometry is already resident; reserve additional host
+    # headroom and reject live pressure before training and before export.
+    reserve=768<<20
+    required=need["reopenEstimateBytes"] if reopen else need["incrementalHostBytes"]
+    check(required<=min(info["commit"],info["available"])-reserve,
+          "insufficient host RAM or commit for native policy")
+    return reserve
+
+
 def execute(args, cleanup):
     # The completed S3 candidate is committed while average policy is still
     # resident. Normal publication is a final same-directory atomic rename.
     # This preserves a single complete file if teardown or the rename fails.
     start = now()
     state = {"phase": "preflight"}
+    native = getattr(args,"direct_native_policy",False)
     try:
         result = _execute(args, cleanup, state)
         if result.get("study"):
             promote_full(state["candidate"]["path"], args.out)
+        if result.get("nativePolicy"):
+            # No JSON serialization failure may occur after final publication.
+            encode(result)
+            if args.cancel and args.cancel.exists():raise Cancelled("cancel requested")
+            promote_native(state["nativeCandidate"]["path"],args.out)
     except (Cancelled, KeyboardInterrupt):
-        candidate = state.get("candidate")
+        candidate = state.get("candidate") or state.get("nativeCandidate")
         if candidate:
             try:
                 candidate["path"].unlink(missing_ok=True)
@@ -231,10 +311,13 @@ def execute(args, cleanup):
                 # Cancellation does not authorize further verification.
                 return dict(ok=False, code="cancelled", phase=state["phase"],
                             quarantinePath=str(candidate["path"]))
-        return dict(ok=False, code="cancelled", phase=state["phase"])
+        result=dict(ok=False,code="cancelled",phase=state["phase"])
+        if native:
+            result.update(trainingCompleted=state.get("trainingCompleted",False),nativePolicyRetained=False)
+        return result
     except Exception as exc:
         failure = stage_failure(exc, state["phase"])
-        if not args.direct_full and failure["phase"] == "save":
+        if not args.direct_full and not native and failure["phase"] == "save":
             failure["code"] = "timeout" if isinstance(exc, TimeoutError) else "rejected"
         if "saveFailure" in state:
             primary = state["saveFailure"]
@@ -242,8 +325,23 @@ def execute(args, cleanup):
             return primary
         if "candidate" in state:
             return recover_full_candidate(args, state, failure)
+        if native and state.get("trainingCompleted"):
+            failure.update(trainingCompleted=True,nativePolicyRetained=False,inputSha256=state["inputSha256"],
+                           stopReason=state["stopReason"])
+            try:
+                encode(state["record"])
+                failure["gpu"]=state["record"]
+            except (TypeError,ValueError):
+                failure["gpuQualityUnavailable"]=True
+        if "nativeCandidate" in state:
+            # Recovery may rebuild geometry. Release dead execution frames before
+            # sampling available RAM, rather than holding the old live layout.
+            import traceback
+            traceback.clear_frames(exc.__traceback__)
+            failure["nativePolicyRetained"]=True
+            return recover_native_candidate(args,state,failure)
         return failure
-    if result.get("study"):
+    if result.get("study") or result.get("nativePolicy"):
         cleanup.pop_all()
         result["totalSeconds"] = now()-start
     return result
@@ -303,6 +401,21 @@ def _execute(args, cleanup, state):
     if args.auto_layout_v2:
         summary["layoutSelection"] = train.selection
     direct = args.direct_full
+    native = getattr(args,"direct_native_policy",False)
+    check(not (direct and native),"choose one export target")
+    if native:
+        check(args.dcfr and args.e6m9,"native policy needs DCFR E6M9")
+        import packed_native
+        native_plan=packed_native.requirements(t,train)
+        state["nativePlan"]=native_plan
+        mapping_pin=packed_native.mapping_digest(game,t,train)
+        summary.update(policyExport=packed_native.PRODUCER,nativePlan=native_plan,
+                       mappingSha256=mapping_pin,nativeFormat=packed_native.FORMAT,
+                       nativeCapabilities=dict(strategy=True,reach=True,ev=False,eq=False,nodeLock=False,rlp=False))
+        if args.cmd!="plan":
+            from monitor import memory
+            mem=memory();summary["hostAvailable"]=dict(commit=mem["commit"],ram=mem["available"])
+            summary["nativePlan"]["hostReserveBytes"]=native_budget(native_plan,mem)
     if direct:
         check(args.fast_export, "direct Full needs fast export")
         sys.path.insert(0, str(HERE.parents[1]))
@@ -325,6 +438,17 @@ def _execute(args, cleanup, state):
     from training import Engine, Solver
 
     if args.cmd == "solve":
+        native_limit=getattr(args,"native_limit_mib",None)
+        if native:
+            check(args.out.suffix==".native" and not os.path.lexists(args.out),"new .native destination required")
+            if native_limit is not None:
+                integer(native_limit,1_000_000)
+                native_limit*=1<<20
+                check(native_limit>=native_plan["diskUpperBytes"],"native policy capacity")
+            from shutil import disk_usage
+            check(disk_usage(args.out.parent).free>=native_plan["diskUpperBytes"],"insufficient disk for native policy")
+        else:
+            check(native_limit is None,"native limit requires --direct-native-policy")
         if direct:
             if args.full_workers is None:
                 args.full_workers = 10
@@ -337,10 +461,10 @@ def _execute(args, cleanup, state):
         schedule = checkpoint_schedule(args)
         check(sys.platform == "win32", "Windows x64 required")
         check(
-            direct or (args.out.suffix == ARCHIVE_SUFFIX and not args.out.exists()),
+            direct or native or (args.out.suffix == ARCHIVE_SUFFIX and not args.out.exists()),
             "new .rlp destination required",
         )
-        if optimized and not direct:
+        if optimized and not direct and not native:
             from shutil import disk_usage
             check(disk_usage(args.out.parent).free >= t.state // 2 + (4 << 20),
                   "insufficient disk for physical policy")
@@ -363,7 +487,7 @@ def _execute(args, cleanup, state):
             t.layouts(game.masks, game.cards)
         ranks = audit.Ranks(game)
         summary.update(
-            buildSha256=build_hash(),
+            buildSha256=build_hash(native=True) if native else build_hash(),
             algorithm=e6m9.ALGORITHM if args.e6m9 else policy_algorithm(args.delay, DCFR if args.dcfr else None),
             workerPid=os.getpid()
         )
@@ -399,7 +523,34 @@ def _execute(args, cleanup, state):
                 recovery_path = None
                 export_start = now()
                 export_sample = len(m.stats)
-                if direct:
+                if native:
+                    state.update(trainingCompleted=True,inputSha256=summary["inputSha256"],record=record,stopReason=reason)
+                    enter("save",args.save_timeout)
+                    if args.phase_progress:print("rl-progress save",record["rounds"],file=sys.stderr,flush=True)
+                    m.await_sample()
+                    solver.retain_averages()
+                    m.await_sample()
+                    export_owned=m.owned
+                    native_budget(native_plan,memory())
+                    d.check_context()
+                    half=record["half_pct"]
+                    score=half if isfinite(half) and half>=0 else None
+                    checkpoint=dict(basis="gpu-checkpoint",halfPct=score,targetHalfPct=args.target_half_pct,
+                        targetMet=None if args.target_half_pct is None else reason=="gpu-checkpoint-target",stopReason=reason)
+                    candidate_path=args.out.parent.resolve()/f".{args.out.stem}.{uuid4().hex}.candidate.native"
+                    def pull(k,words):
+                        m.check();return solver.e.pull(solver.avg[k],words)
+                    def export_poll():
+                        poll();m.check()
+                    def native_progress(done,total):
+                        if args.phase_progress:print("rl-native-progress",done,total,file=sys.stderr,flush=True)
+                    receipt=packed_native.write(candidate_path,raw,game,t,train,pull,rounds=record["rounds"],
+                        build_sha256=summary["buildSha256"],poll=export_poll,max_bytes=native_limit,
+                        expected_mapping_sha256=mapping_pin,checkpoint=checkpoint,progress=native_progress)
+                    receipt.update(inputSha256=summary["inputSha256"],buildSha256=summary["buildSha256"],
+                        rounds=record["rounds"],sourceQuality=checkpoint,publicNodes=t.nodes)
+                    state["nativeCandidate"]=dict(path=candidate_path,receipt=receipt)
+                elif direct:
                     if args.target_half_pct is not None:
                         check(reason == "gpu-checkpoint-target", "GPU quality target missed")
                     enter("save", args.save_timeout)
@@ -482,11 +633,35 @@ def _execute(args, cleanup, state):
                                exportLocalPeak=max((r[0] for r in m.stats[export_sample:]), default=None))
             finally:
                 m.owned = 0
-    state["contextVerified"] = True
+    if not native:
+        state["contextVerified"] = True
     summary["memory"] = m.result()
-    if direct:
+    if direct or native:
         summary["residency"] = dict(training=m.phase(record["owned"]), export=m.phase(export_owned))
     summary["contextVerified"] = True
+    if native:
+        # A candidate written while CUDA was alive is not a published result.
+        # Device teardown, phase residency and independent native readback must all pass.
+        state["contextVerified"]=True
+        candidate=state["nativeCandidate"]
+        # Neither the device nor original Python geometry is needed for the
+        # independent reader. Release before reconstructing the mapping.
+        del solver,e,ranks,train,t,game
+        native_budget(native_plan,memory(),reopen=True)
+        if args.trace:
+            with args.trace.open("xb") as log:
+                cleanup.callback(args.trace.unlink,missing_ok=True)
+                m.trace(log)
+            summary["traceSha256"]=sha256(args.trace.read_bytes()).hexdigest()
+        if args.phase_progress:print("rl-progress audit",record["rounds"],file=sys.stderr,flush=True)
+        verify_native_candidate(candidate["path"],candidate["receipt"],poll)
+        poll()
+        native_receipt=dict(candidate["receipt"],format=packed_native.FORMAT,policyValidated=True,
+            archiveByteVerified=True,archiveSemanticVerified=False,rootStrategyVerified=True,
+            quality="not-evaluated",contextVerified=True)
+        return dict(**summary,manifestSha256=native_receipt["manifestSha256"],nativePolicy=native_receipt,
+                    policyValidated=True,archiveVerified=True,archiveByteVerified=True,
+                    archiveSemanticVerified=False,quality="not-evaluated",stopReason=reason,phase="save")
     if failed_save is not None:
         if recovery_path is None:
             return failed_save
@@ -596,16 +771,18 @@ def main():
         p.add_argument("--e6m9", action="store_true", help="pack DCFR turn and river banks")
         p.add_argument("--auto-layout-v2", action="store_true", help="select packed private hands and compact reach when smaller")
         p.add_argument("--direct-full", action="store_true", help="plan or publish S3 Full without an RLP")
+        p.add_argument("--direct-native-policy",action="store_true",help="research only: freeze native E6M9 representative average; no RLP/EV/NodeLock")
         if cmd == "solve":
             p.add_argument("out", type=Path)
             p.add_argument("--save-timeout", type=int, default=DEFAULT_SAVE_TIMEOUT_SECONDS,
-                           help="independent direct Full export and publication deadline, seconds")
+                           help="independent direct export and publication deadline, seconds")
             p.add_argument("--recovery-timeout", type=int, default=DEFAULT_RECOVERY_TIMEOUT_SECONDS,
                            help="independent bounded direct Full failure recovery deadline, seconds")
             p.add_argument("--phase-progress", action="store_true", help="stream optional Full export stages on stderr")
             p.add_argument("--audit", action="store_true", help="reread all policy blocks before publication")
             p.add_argument("--full-workers", type=int)
             p.add_argument("--full-limit-mib", type=int)
+            p.add_argument("--native-limit-mib",type=int)
             p.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS)
             p.add_argument("--trace", type=Path, help="optional new NVML/PDH CSV gzip file")
             p.add_argument("--delay", type=int, default=0)
@@ -618,6 +795,13 @@ def main():
         if cmd == "query":
             p.add_argument("path")
             p.add_argument("--start", type=int, default=0)
+    for cmd in ("native-open","native-query"):
+        p=commands.add_parser(cmd,help="explicit research packed-native reader")
+        p.add_argument("archive",type=Path)
+        p.add_argument("--manifest",required=True)
+        if cmd=="native-query":
+            p.add_argument("path")
+            p.add_argument("--start",type=int,default=0)
     args = parser.parse_args()
     def emit(result):
         print(encode(dict(protocol=PROTOCOL, **result)).decode(), flush=True)
@@ -628,7 +812,22 @@ def main():
 
             serve(args, sys.stdin.buffer, emit)
             return 0
-        if args.cmd in ("open", "query"):
+        if args.cmd in ("native-open","native-query"):
+            from packed_native import NativePolicy
+            check(args.archive.suffix==".native","expected research .native file")
+            with NativePolicy(args.archive,args.manifest) as db:
+                if args.cmd=="native-open":
+                    db.verify_all()
+                    result=dict(manifestSha256=args.manifest,nativeFormat=db.meta["format"],archiveByteVerified=True,
+                                archiveSemanticVerified=False,quality="not-evaluated",sourceQuality=db.meta["sourceQuality"],
+                                contextVerified=None,contextProof="requires-worker-receipt",
+                                inputSha256=db.meta["inputSha256"],buildSha256=db.meta["buildSha256"],rounds=db.meta["rounds"],
+                                publicNodes=db.meta["publicNodes"])
+                else:
+                    result=dict(manifestSha256=args.manifest,page=db.query(loads(args.path),args.start),
+                                archiveByteVerified=False,queriedChunksVerified=True,quality="not-evaluated",
+                                contextVerified=None,contextProof="requires-worker-receipt")
+        elif args.cmd in ("open", "query"):
             from reader import reopen
 
             result = reopen(args)

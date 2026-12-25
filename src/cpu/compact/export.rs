@@ -111,17 +111,22 @@ fn take(n: &Node, map: &Map, cursor: &mut usize) -> Option<Row> {
     Some(Row { seat, k, start })
 }
 impl Row {
-    fn emit<T: Cell>(self, w: &mut impl Write, bank: &[T], map: &Map) -> io::Result<()> {
+    fn emit<T: Cell, const NATIVE: bool>(
+        self,
+        w: &mut impl Write,
+        bank: &[T],
+        map: &Map,
+    ) -> io::Result<()> {
         let hand = &map[self.seat];
         for a in 0..self.k {
             let base = self.start + a * hand.len();
             for &i in hand {
-                let x = if self.k == 1 {
-                    1.0
+                let x = if self.k == 1 { T::ONE } else { bank[base + i] };
+                if NATIVE {
+                    x.write_code(w)?;
                 } else {
-                    bank[base + i].read::<false>()
-                };
-                w.write_all(&x.to_le_bytes())?;
+                    w.write_all(&x.read::<false>().to_le_bytes())?;
+                }
             }
         }
         Ok(())
@@ -171,7 +176,7 @@ impl Start<'_> {
 
 // Direct roots use physical preorder. A child bank contains every river
 // continuation for that card, without the hands it blocks.
-fn emit_tree<T: Cell>(
+fn emit_tree<T: Cell, const NATIVE: bool>(
     tree: &Tree,
     map: &Map,
     bank: &Bank<T>,
@@ -180,20 +185,25 @@ fn emit_tree<T: Cell>(
     let mut pos = 0;
     for n in tree.nodes() {
         if let Some(row) = take(n, map, &mut pos) {
-            row.emit(w, &bank.average, map)?;
+            row.emit::<T, NATIVE>(w, &bank.average, map)?;
         }
     }
     assert_eq!(pos, bank.average.len());
     Ok(())
 }
 impl<T: Cell> Kernel<T> {
-    fn write_start(&self, model: Start, root: &Board, mut w: impl Write) -> io::Result<()> {
+    fn write_start<const NATIVE: bool>(
+        &self,
+        model: Start,
+        root: &Board,
+        mut w: impl Write,
+    ) -> io::Result<()> {
         let map = projection(root, (0, 0), (0, 0));
         match model {
-            Start::Flop(m) => return self.freeze(m, root, w),
-            Start::River(r, _) => emit_tree(r, &map, &self.flop, &mut w)?,
+            Start::Flop(m) => return self.freeze::<NATIVE>(m, root, w),
+            Start::River(r, _) => emit_tree::<T, NATIVE>(r, &map, &self.flop, &mut w)?,
             Start::Turn(t) => {
-                emit_tree(&t.turn, &map, &self.flop, &mut w)?;
+                emit_tree::<T, NATIVE>(&t.turn, &map, &self.flop, &mut w)?;
                 for card in (0..52).filter(|c| !t.board.contains(c)) {
                     let (d, r, swap) = deal(root, card);
                     let map = projection(r, swap, (0, 0));
@@ -202,7 +212,7 @@ impl<T: Cell> Kernel<T> {
                         if let Some(e) = t.river_edge(i, card) {
                             let job = &self.jobs[branch * root.deals.len() + d];
                             if let Some(tree) = e.betting {
-                                emit_tree(tree, &map, &job.bank, &mut w)?;
+                                emit_tree::<T, NATIVE>(tree, &map, &job.bank, &mut w)?;
                             }
                             branch += 1;
                         }
@@ -212,14 +222,19 @@ impl<T: Cell> Kernel<T> {
         }
         w.flush()
     }
-    fn freeze(&self, model: &FlopTree, root: &Board, mut w: impl Write) -> io::Result<()> {
+    fn freeze<const NATIVE: bool>(
+        &self,
+        model: &FlopTree,
+        root: &Board,
+        mut w: impl Write,
+    ) -> io::Result<()> {
         let map = projection(root, (0, 0), (0, 0));
         let mut cursor = 0;
         let mut rows = vec![];
         flop_rows(&model.flop, 0, &map, &mut cursor, &mut rows);
         assert_eq!(cursor, self.flop.average.len());
         for row in rows {
-            row.emit(&mut w, &self.flop.average, &map)?;
+            row.emit::<T, NATIVE>(&mut w, &self.flop.average, &map)?;
         }
         let cards = (0..52).filter(|c| !model.board().contains(c));
         for t in cards.clone() {
@@ -271,7 +286,7 @@ impl<T: Cell> Kernel<T> {
                             let mut at = starts[*k];
                             for m in tree.nodes() {
                                 if let Some(row) = take(m, map, &mut at) {
-                                    row.emit(&mut w, bank, map)?;
+                                    row.emit::<T, NATIVE>(&mut w, bank, map)?;
                                 }
                             }
                             assert_eq!(at, starts[*k + 1]);
@@ -281,7 +296,7 @@ impl<T: Cell> Kernel<T> {
                 assert_eq!(pos, bank.len());
             }
             for (bank, row) in deferred {
-                row.emit(&mut w, bank, &tmap)?;
+                row.emit::<T, NATIVE>(&mut w, bank, &tmap)?;
             }
         }
         w.flush()
@@ -290,14 +305,24 @@ impl<T: Cell> Kernel<T> {
 impl Solver<'_> {
     /// Stream raw average weights. Positive per-decision scales cancel on normalization.
     pub fn write_average_v1(&self, w: impl Write) -> io::Result<()> {
+        self.write_average::<false>(w)
+    }
+
+    /// Same physical order and forced values as v1, in the native unsigned
+    /// average-cell dtype. No additional quantization or scale multiplication.
+    pub fn write_average_native_v1(&self, w: impl Write) -> io::Result<()> {
+        self.write_average::<true>(w)
+    }
+
+    fn write_average<const NATIVE: bool>(&self, w: impl Write) -> io::Result<()> {
         if self.rounds == 0 {
             return Err(io::Error::other("empty policy"));
         }
         let board = &self.plan.board;
         match &self.storage {
-            Storage::Byte(k) => k.write_start(self.model, board, w),
-            Storage::Compact(k) => k.write_start(self.model, board, w),
-            Storage::Float(k) => k.write_start(self.model, board, w),
+            Storage::Byte(k) => k.write_start::<NATIVE>(self.model, board, w),
+            Storage::Compact(k) => k.write_start::<NATIVE>(self.model, board, w),
+            Storage::Float(k) => k.write_start::<NATIVE>(self.model, board, w),
         }
     }
 }

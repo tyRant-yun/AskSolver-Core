@@ -1,9 +1,16 @@
 //! One scale per decision and per quantity. No global quantization state.
 pub(super) trait Cell: Copy + Default + Send + Sync {
+    const ONE: Self;
+    fn write_code(self, w: &mut impl std::io::Write) -> std::io::Result<()>;
     fn read<const REGRET: bool>(self) -> f32;
     fn store<const REGRET: bool>(dst: &mut [Self], src: &[f32]) -> f32;
 }
 impl Cell for f32 {
+    const ONE: Self = 1.0;
+    #[inline]
+    fn write_code(self, w: &mut impl std::io::Write) -> std::io::Result<()> {
+        w.write_all(&self.to_le_bytes())
+    }
     #[inline(always)]
     fn read<const R: bool>(self) -> f32 {
         self
@@ -16,6 +23,11 @@ impl Cell for f32 {
 macro_rules! packed {
     ($word:ty, $signed:ty) => {
         impl Cell for $word {
+            const ONE: Self = 1;
+            #[inline]
+            fn write_code(self, w: &mut impl std::io::Write) -> std::io::Result<()> {
+                w.write_all(&self.to_le_bytes())
+            }
             #[inline(always)]
             fn read<const R: bool>(self) -> f32 {
                 if R {
@@ -157,21 +169,32 @@ pub(super) fn policy<T: Cell, const R: bool>(
         let (y, z) = tail.split_at(h);
         assert_eq!(c.len(), h);
         assert_eq!(z.len(), h);
-        for i in 0..h {
-            let u = pos(x[i].read::<R>());
-            let v = pos(y[i].read::<R>());
-            let w = pos(z[i].read::<R>());
-            let sum = u + v + w;
-            let inv = sum.recip();
-            a[i] = if sum > 0. { u * inv } else { 1. / 3. };
-            b[i] = if sum > 0. { v * inv } else { 1. / 3. };
-            c[i] = if sum > 0. { w * inv } else { 1. / 3. };
-        }
+        // Keep the same normalization and multiplication order; when
+        // propagating opponent reach, avoid rereading and rewriting all
+        // three already normalized rows.
         if let Some(weights) = reach {
-            for dst in out.chunks_exact_mut(h) {
-                for (d, &w) in dst.iter_mut().zip(weights) {
-                    *d *= w;
-                }
+            assert_eq!(weights.len(), h);
+            for i in 0..h {
+                let u = pos(x[i].read::<R>());
+                let v = pos(y[i].read::<R>());
+                let w = pos(z[i].read::<R>());
+                let sum = u + v + w;
+                let inv = sum.recip();
+                let weight = weights[i];
+                a[i] = (if sum > 0. { u * inv } else { 1. / 3. }) * weight;
+                b[i] = (if sum > 0. { v * inv } else { 1. / 3. }) * weight;
+                c[i] = (if sum > 0. { w * inv } else { 1. / 3. }) * weight;
+            }
+        } else {
+            for i in 0..h {
+                let u = pos(x[i].read::<R>());
+                let v = pos(y[i].read::<R>());
+                let w = pos(z[i].read::<R>());
+                let sum = u + v + w;
+                let inv = sum.recip();
+                a[i] = if sum > 0. { u * inv } else { 1. / 3. };
+                b[i] = if sum > 0. { v * inv } else { 1. / 3. };
+                c[i] = if sum > 0. { w * inv } else { 1. / 3. };
             }
         }
     } else {

@@ -133,7 +133,7 @@ def strategy(fp, t, bases, group, i, n):
     return rows
 
 
-def query(fp, game, t, path, start):
+def query(fp, game, t, path, start, *, strategy_provider=None):
     check(type(path) is list and len(path) <= 24, "invalid path")
     bases = list(accumulate(bank_sizes(t), initial=0))
     group = i = 0
@@ -144,7 +144,8 @@ def query(fp, game, t, path, start):
     for step in path + [None]:
         n = t.trunk[i] if not group else t.group[i - t.ntrunk]
         if n.kind == "d":
-            mix = strategy(fp, t, bases, group, i, n)
+            mix = (strategy(fp, t, bases, group, i, n) if strategy_provider is None
+                   else strategy_provider(group, i, n))
         if step is None:
             break
         if n.kind == "c":

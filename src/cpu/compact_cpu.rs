@@ -2,6 +2,8 @@
 #[allow(dead_code)]
 mod flop_capacity_stdin;
 mod native_memory;
+mod quality_cadence;
+use quality_cadence::{Cadence, Observation};
 use riverline_river_cpu::{
     cards::card,
     compact::{Layout, Precision, Start, MAX_PUBLIC_NODES, V1_PUBLIC_NODES},
@@ -26,6 +28,14 @@ fn headroom(free: usize, commit: usize, requested: usize) -> (usize, &'static st
 fn main() -> Result<(), String> {
     let start = Instant::now();
     let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if args == ["--describe-cadence"] {
+        println!("compact-quality-cadence/1 profiles=no-target,fixed-target,adaptive-v1 adaptive-max-gap=1000");
+        return Ok(());
+    }
+    if args == ["--describe-packed-v1"] {
+        println!("compact-study-packed/1 source={} average=physical-average-native/1 rounds=1000 bits=8,16,32 streets=3,4,5",option_env!("RIVERLINE_INDEPENDENT_SOURCE_COMMIT").unwrap_or("unbound"));
+        return Ok(());
+    }
     if args == ["--describe-v2"] {
         println!("compact-study/2 source={} average=physical-average/2 rounds=1000 bits=8,16,32 streets=3,4,5",option_env!("RIVERLINE_INDEPENDENT_SOURCE_COMMIT").unwrap_or("unbound"));
         return Ok(());
@@ -60,10 +70,11 @@ fn main() -> Result<(), String> {
     };
     let threads = parse(threads, 1, thread_limit()?).map_err(|_| "thread-limit")?;
     let rounds = parse(rounds, 0, 1000)?;
-    let unified = version == "study-v2";
+    let native_export = version == "study-packed-v1";
+    let unified = version == "study-v2" || native_export;
     let study = unified || version == "study-v1";
-    let (time_ms, target, every, physical) = match rest {
-        [ms, cbb, interval, check] if study => (
+    let parse_study = |ms: &str, cbb: &str, interval: &str, check: &str| {
+        Ok::<_, String>((
             parse(ms, 0, 86400000)?,
             cbb.parse::<f64>()
                 .ok()
@@ -71,10 +82,22 @@ fn main() -> Result<(), String> {
                 .ok_or("invalid target")?,
             parse(interval, 1, 1000)?,
             parse(check, 0, 1)? == 1,
-        ),
-        [] if !study => (0, 0., 1, false),
+        ))
+    };
+    let ((time_ms, target, every, physical), adaptive_max) = match rest {
+        [ms, cbb, interval, check] if study => (parse_study(ms, cbb, interval, check)?, None),
+        [ms, cbb, interval, check, profile, max_gap] if unified && profile == "adaptive-v1" => {
+            let settings = parse_study(ms, cbb, interval, check)?;
+            if settings.1 == 0. {
+                return Err("adaptive-v1 requires a positive target".into());
+            }
+            let max_gap = parse(max_gap, settings.2, 1000)?;
+            (settings, Some(max_gap))
+        }
+        [] if !study => ((0, 0., 1, false), None),
         _ => return Err("invalid study arguments".into()),
     };
+    let mut cadence = Cadence::new(target, every, adaptive_max);
     let dynamic = study || matches!(version.as_str(), "v2" | "verify-v2");
     let requested = match budget.as_str() {
         "auto" if dynamic => usize::MAX,
@@ -228,17 +251,39 @@ fn main() -> Result<(), String> {
     let mut reason = "rounds";
     let mut last = None;
     let mut quality_s = 0.;
+    let mut quality_checks = 0;
+    let mut step_s = 0.;
     for i in 1..=rounds {
+        let step = study.then(Instant::now);
         solver.step();
+        if let Some(step) = step {
+            step_s += step.elapsed().as_secs_f64();
+        }
         done = i;
         last = None;
         if study {
-            if target > 0. && (i % every == 0 || i == rounds) {
+            let elapsed_s = train.elapsed().as_secs_f64();
+            let step_avg = step_s / i as f64;
+            if let Some(trigger) = cadence.due(i, rounds, elapsed_s, step_avg, time_ms) {
                 let check = Instant::now();
                 let (ev, br) = solver.evaluate();
-                quality_s += check.elapsed().as_secs_f64();
+                let check_s = check.elapsed().as_secs_f64();
+                quality_checks += 1;
+                quality_s += check_s;
                 let half = (br[0] + br[1]) / 2.;
-                println!("checked={i} half_cbb={half:.9}");
+                if !consistent(ev, br) {
+                    return Err("numerical consistency failure".into());
+                }
+                let next = cadence.observed(
+                    Observation {
+                        round: i,
+                        half,
+                        check_s,
+                        step_s: step_avg,
+                    },
+                    rounds,
+                );
+                println!("checked={i} half_cbb={half:.9} check_s={check_s:.6} check_trigger={trigger} next_check={next}");
                 last = Some((ev, br));
                 if half <= target {
                     reason = "target";
@@ -264,7 +309,20 @@ fn main() -> Result<(), String> {
         seconds * 1000. / rounds as f64
     );
     let audit = Instant::now();
+    let reused = last.is_some();
     let (ev, br) = last.unwrap_or_else(|| solver.evaluate());
+    if !consistent(ev, br) {
+        return Err("numerical consistency failure".into());
+    }
+    let final_quality_s = if reused {
+        0.
+    } else {
+        quality_checks += 1;
+        audit.elapsed().as_secs_f64()
+    };
+    if study {
+        println!("quality_profile={} quality_interval={every} quality_max_gap={} quality_target_cbb={target} quality_time_ms={time_ms} quality_checks={quality_checks} final_checked_round={rounds} final_quality_reused={reused} final_quality_s={final_quality_s:.6} step_s={step_s:.6}", cadence.profile(), if target == 0. { 0 } else { adaptive_max.unwrap_or(every) });
+    }
     if study {
         let met = target > 0. && (br[0] + br[1]) / 2. <= target;
         println!("stop={reason} target_met={met} checks_s={quality_s:.6}");
@@ -274,12 +332,6 @@ fn main() -> Result<(), String> {
         (br[0] + br[1]) / 2.,
         audit.elapsed().as_secs_f64()
     );
-    if ev.iter().chain(&br).any(|x| !x.is_finite())
-        || (ev[0] + ev[1]).abs() > 0.01
-        || (0..2).any(|p| br[p] + 0.01 < ev[p])
-    {
-        return Err("numerical consistency failure".into());
-    }
     if review && n == 3 {
         let (other, responses) = solver.audit_physical()?;
         println!(
@@ -299,13 +351,46 @@ fn main() -> Result<(), String> {
     if study {
         let freeze = Instant::now();
         println!("replay_and_final_s={:.6}", audit.elapsed().as_secs_f64());
-        solver
-            .write_average_v1(output("policy.f32")?)
-            .map_err(|e| format!("output: {e}"))?;
+        if native_export {
+            let width = match kind {
+                Precision::Packed8 => 1,
+                Precision::Packed16 => 2,
+                Precision::Float32 => 4,
+            };
+            let dtype = match kind {
+                Precision::Packed8 => "u8",
+                Precision::Packed16 => "u16le",
+                Precision::Float32 => "f32le",
+            };
+            solver
+                .write_average_native_v1(output("policy.packed")?)
+                .map_err(|e| format!("output: {e}"))?;
+            let bytes = std::fs::metadata("policy.packed")
+                .map_err(|e| format!("output: {e}"))?
+                .len();
+            if bytes % width != 0 {
+                return Err("output: invalid native average length".into());
+            }
+            use std::io::Write;
+            let mut descriptor = output("policy.packed.json")?;
+            writeln!(descriptor, "{{\"format\":\"physical-average-native/1\",\"dtype\":\"{dtype}\",\"bits\":{store},\"slots\":{},\"bytes\":{bytes},\"order\":\"physical-average/2\",\"forcedCode\":1,\"normalization\":\"positive-sum-uniform-zero/1\"}}",bytes/width)
+                .and_then(|_| descriptor.flush()).map_err(|e| format!("output: {e}"))?;
+            println!("freeze_bytes={bytes} freeze_bits={store}");
+        } else {
+            solver
+                .write_average_v1(output("policy.f32")?)
+                .map_err(|e| format!("output: {e}"))?;
+        }
         println!("freeze_s={:.6}", freeze.elapsed().as_secs_f64());
     }
     Ok(())
 }
+fn consistent(ev: [f64; 2], br: [f64; 2]) -> bool {
+    ev.iter().chain(&br).all(|x| x.is_finite())
+        && (ev[0] + ev[1]).abs() <= 0.01
+        && (0..2).all(|p| br[p] + 0.01 >= ev[p])
+}
+
 #[cfg(test)]
 mod admission {
     use super::*;

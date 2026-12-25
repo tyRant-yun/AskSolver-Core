@@ -15,6 +15,8 @@ using std::vector;
 using Vec = vector<double>;
 using Reach = std::array<const double*, 2>;
 using Base = std::array<double, 2>;
+using Cancel = int (*)();
+struct Cancelled {};
 struct Node { int kind, actor, board, amount2, first, count, offset, output; };
 struct Edge { int move, child; };
 static_assert(sizeof(Node) == 32 && sizeof(Edge) == 8);
@@ -58,7 +60,13 @@ struct Evaluator {
     bool best = false;
     bool full = false;
     int rootCards = 3;
+    // 0: all displays; 1: only river residuals; 2: root EV plus frontier sums.
+    int projection = 0;
+    Cancel cancel = nullptr;
+    unsigned visited = 0;
+    void check_cancel() const { if (cancel && cancel()) throw Cancelled(); }
     void prepare(const Mask* hands, const Mask* dead, int count, int length, int boardCount = 0) {
+        check_cancel();
         rootCards = std::popcount(dead[0]);
         boards.resize(boardCount ? boardCount : (trunk ? 1177 : 49));
         for (int s : {0, 1}) {
@@ -68,6 +76,7 @@ struct Evaluator {
             for (int i = 0; i < width[1-s]; ++i)
                 index[std::countr_zero(opp[i])][63-std::countl_zero(opp[i])] = i+1;
             for (size_t c = 0; c < boards.size(); ++c) {
+                if (!(c & 7)) check_cancel();
                 auto& live = boards[c].live[s];
                 live.reserve(width[s]);
                 for (int i = 0; i < width[s]; ++i) {
@@ -129,13 +138,13 @@ struct Evaluator {
         }
     }
 
-    void measure(Stats& stats, int seat, const Node& n, const double* opp) const {
+    void measure(Stats& stats, int seat, const Node& n, const double* opp, bool difference = true) const {
         const auto& board = boards[n.board];
         const auto& them = board.live[1-seat];
         Mass total;
         for (const auto& v : them) total.add(v, opp[v.i]);
         stats.mass.resize(width[seat]);
-        stats.difference.resize(width[seat]);
+        if (difference) stats.difference.resize(width[seat]);
         if (!total.sum) return;
         double tiny = total.sum * 1e-5;
         for (const auto& h : board.live[seat]) {
@@ -146,7 +155,7 @@ struct Evaluator {
             }
             stats.mass[h.i] = m;
         }
-        if (n.kind == 'f') return;
+        if (!difference || n.kind == 'f') return;
         if (n.board || rootCards == 5) {
             sweep(board, seat, opp, stats, tiny);
         } else {
@@ -167,13 +176,13 @@ struct Evaluator {
         Vec mix(n.count * w, 1. / n.count);
         // Preserve raw FP32 accumulators so the consumer can normalize once
         // in FP64 and reproduce the original worker policy exactly.
-        auto dest = strategy + n.output;
-        if (dest != data) std::fill_n(dest, n.count * w, 0.f);
+        auto dest = strategy ? strategy + n.output : nullptr;
+        if (dest && dest != data) std::fill_n(dest, n.count * w, 0.f);
         for (const auto& h : live) {
             double sum = 0;
             for (int k = 0; k < n.count; ++k) {
                 float val = data[k*pitch+(dense ? h.i : h.compact)];
-                dest[k*w+h.i] = val;
+                if (dest) dest[k*w+h.i] = val;
                 sum += val;
             }
             if (sum) for (int k = 0; k < n.count; ++k)
@@ -186,12 +195,21 @@ struct Evaluator {
     // Return centred values in cbb, weighted by opponent reach only. Own
     // reach must never erase the continuation of an unused legal action.
     Vec visit(int id, Reach reach, Base base, int inherited = -1, const Stats* reuse = nullptr) {
+        if (!(visited++ & 255)) check_cancel();
         const auto& n = nodes[id];
+        const bool display = projection == 0 || (projection == 1 ? n.board != 0 : trunk && id == 0);
+        // On a discarded turn/root projection, checkdown equity is not used
+        // by any decision recurrence. An early showdown still needs the
+        // exact runout sweep. If an ancestor computed only compatible mass,
+        // lazily upgrade the inherited statistics at that terminal.
+        const bool difference = projection == 0 || n.kind == 's' ||
+                                (display && projection == 1 && n.kind != 'f');
         Stats fresh[2];
         const Stats* stats[2];
         for (int s : {0, 1}) {
-            if (s != inherited) measure(fresh[s], s, n, reach[1-s]);
-            stats[s] = s == inherited ? reuse : &fresh[s];
+            bool inheritedComplete = s == inherited && (!difference || !reuse->difference.empty());
+            if (!inheritedComplete) measure(fresh[s], s, n, reach[1-s], difference);
+            stats[s] = inheritedComplete ? reuse : &fresh[s];
         }
         Vec out(full ? 2*size : size);
         if (n.kind == 'f' || n.kind == 's') {
@@ -229,7 +247,7 @@ struct Evaluator {
                 // Actor sees the same board and opponent reach after any
                 // action. Its compatible mass and checkdown are unchanged.
                 auto child = visit(dest, child_reach, paid, s, stats[s]);
-                auto ev = full && n.board ? nullptr : actions + n.output + k*w;
+                auto ev = !actions || !display || (full && n.board) ? nullptr : actions + n.output + k*w;
                 for (int i = 0; i < w; ++i) {
                     auto x = child[start+i];
                     if (best) out[start+i] = k ? std::max(out[start+i], x) : x;
@@ -250,15 +268,15 @@ struct Evaluator {
                 }
             }
         }
-        if (full && n.board) return out;
-        auto display = values + size_t(full ? n.offset : id) * 2 * size;
+        if (!display || (full && n.board)) return out;
+        auto output = values + size_t(full ? n.offset : id) * 2 * size;
         for (int s : {0, 1}) {
             for (int i = 0; i < width[s]; ++i) {
                 int j = (s ? width[0] : 0) + i;
                 double m = stats[s]->mass[i];
-                display[j] = m && n.kind == 'f' ? (s == n.actor ? 0 : n.amount2 / 100.)
+                output[j] = m && n.kind == 'f' ? (s == n.actor ? 0 : n.amount2 / 100.)
                           : m ? (out[j]/m + base[s]) / 100. : 0;
-                display[size+j] = m && n.kind != 'f'
+                output[size+j] = m && n.kind != 'f' && difference
                     ? std::clamp(.5 + .5 * stats[s]->difference[i]/m, 0., 1.) : 0;
             }
         }
@@ -267,14 +285,15 @@ struct Evaluator {
 };
 } // namespace
 
-extern "C" __declspec(dllexport) int evaluate_bank(
+static int evaluate_impl(
     int a, int b, int trunk, int count, int roots, int length,
     const Node* nodes, const Edge* edges, const int* starts, const Mask* hands,
     const Mask* boards, const double* weights, const float* raw, double* sums,
-    float* values, float* strategy, float* actions) {
+    float* values, float* strategy, float* actions, Cancel cancel) {
     try {
         Evaluator e{{a, b}, a+b, bool(trunk), nodes, edges, raw, sums, values,
                     strategy, actions, {}, {}};
+        e.cancel = cancel;
         e.prepare(hands, boards, count, length);
         for (int j = 0; j < (trunk ? 1 : roots); ++j) {
             int id = trunk ? 0 : starts[j];
@@ -284,21 +303,41 @@ extern "C" __declspec(dllexport) int evaluate_bank(
             if (!trunk) for (int i = 0; i < e.size; ++i) sums[j*e.size+i] += out[i];
         }
         return 0;
-    } catch (...) {
-        return 1;
-    }
+    } catch (const Cancelled&) { return 2; }
+    catch (...) { return 1; }
+}
+
+extern "C" __declspec(dllexport) int evaluate_bank(
+    int a, int b, int trunk, int count, int roots, int length,
+    const Node* nodes, const Edge* edges, const int* starts, const Mask* hands,
+    const Mask* boards, const double* weights, const float* raw, double* sums,
+    float* values, float* strategy, float* actions) {
+    return evaluate_impl(a,b,trunk,count,roots,length,nodes,edges,starts,hands,boards,
+                         weights,raw,sums,values,strategy,actions,nullptr);
+}
+
+extern "C" __declspec(dllexport) int evaluate_cancel_bank(
+    int a, int b, int trunk, int count, int roots, int length,
+    const Node* nodes, const Edge* edges, const int* starts, const Mask* hands,
+    const Mask* boards, const double* weights, const float* raw, double* sums,
+    float* values, float* strategy, float* actions, Cancel cancel) {
+    return evaluate_impl(a,b,trunk,count,roots,length,nodes,edges,starts,hands,boards,
+                         weights,raw,sums,values,strategy,actions,cancel);
 }
 
 // Dense template order for offline replay. The caller supplies either a full
 // bank, a single turn/river slice, or the trunk with FP64 frontier sums.
-extern "C" __declspec(dllexport) int replay_bank(
-    int a, int b, int trunk, int count, int roots, int length, int boardCount, int best,
+static int replay_impl(
+    int a, int b, int trunk, int count, int roots, int length, int boardCount, int best, int projection,
     const Node* nodes, const Edge* edges, const int* starts, const Mask* hands,
     const Mask* boards, const double* weights, const float* raw, double* sums,
-    float* values, float* strategy, float* actions, double* root) {
+    float* values, float* strategy, float* actions, double* root, Cancel cancel) {
     try {
         Evaluator e{{a, b}, a+b, bool(trunk), nodes, edges, raw, sums, values,
                     strategy, actions, {}, {}, true, bool(best)};
+        require(projection >= 0 && projection <= 2);
+        e.projection = projection;
+        e.cancel = cancel;
         for (int i = 0; i < count; ++i) {
             const auto& n = nodes[i];
             require(n.board >= 0 && n.board < boardCount);
@@ -315,11 +354,56 @@ extern "C" __declspec(dllexport) int replay_bank(
             if (!trunk) for (int i = 0; i < e.size; ++i) sums[j*e.size+i] += out[i];
         }
         return 0;
+    } catch (const Cancelled&) { return 2; }
+    catch (...) { return 1; }
+}
+
+extern "C" __declspec(dllexport) int replay_bank(
+    int a, int b, int trunk, int count, int roots, int length, int boardCount, int best,
+    const Node* nodes, const Edge* edges, const int* starts, const Mask* hands,
+    const Mask* boards, const double* weights, const float* raw, double* sums,
+    float* values, float* strategy, float* actions, double* root) {
+    return replay_impl(a,b,trunk,count,roots,length,boardCount,best,0,nodes,edges,starts,
+                       hands,boards,weights,raw,sums,values,strategy,actions,root,nullptr);
+}
+
+extern "C" __declspec(dllexport) int replay_projected_bank(
+    int a, int b, int trunk, int count, int roots, int length, int boardCount, int best, int projection,
+    const Node* nodes, const Edge* edges, const int* starts, const Mask* hands,
+    const Mask* boards, const double* weights, const float* raw, double* sums,
+    float* values, float* strategy, float* actions, double* root, Cancel cancel) {
+    return replay_impl(a,b,trunk,count,roots,length,boardCount,best,projection,nodes,edges,starts,
+                       hands,boards,weights,raw,sums,values,strategy,actions,root,cancel);
+}
+
+
+// Evaluate only a selected physical turn/river continuation. The caller
+// supplies exact path reach and both previously committed amounts. Unlike a
+// frontier start, a decision facing a wager need not have equal commitments.
+extern "C" __declspec(dllexport) int replay_position(
+    int a, int b, int count, int length, int boardCount, int split,
+    const Node* nodes, const Edge* edges, const Mask* hands,
+    const Mask* boards, const double* weights, const double* base,
+    const float* raw, float* values, float* strategy, float* actions,
+    double* frontier, double* centred) {
+    try {
+        require(count > 0 && boardCount > 0);
+        Evaluator e{{a, b}, a+b, bool(split), nodes, edges, raw, frontier, values,
+                    strategy, actions, {}, {}, true};
+        for (int i = 0; i < count; ++i) {
+            const auto& n = nodes[i];
+            require(n.board >= 0 && n.board < boardCount);
+            if (n.kind == 'd') require(n.output >= 0 &&
+                n.output <= length - n.count * e.width[n.actor]);
+        }
+        e.prepare(hands, boards, count, length, boardCount);
+        const auto out = e.visit(0, {weights, weights+a}, {base[0], base[1]});
+        std::copy(out.begin(), out.end(), centred);
+        return 0;
     } catch (...) {
         return 1;
     }
 }
-
 // The S3 Full writer only stores turn displays and dense physical policies.
 // Use the same FP64 traversal as the reference, carrying best responses
 // alongside expected values. Each parallel turn owns its frontier sums.

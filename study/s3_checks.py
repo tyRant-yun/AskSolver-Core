@@ -41,6 +41,138 @@ class Study3(unittest.TestCase):
                             sink.write(b"end")
                 self.assertFalse(list(self.folder.iterdir()))
 
+    def test_projected_parallel_standard_and_compact_are_wire_exact(self):
+        from . import archive
+        from .replay import Layout, Replay
+        import numpy as np
+        from threading import Event
+
+        src = self.folder / "projection.rlp"
+        spec = spot("jam")
+        spec["streetMenus"]["flop"][0]["bet"] = "jam"
+        spec["streetMenus"]["turn"][1]["bet"] = "jam"
+        spec["ranges"] = [{"AcAd": 1, "QcQd": .3, "AcKh": .01},
+                          {"AcAd": 1, "KcKd": .25, "8h8s": 2**-90}]
+        pin = fixture(src, spec)
+        # Include early all-ins, unused actions and blocker-sensitive tiny reach.
+        with archive.source(src, pin) as (g, tree, _, top, banks):
+            layout = Layout(tree)
+            group, _, policy, _ = next(banks)
+            raw, projected, summary = [Replay(g, tree, top) for _ in range(3)]
+            va, aa = raw.run(layout, group, policy)
+            vb, ab = projected.run(layout, group, policy, projection="rivers")
+            summary.run(layout, group, policy, projection="summary")
+            for river in range(1, 49):
+                np.testing.assert_array_equal(va[layout.rows[river]], vb[layout.rows[river]])
+                np.testing.assert_array_equal(aa[layout.slots[river]], ab[layout.slots[river]])
+            np.testing.assert_array_equal(raw.sums, projected.sums)
+            np.testing.assert_array_equal(raw.sums, summary.sums)
+            full_root, _ = raw.run(Layout(tree, trunk=True), 0, top)
+            short_root, actions = summary.run(Layout(tree, trunk=True), 0, top, projection="summary")
+            np.testing.assert_array_equal(full_root[0, 0], short_root[0, 0])
+            np.testing.assert_array_equal(raw.root, summary.root)
+            self.assertEqual(actions.size, 0)
+            with self.assertRaises(InterruptedError):
+                summary.run(layout, group, policy, projection="rivers", cancel=lambda: True)
+        from .stream_eval import evaluate
+        reader = __import__("study.rlp", fromlist=["_reader"])._reader(None)
+        with reader.open_session_archive(src) as fp:
+            g, tree, _ = reader.metadata(fp, pin)
+            with self.assertRaises(InterruptedError):
+                next(evaluate(fp, g, tree, cancel=lambda: True))
+        for mode in ("standard", "compact"):
+            files = [self.folder / f"{mode}-{n}.rls" for n in (1, 2)]
+            for n, path in enumerate(files, 1):
+                phases = []
+                with archive.source(src, pin) as inputs:
+                    receipt = archive.save_banks(path, *inputs, mode=mode, audit=False, workers=n,
+                                                 activity=lambda **state: phases.append(state))
+                self.assertEqual(phases[0]["phase"], "evaluate-bank")
+                self.assertIsNone(phases[0]["estimatedRemainingSeconds"])
+                self.assertIn("wait-encode" if n == 2 else "replay-quantized", {p["phase"] for p in phases})
+                self.assertTrue(all(p["estimatedRemainingSeconds"] is None for p in phases if p["completedGroups"] < 3))
+                with store.open_study(path, receipt["manifestSha256"]) as db:
+                    self.assertTrue(db.verify())
+                    self.assertTrue(db._blocks.verify_semantic())
+                self.assertEqual(receipt["saveTimings"]["bank_groups_completed"], 50)
+                self.assertEqual(receipt["saveTimings"]["encoder_workers"], n)
+                self.assertLessEqual(receipt["saveTimings"]["maximum_pending_banks"], n)
+            self.assertEqual(files[0].read_bytes(), files[1].read_bytes())
+        cancel = Event()
+        target = self.folder / "cancelled.rls"
+        spans = {}
+        with archive.source(src, pin) as inputs:
+            with self.assertRaises(InterruptedError):
+                archive.save_banks(target, *inputs, mode="standard", audit=False,
+                                   workers=2, timings=spans, cancel=cancel.is_set,
+                                   progress=lambda i, n: cancel.set())
+        self.assertFalse(target.exists())
+        self.assertEqual(spans["bank_groups_completed"], 1)
+        self.assertFalse((self.folder / ".study-save.lock").exists())
+        self.assertFalse(list(self.folder.glob("*.partial")))
+
+    def test_private_cpu_spool_hashes_consumed_bytes_and_preserves_old_wire(self):
+        from . import archive, candidate, compact
+        from .test_compact import FRAME
+        from itertools import chain, combinations
+        from hashlib import sha256
+        import numpy as np
+        from cuda.worker.game import DECK
+
+        g, tree = compact.geometry(FRAME)
+        tree.layouts(g.masks, g.cards)
+        spool = self.folder / "frozen"
+        spool.mkdir()
+        with (spool / "topology.tsv").open("w", encoding="ascii", newline="\n") as file:
+            for n in chain(tree.trunk, tree.group):
+                fields = (["d", n.seat, n.amount, *(k for k, _ in n.edges)] if n.kind == "d" else
+                          ["f", n.seat, int(2*n.amount)] if n.kind == "f" else
+                          ["c", n.amount] if n.kind == "c" else ["s", int(2*n.amount)])
+                file.write(" ".join(map(str, fields)) + "\n")
+        path = spool / "policy.f32"
+        rng = np.random.default_rng(1225)
+        with path.open("wb") as file:
+            for count in [tree.units[0], *(i[0] for i in tree.infos)]:
+                file.write(rng.integers(0, 5, count).astype("<f4").tobytes())
+        expected = sha256(path.read_bytes()).hexdigest()
+        previous = self.folder / "old.rls"
+        output = self.folder / "new.rls"
+        with compact.source(FRAME, spool, {}, audit=False) as inputs:
+            archive.save_banks(previous, *inputs, mode="standard", audit=False)
+        result = compact.save_shared(FRAME, spool, output, {}, mode="standard",
+                                     budget=Budget(), audit=False, workers=2)
+        self.assertEqual(result["provenance"]["policySha256"], expected)
+        self.assertEqual(previous.read_bytes(), output.read_bytes())
+        bad = self.folder / "wrong.rls"
+        with self.assertRaisesRegex(ValueError, "frozen source identity mismatch"):
+            compact.save_shared(FRAME, spool, bad, {"policySha256": "0"*64}, mode="standard",
+                                budget=Budget(), audit=False, workers=2)
+        self.assertFalse(bad.exists())
+        self.assertFalse((self.folder / ".study-save.lock").exists())
+        # Admission must preserve the viable single-worker path; optional overlap
+        # cannot override memory caps or enable itself for tiny banks.
+        combos = list(combinations((c for c in DECK if c not in ("Jh", "9d", "2d")), 2))
+        lines = FRAME.decode().splitlines()
+        lines[5] = ",".join("".join(x)+":1" for x in combos[:64])
+        lines[6] = ",".join("".join(x)+":1" for x in combos[48:144])
+        _, medium = compact.geometry(("\n".join(lines)+"\n").encode())
+        native = dict(banks=1, workspace=100, replay=100, budget=10**10, bound="ram")
+        small = candidate.capacity(tree, native, 10**10, None, "standard", audit=False, threads=28)
+        serial = candidate.capacity(medium, native, 10**10, None, "standard", audit=False, threads=1)
+        parallel = candidate.capacity(medium, native, 10**10, None, "standard", audit=False, threads=28)
+        constrained = candidate.capacity(medium, dict(native, budget=serial["peakBytes"]),
+                                         10**10, None, "standard", audit=False, threads=28)
+        self.assertEqual(small["encoderWorkers"], 1)
+        self.assertEqual(parallel["encoderWorkers"], 2)
+        self.assertGreater(parallel["saveBytes"], serial["saveBytes"])
+        self.assertEqual(constrained["encoderWorkers"], 1)
+        self.assertTrue(constrained["canComplete"])
+        fallen = dict(parallel)
+        self.assertTrue(candidate.serial_if_headroom_changed(fallen, serial["saveBytes"], "standard", False))
+        self.assertEqual(fallen["encoderWorkers"], 1)
+        self.assertEqual(fallen["saveBytes"], serial["saveBytes"])
+        self.assertFalse(candidate.serial_if_headroom_changed(dict(parallel), serial["saveBytes"]-1, "standard", False))
+
     def test_parallel_full(self):
         src = self.folder/"x.rlp"
         digest = fixture(src, spot("jam"))
