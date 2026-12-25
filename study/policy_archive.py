@@ -487,6 +487,30 @@ class PolicyBlocks:
                        frozen["topologySha256"] == provenance["topologySha256"] and
                        frozen["publicNodes"] == provenance["nodes"] and
                        frozen["scope"] == self.meta["scope"], "policy frozen source mismatch")
+            # GPU direct-native writer keeps this same logical policy wire
+            # format, but cannot masquerade as an RLP source. Bind its separate
+            # source/mapping/quality evidence before interpreting any chunk.
+            native_source = provenance.get("producer") == "gpu-native-frozen-policy/1"
+            if native_source or provenance.get("frozenSource",{}).get("encoding") == "research-gpu-packed-native/1":
+                from .frozen_source import canonical_sha
+                _check(native_source and "frozenSource" in provenance and not cpu and
+                       frozen["backend"] == "gpu" and frozen["encoding"] == "research-gpu-packed-native/1" and
+                       frozen["artifactSha256"] == provenance.get("sourceManifestSha256") == provenance.get("nativeSourceManifestSha256") and
+                       frozen["mappingSha256"] == provenance.get("mappingSha256") and
+                       frozen["buildSha256"] == provenance.get("buildSha256") and
+                       frozen["algorithm"] == provenance.get("algorithm") and frozen["rounds"] == provenance.get("rounds") and
+                       "manifestSha256" not in provenance and "nodeLock" not in self.meta and
+                       _hex(provenance.get("nativeBankDescriptorsSha256")) and _hex(provenance.get("encoderSha256")) and
+                       frozen["trainingLayoutSha256"] == canonical_sha(provenance.get("trainingLayout")) and
+                       frozen["precisionSha256"] == canonical_sha({"flop":"fp32","turnRiver":"e6m9"}),
+                       "native policy source provenance mismatch")
+                quality = provenance.get("sourceQuality")
+                _check(frozen["sourceQualitySha256"] == canonical_sha(quality if quality is not None else {"basis":"not-evaluated"}) and
+                       frozen["qualityBasis"] == ("gpu-checkpoint-not-evaluated" if quality is not None else "not-evaluated") and
+                       self.meta["sourceQuality"] == dict(quality="not-evaluated",rounds=frozen["rounds"],
+                           stopReason=quality["stopReason"] if quality else None,
+                           checkpointHalfPct=quality["halfPct"] if quality else None),
+                       "native policy source quality mismatch")
             self.index = []
             raw_offset, file_offset = 0, 8
             _check(len(obj["blocks"]) == (self.policy_bytes+CHUNK-1)//CHUNK, "wrong chunk count")
