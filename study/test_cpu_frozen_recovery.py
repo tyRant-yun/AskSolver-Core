@@ -83,6 +83,8 @@ class FrozenRecovery(TestCase):
                 "archiveBytesOld":old_result["archiveBytes"],"archiveBytesNew":r["archiveBytes"]})
             self.assertTrue(r["sourceRetained"] and (folder/cpu_frozen.NAME).is_file())
             with open_study(old,old_result["manifestSha256"]) as a, open_study(args.output,r["manifestSha256"]) as b:
+                for field in ("frozenSource","frozenSourceSha256","physicalPolicySha256"):
+                    self.assertEqual(b.meta["provenance"].get(field),r[field],field)
                 self.assertTrue(a.verify() and b.verify())  # separate acceptance, not default save
                 self.assertEqual({k:v[2] for k,v in a._blocks.index.items()},
                                  {k:v[2] for k,v in b._blocks.index.items()})
@@ -104,6 +106,8 @@ class FrozenRecovery(TestCase):
                 with open_study(historical,base["manifestSha256"]) as a,open_study(args.output,target["manifestSha256"]) as b:
                     self.assertEqual({k:v[2] for k,v in a._blocks.index.items()},
                                      {k:v[2] for k,v in b._blocks.index.items()})
+                    for field in ("frozenSource","frozenSourceSha256","physicalPolicySha256"):
+                        self.assertEqual(b.meta["provenance"].get(field),target[field],field)
                     self.assertTrue(a.verify() and b.verify())
                 self.assertEqual(target["targetWitness"]["profile"],profile)
             args.mode="compact";args.output=root/"policy-only.rls";args.target_intent=storage_target.target_intent(storage_target.POLICY)
@@ -145,6 +149,66 @@ class FrozenRecovery(TestCase):
             self.assertTrue(result["released"] and result["removedBytes"]>=slots*4)
             self.assertFalse(folder.exists())
             self.assertTrue(cpu_frozen.release_source(folder,root,key,record["receiptSha256"],root/"resume.rls",r["manifestSha256"])["alreadyAbsent"])
+
+    def test_packed_valued_source_binding_matches_archive_and_missing_field_refuses_publication(self):
+        turn=b"""riverline-flop-capacity/1
+2c,7d,Jh,9s
+500
+1000
+100
+AcAd:1,QcQd:1
+KcKd:1,AsAh:1
+-
+0/-/-/-/-
+0/5000/-/-/-
+"""
+        from .policy_archive import open_policy
+        for frame,street in ((SMALL,"flop"),(turn,"turn")):
+            with self.subTest(street=street), TemporaryDirectory() as tmp:
+                root=Path(tmp).resolve();folder=root/".cpu-frozen-packed"
+                _,_,slots=self.setup_spool(folder,frame,packed=True)
+                args=SimpleNamespace(action="resume",mode="full",output=root/"out.rls",
+                    library=root,library_bytes=10**10,archive_bytes=None,bits=16,threads=1,
+                    rounds=1,symmetry="iso",time_ms=0,target=0.,interval=10,audit=False,native_export=True,
+                    quality_cadence="fixed-target",quality_max_gap=None,freeze_dir=folder,
+                    source="a"*40,pin="b"*64,exe=Path("not-used.exe"),cancel_file=None,
+                    target_intent=storage_target.target_intent(storage_target.FULL))
+                # Synthetic frozen strategy and deterministic synthetic source receipt.
+                # This is a binding test, not a training-quality or convergence claim.
+                provenance=dict(sourceCommit=args.source,candidateSha256=args.pin,exeSha256="c"*64,
+                    bits=16,threads=1,rounds=1,stop="rounds",targetCbb=0.,targetMet=False,solverTargetMet=False,
+                    evCbb=[0.,0.],brCbb=[10.,10.],trainingEvCbb=[0.,0.],trainingBrCbb=[10.,10.],
+                    halfCbb=10.,scoreSource="training",auditRequested=False,startStreet=street,
+                    activeThreads=1,symmetry="iso",experimentalPrecision=False,policySourceEncoding=frozen_policy.FORMAT)
+                census=dict(banks=1,workspace=100,replay=100,budget=10**10,bound="ram",bits=16)
+                record,key=cpu_frozen.seal(args,frame,folder,provenance,census,{"freeze_s":0.},lambda:False)
+                args.frozen_receipt_sha256=record["receiptSha256"];args.recovery_sha256=key
+                profiles=[(storage_target.FULL,"full"),(storage_target.STANDARD,"standard"),(storage_target.COMPACT,"compact")]
+                if street=="flop":profiles.append((storage_target.POLICY,"compact"))
+                for i,(profile,mode) in enumerate(profiles):
+                    args.mode=mode;args.output=root/f"target-{i}.rls";args.target_intent=storage_target.target_intent(profile)
+                    events=[]
+                    with mock.patch.object(candidate,"worker",side_effect=AssertionError("retraining forbidden")),mock.patch.object(candidate,"available",return_value=10**10):
+                        candidate.run(args,frame,lambda **x:events.append(x))
+                    result=events[-1]["result"]
+                    reader=open_policy if profile==storage_target.POLICY else open_study
+                    with reader(args.output,result["manifestSha256"]) as db:
+                        for field in ("frozenSource","frozenSourceSha256","physicalPolicySha256"):
+                            self.assertEqual(db.meta["provenance"].get(field),result[field],field)
+                        self.assertEqual(result["logicalPolicyBytesConsumed"],slots*4)
+                        self.assertTrue(db.verify())
+                # A result-only provenance field cannot substitute for an immutable
+                # on-disk manifest. Inject omission before the writer serializes.
+                actual=compact.bind_valued_source
+                for i,(profile,mode) in enumerate(profiles[:3]):
+                    args.mode=mode;args.output=root/f"wrong-{i}.rls";args.target_intent=storage_target.target_intent(profile)
+                    def omit(*a,**kw):
+                        bound=actual(*a,**kw);bound.pop("physicalPolicySha256",None);return bound
+                    with mock.patch.object(compact,"bind_valued_source",side_effect=omit),mock.patch.object(candidate,"available",return_value=10**10):
+                        with self.assertRaisesRegex(candidate.Failure,"verification"):
+                            candidate.run(args,frame,lambda **x:None)
+                    self.assertFalse(args.output.exists());self.assertTrue((folder/cpu_frozen.NAME).exists())
+                    self.assertFalse(list(root.glob("*.partial")))
 
     def test_packed_bound_stream_current_street_checks_consumed_digest(self):
         frame=b"""riverline-flop-capacity/1

@@ -99,6 +99,34 @@ def _native_source(provenance):
     return encoding == PACKED_FORMAT
 
 
+def bind_valued_source(provenance, pins, slots):
+    """Seal actual consumed CPU source into the immutable archive manifest.
+
+    Only call after the raw/packed producer has checked its consumed hashes
+    and byte count. Legacy callers without a frozen receipt are unchanged.
+    """
+    frozen = provenance.get("frozenSource")
+    if frozen is None:
+        if "frozenSourceSha256" in provenance or "physicalPolicySha256" in provenance:
+            raise ValueError("orphan frozen source binding")
+        return {}
+    from .frozen_source import bind_consumed_policy, canonical_sha
+    from .cpu_frozen import quality as source_quality
+    binding = bind_consumed_policy(frozen, pins["policySha256"], 4*slots)
+    if (binding["frozenSourceSha256"] != provenance.get("frozenSourceSha256")
+            or provenance.get("physicalPolicySha256", binding["physicalPolicySha256"]) != binding["physicalPolicySha256"]
+            or frozen["backend"] != "cpu"
+            or frozen["inputSha256"] != pins["inputSha256"]
+            or frozen["topologySha256"] != pins["topologySha256"]
+            or frozen["sourceCommit"] != provenance.get("sourceCommit")
+            or frozen["buildSha256"] != provenance.get("candidateSha256")
+            or frozen["rounds"] != provenance.get("rounds")
+            or frozen["encoding"] != provenance.get("policySourceEncoding", "physical-average/2")
+            or frozen["sourceQualitySha256"] != canonical_sha(source_quality(provenance))):
+        raise ValueError("frozen source binding mismatch")
+    return binding
+
+
 @contextmanager
 def source(frame, folder, provenance, *, audit=True, timings=None, validate_planes=True, defer_hash=False, cancel=None, source_stats=None):
     """Common (game, tree, identity, top, banks) producer, scoped to one frozen job."""
@@ -180,10 +208,6 @@ def source(frame, folder, provenance, *, audit=True, timings=None, validate_plan
                 pins["policySha256"] = stream_hash.hexdigest()
                 if provenance.get("policySha256", pins["policySha256"]) != pins["policySha256"]:
                     raise ValueError("frozen source identity mismatch")
-                final = metadata(g, tree, dict(provenance, **pins))
-                if final["gameId"] != meta["gameId"]:
-                    raise ValueError("frozen source game changed")
-                meta.update(final)
             if native:
                 fp.finish()
                 if source_stats is not None:
@@ -193,6 +217,12 @@ def source(frame, folder, provenance, *, audit=True, timings=None, validate_plan
                 if file_digest(fp, "sha256").hexdigest() != pins["policySha256"]:
                     raise ValueError("policy changed")
             _unchanged(path, initial, fp)
+            binding = bind_valued_source(provenance, pins, slots)
+            if stream_hash is not None or binding:
+                final = metadata(g, tree, dict(provenance, **pins, **binding))
+                if final["gameId"] != meta["gameId"]:
+                    raise ValueError("frozen source game changed")
+                meta.update(final)
         yield g, tree, meta, top, banks()
 
 
@@ -295,6 +325,7 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
         pins.update(captured)
         if any(provenance.get(name, pins[name]) != pins[name] for name in ("policySha256","inputSha256","topologySha256")):
             raise ValueError("frozen source identity mismatch")
+        pins.update(bind_valued_source(provenance, pins, slots))
         meta = dict(metadata(g, tree, pins), storage=FORMAT, storageMode="full")
         errors = dict.fromkeys(("strategy", "normalization", "evBb", "eq", "actionEvBb"), 0.)
         manifest = sink.finish(dict(storageMode="full", meta=meta, layout="physical",

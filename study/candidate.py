@@ -726,6 +726,8 @@ def run(args, frame, emit):
                         raise Failure("verification")
                 consumed=recovery["receipt"]["logicalPolicyBytes"]
                 binding=bind_consumed_policy(recovery["receipt"],db.meta["provenance"]["policySha256"],consumed)
+                if any(db.meta["provenance"].get(key) != value for key,value in binding.items()):
+                    raise Failure("verification")
                 witness=dict(profile=intent["profile"],mode=db.meta["storageMode"],layout=stored["layout"],
                     strategyEncoding=db.meta["strategyEncoding"],valueCoverage=profile["valueCoverage"],
                     frozenSourceSha256=recovery["receiptSha256"],physicalPolicySha256=binding["physicalPolicySha256"],
