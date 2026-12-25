@@ -109,6 +109,8 @@ def _cancel_callback(cancel):
 
 
 def _read(fp, count):
+    if hasattr(fp, "read_words"):
+        return fp.read_words(count)
     raw = np.fromfile(fp, "<f4", count=count)
     if len(raw) != count or not np.isfinite(raw).all() or np.any(raw < 0):
         raise ValueError("invalid or truncated policy bank")

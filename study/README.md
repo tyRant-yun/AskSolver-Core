@@ -10,6 +10,8 @@
 
 生产端需要 Python 3.11+ 和 NumPy 2.x。读取端只需 Python 3.11+ 标准库。下例从仓库根目录运行，用公开合成牌局从河牌开始求解。每条命令使用新的文件名，避免覆盖结果。路径中 0 表示第一个动作，前两街双方过牌，转牌 9♠、河牌 4♣。
 
+[CPU native-width freeze and canonical-storage design](CPU-CANONICAL-FREEZE.md).
+
 ### English
 
 Compare an EV-guided overfold model with an opponent who can choose which hands to fold under an aggregate constraint. Run the following from the repository root using Python 3.11+ with NumPy 2.x on the producer. The distribution only requires the Python standard library. The example selects a checked-through river on a synthetic game, trains a reference strategy, then studies an increase of **ten percentage points** in folding against a 75% pot bet. Outputs must be new paths.

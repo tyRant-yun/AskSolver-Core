@@ -1,9 +1,16 @@
 //! One scale per decision and per quantity. No global quantization state.
 pub(super) trait Cell: Copy + Default + Send + Sync {
+    const ONE: Self;
+    fn write_code(self, w: &mut impl std::io::Write) -> std::io::Result<()>;
     fn read<const REGRET: bool>(self) -> f32;
     fn store<const REGRET: bool>(dst: &mut [Self], src: &[f32]) -> f32;
 }
 impl Cell for f32 {
+    const ONE: Self = 1.0;
+    #[inline]
+    fn write_code(self, w: &mut impl std::io::Write) -> std::io::Result<()> {
+        w.write_all(&self.to_le_bytes())
+    }
     #[inline(always)]
     fn read<const R: bool>(self) -> f32 {
         self
@@ -16,6 +23,11 @@ impl Cell for f32 {
 macro_rules! packed {
     ($word:ty, $signed:ty) => {
         impl Cell for $word {
+            const ONE: Self = 1;
+            #[inline]
+            fn write_code(self, w: &mut impl std::io::Write) -> std::io::Result<()> {
+                w.write_all(&self.to_le_bytes())
+            }
             #[inline(always)]
             fn read<const R: bool>(self) -> f32 {
                 if R {

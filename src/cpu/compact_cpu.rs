@@ -32,6 +32,10 @@ fn main() -> Result<(), String> {
         println!("compact-quality-cadence/1 profiles=no-target,fixed-target,adaptive-v1 adaptive-max-gap=1000");
         return Ok(());
     }
+    if args == ["--describe-packed-v1"] {
+        println!("compact-study-packed/1 source={} average=physical-average-native/1 rounds=1000 bits=8,16,32 streets=3,4,5",option_env!("RIVERLINE_INDEPENDENT_SOURCE_COMMIT").unwrap_or("unbound"));
+        return Ok(());
+    }
     if args == ["--describe-v2"] {
         println!("compact-study/2 source={} average=physical-average/2 rounds=1000 bits=8,16,32 streets=3,4,5",option_env!("RIVERLINE_INDEPENDENT_SOURCE_COMMIT").unwrap_or("unbound"));
         return Ok(());
@@ -66,7 +70,8 @@ fn main() -> Result<(), String> {
     };
     let threads = parse(threads, 1, thread_limit()?).map_err(|_| "thread-limit")?;
     let rounds = parse(rounds, 0, 1000)?;
-    let unified = version == "study-v2";
+    let native_export = version == "study-packed-v1";
+    let unified = version == "study-v2" || native_export;
     let study = unified || version == "study-v1";
     let parse_study = |ms: &str, cbb: &str, interval: &str, check: &str| {
         Ok::<_, String>((
@@ -346,9 +351,36 @@ fn main() -> Result<(), String> {
     if study {
         let freeze = Instant::now();
         println!("replay_and_final_s={:.6}", audit.elapsed().as_secs_f64());
-        solver
-            .write_average_v1(output("policy.f32")?)
-            .map_err(|e| format!("output: {e}"))?;
+        if native_export {
+            let width = match kind {
+                Precision::Packed8 => 1,
+                Precision::Packed16 => 2,
+                Precision::Float32 => 4,
+            };
+            let dtype = match kind {
+                Precision::Packed8 => "u8",
+                Precision::Packed16 => "u16le",
+                Precision::Float32 => "f32le",
+            };
+            solver
+                .write_average_native_v1(output("policy.packed")?)
+                .map_err(|e| format!("output: {e}"))?;
+            let bytes = std::fs::metadata("policy.packed")
+                .map_err(|e| format!("output: {e}"))?
+                .len();
+            if bytes % width != 0 {
+                return Err("output: invalid native average length".into());
+            }
+            use std::io::Write;
+            let mut descriptor = output("policy.packed.json")?;
+            writeln!(descriptor, "{{\"format\":\"physical-average-native/1\",\"dtype\":\"{dtype}\",\"bits\":{store},\"slots\":{},\"bytes\":{bytes},\"order\":\"physical-average/2\",\"forcedCode\":1,\"normalization\":\"positive-sum-uniform-zero/1\"}}",bytes/width)
+                .and_then(|_| descriptor.flush()).map_err(|e| format!("output: {e}"))?;
+            println!("freeze_bytes={bytes} freeze_bits={store}");
+        } else {
+            solver
+                .write_average_v1(output("policy.f32")?)
+                .map_err(|e| format!("output: {e}"))?;
+        }
         println!("freeze_s={:.6}", freeze.elapsed().as_secs_f64());
     }
     Ok(())

@@ -1,0 +1,60 @@
+# CPU native-width and canonical frozen policy
+
+Status: **opt-in physical packed transport implemented; canonical storage is a research design, not a shipped archive codec.** The default CPU worker and S3 reader are unchanged. No convergence claim follows from a lossless freeze. Packed8 remains experimental.
+
+## What the current export stores
+
+In compact/bank.rs, Packed8 and Packed16 store unsigned average code q and a positive decision-wide FP32 scale s, independent of the signed regret bank. The per-hand policy is q_a / sum(q), with uniform fallback for zero sum; s cancels. FP32 training stores the raw average itself. compact/export.rs::Row::emit writes the integer code cast to FP32, not q*s; each u8/u16 value is exactly representable. Forced one-action rows export 1.0 although they do not use training cells. Blocked hands are omitted, not live but unreachable hands. Zero average codes must remain zero. Neither an average+scale file nor a Study is a resume checkpoint.
+
+### Native-width physical transport (implemented)
+
+- study-packed-v1 with --describe-packed-v1 is a separately negotiated opt-in; study-v2 and its old describe response are unchanged. study.candidate --native-export checks the pinned executable supports it; no fallback when explicitly requested and unsupported.
+- policy.packed serializes the same physical-order rows (flop postorder raw offsets; physical turns in deck order; river planes first, then turn planes per group; direct streets retain old order). policy.packed.json binds format physical-average-native/1, dtype (u8/u16le/f32le), bits, slots, bytes, physical-average/2 order, forced code=1 and positive-sum/uniform-zero normalization. This is a producer transport, private to one job.
+- PackedPhysicalPolicy authenticates raw bytes and descriptor, calculates logical legacy FP32 SHA in bounded 262,144-word chunks, then checks the exact raw and logical bytes consumed. Invalid descriptor, unknown format, incomplete/trailing or changed data fail before publication. Raw SHA and descriptor SHA are separate from logical policySha256. Cancellation is checked during bounded prehash. Conversion is only for a bounded current group, never a second entire physical FP32 spool.
+- Existing compact.source, compact.save_shared and compact.save_full consume the same physical FP32 group interface, preserve action order, blockers, EV/EQ/BR and S3 encoding/reader contract. Packed source metadata is provenance, not archive strategyEncoding. Compact/Standard retain existing lossy river encoding and residuals. Full preserves its original raw policy and replays river values. Persistent archive size is not expected to fall; a separately versioned direct lossless archive codec is a subsequent consumer option.
+- Preflight prices the actual native-width spool and descriptor, retains old dense evaluator and encoding budgets, reserves one additional packed/dense-group decode allowance. Rust exits before Python saving as before. nativeFreezeRead reports freeze time, source bytes, logical bytes, capture/decode time, packed read bytes and peak individual packed/decoded input arrays (not process RSS or a closed timing decomposition).
+
+## Exact size model
+
+Let h_p be the count of positive legal root combos for seat p. I_p(c) counts root combos containing c and I_p(t,r) is one if the unordered pair is in that seat's root range. For distinct legal cards h_p(t)=h_p-I_p(t); h_p(t,r)=h_p-I_p(t)-I_p(r)+I_p(t,r).
+
+For each template and seat, define A_F,p, A_T,b,p and A_R,b,j,p as the sum of action arities at non-forced decisions (flop; after flop history b; after turn history j under b). D_F,D_T,b,D_R,b,j count their rows. Use actual CPU representative turns T and rivers R(t) from plan::Board:
+
+    C = Σ_p A_F,p h_p
+      + Σ_b Σ_(t in T) Σ_p A_T,b,p h_p(t)
+      + Σ_b Σ_j Σ_(t in T) Σ_(r in R(t)) Σ_p A_R,b,j,p h_p(t,r)
+    D = D_F + Σ_b |T| D_T,b + Σ_b Σ_j Σ_(t in T) |R(t)| D_R,b,j
+    training bank bytes = 2*q*C + 8*D (q=1,2,4), excluding plan/workspace
+    canonical average only = q*C
+    canonical average + original average scale = q*C + 4*D
+
+For a turn start the root is the turn template and only river representatives remain. A river-start has only the root. Rows with zero legal hands still reserve scale entries; forced rows reserve no cells. Physical exported slots P use all physical ordered runouts and include forced k=1. Equivalently for a flop start, use aggregate physical action arities including forced and h_p (flop), 47*h_p (turn), 47*46*h_p (river): 49/48 public deals are not live hand counts. Native flop full_cells excludes forced rows (direct later-street census includes them); use exact spool size, not full_cells as universally equivalent. Native cells and decisions are C and D. Never divide P by four to estimate C. Physical packed transport costs q*P, plus descriptor, versus legacy 4*P.
+
+python -B -m research.cpu_freeze_census INPUT.frame [--full] computes those values by street without banks/training, and checks exact shape against native zero-round census, not quality or runtime.
+
+### CPU versus GPU maps
+
+CPU plan::allowed uses original positive weighted ranges exactly on both seats and transpositions preserving the set of public cards. Deals choose the first same-rank compatible representative in deck order; later river swaps must also fix turn. River hand order is strength sorted with source-order tie breaks; export::projection maps representative rows back to physical pair order via inverse river swap then inverse turn swap. Histories remain distinct even at equal pot. CPU does not merge private combo orbits within a represented board. GPU resident_layout.py::Orbits checks all permutations fixing each root card, and some GPU paths merge private hand orbits; device maps and pitches differ. Never reuse one backend's private indices as the other's source of truth. A paired-flop swap may preserve the CPU root set while failing GPU pointwise checks. A two-used-suits unpaired flop yields 36 represented turns and 1429 represented ordered river boards only when exact input ranges are invariant under the absent-suit swap; otherwise 49/2352.
+
+Synthetic FRAME fixture with one swap: P=249472, nonforced physical=209848, forced=39624, C=127672, D=17368. Native16 canonical average=255344 B versus physical packed=498944 and FP32=997888 B. Optional original scale plane costs 69472 B; shared u16 canonical-hand map=21564 B; canonical average+scale+handIDs=346380 B before directory and headers (not a measured archive).
+
+## Canonical next, direct archives after it
+
+1. Freeze a versioned source from the actual Rust plan (e.g. cpu-canonical-average/1): root exact hand IDs, representative turn/rivers and memberships, board-local hand order or root-index map, branch/bank boundaries, row/action recipe and native cell codes. Scales optional if preserving a more complete accumulator, not necessary for the old exposed policy. No re-quantization or narrowing of Packed16.
+2. Share maps by board and seat, not decision. A u16 original hand index per legal canonical lane costs 2*[sum h_p + sum_T h_p(t) + sum_T,R h_p(t,r)] bytes, plus representative memberships, swap codes and bank block offsets/hashes; or serialize validated parent lists. No per-physical-node giant mapping, no 1326-wide blocked padding. Authenticate actual source order, topology, range weights and descriptors to avoid changed tie-order reconstruction.
+3. Provider read_top and read_group(physical_turn) decode only one requested physical bank, with exact projection, arity/order and blockers. Existing compact.source common bank interface and Full encoder can consume identical floats; a new lossless archive writer could instead preserve canonical codes+maps directly and replay EV/EQ/action values. Old physical FP32/S3 archives need no modification. Validate canonical decode against old physical byte stream on the same frozen solver before changing archive contracts. Hash encoded bytes distinctly from logical identity; authenticate bounded chunks; cache by digest and exact position, not texture.
+4. Direct live stream without private spool requires distinct memory admission. Today Rust exits before save: peak=max(train, save). Retaining average while writing changes peak to max(train, retainedAverage+map+save+controller). Drop regrets/workers first; use bounded ordered backpressure/cancel and atomic publication. Disk-backed canonical source is a safe low-memory transition. Do not silently spill training banks, shrink the tree or change precision.
+
+## Traffic versus performance
+
+CPU has no GPU device-to-host transfer. Legacy Compact/Standard source does physical freeze write + full prehash read + full evaluation read (plus small root read; optional additional audit). Physical packed changes these spool bytes from about 12*P to 3*q*P, not evaluator/output traffic. Full originally writes 4*P and reads 4*P once while hashing; the authenticated opt-in source has a bounded raw+logical capture pass, so compare 8*P versus 3*q*P (no benefit for FP32). Raw/logical SHA and decode remain CPU work; evaluator/codec and FS cache may dominate. Freeze still visits P. Do not promise a 4x/2x speed or persistent archive reduction. Canonical source could remove alias writes and forced rows; direct lossless archive could remove another encoding, but requires independent end-to-end comparison.
+
+## Acceptance
+
+- COMPACT_CENSUS_EXE=<pinned worker> python -B -m unittest research.test_cpu_freeze_census -v compares ten native zero-round claims (symmetric/asymmetric/paired flop, turn, river), cells/rows/public reps/physical counts/bank bytes.
+- COMPACT_PACKED_EXE=<native opt-in build> python -B -m unittest study.test_frozen_policy -v compares actual native legacy/packed bytes in all three streets for 8/16/32, bounds source scan, verifies invalid/truncated/trailing/same-size corrupt/descriptor/cancel failure and same-geometry full physical arrays. One 87,248B physical sample: Packed8=21,812B and Packed16=43,624B. All 2,402 S3 blocks in each paired archive (all three modes), policy/EV/EQ/action planes and selected flop/turn/river summaries equal; provenance adds a few hundred bytes. Candidate CLI actual Compact/Full opt-in and reader verify are separate smoke proofs.
+- Promotion: clean native release and packaged product same-frozen-input tests; blocked/forced/all-in/deep action trees, both saved data and read API; interrupted output, duplicate/conflicting source ID, checksum corruption, cold reopen; no old full spool. Measure separate source read/hash/decode, eval, codec, write+fsync, actual peak RSS/commit/disk and end-to-end paired medium/large same-policy cases. No large sample was rerun; debug tiny timings are not performance claims.
+
+## Quality cadence integration
+
+The two opt-ins are orthogonal. Existing physical legacy fixed/no-target invocation remains the default. A pinned candidate can request adaptive checks with --quality-cadence adaptive-v1 --quality-max-gap N (positive --target required; interval <= N <= 1000), independently of --native-export. Their combination selects study-packed-v1 with the explicit adaptive-v1 and max-gap native arguments. The legacy describe responses are unchanged; the new transport and cadence handshakes are verified separately against one pinned executable. There is no silent fallback or precision change. The preflight records both explicit contracts, and only the opted-in adaptive receipt includes its validated qualityCadence metadata (actual final evaluated round, requested target, measured check count, stop envelope). The existing scoreSource/targetMet/solverTargetMet semantics remain independent of the transport. Native timing telemetry separates training steps, in-training quality checks and final evaluation. The separate test_cpu_packed_cadence gate compares all four transport/cadence combinations on the same tiny native river and checks actual quality/digest/reader values, including target and time stops and invalid settings. The memory fallback continues to budget the packed decode reserve.

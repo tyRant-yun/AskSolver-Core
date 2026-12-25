@@ -17,13 +17,14 @@ from tempfile import TemporaryDirectory
 from cuda.worker import game
 from . import blocks, compact, stream_eval, archive, audit_s3
 from .capacity import Budget, FORMAT, LIMITS
+from . import frozen_policy
 from .stream import _shapes
 
 PROTOCOL = "compact-study/2"
 MODE = "compact"
 MIB = 1 << 20
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ("study/parallel_full.py", "study/archive.py", "study/audit_s3.py", "study/capacity.py", "study/codec.py",
+SOURCES = ("study/frozen_policy.py", "study/parallel_full.py", "study/archive.py", "study/audit_s3.py", "study/capacity.py", "study/codec.py",
            "study/physical.py", "study/remaining.py", "study/replay.py", "study/policy_codec.hpp",
            "study/system_zstd.py", "study/candidate.py", "study/compact.py", "study/public_tree.py", "study/blocks.py",
            "study/stream.py", "study/stream_eval.py", "study/stream_eval.cpp", "study/model.py",
@@ -159,11 +160,18 @@ def shared_save_buffers(tree, trunk, bank, template, queue, index):
                 frontierBytes=frontier)
 
 
-def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
+def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1, native_export=False):
     """Estimate concurrent live buffers separately from the disk target."""
     trunk, bank = [4 * sum(math.prod(s) for s in shape) for shape in _shapes(tree)]
     raw = trunk + tree.groups*bank
-    spool = 4 * (tree.turn_cells + tree.river_cells)
+    physical_slots = tree.turn_cells + tree.river_cells
+    width = int(native["bits"])//8 if native_export else 4
+    spool = width * physical_slots
+    descriptor = frozen_policy.MAX_DESCRIPTOR if native_export else 0
+    # Reader temporarily holds one packed group beside the unchanged FP32
+    # evaluator input, plus a bounded source hash scan. Train and save remain
+    # distinct phases, with Rust released before Python consumes the spool.
+    native_decode = width*max(tree.units)+8*MIB if native_export else 0
     estimates = {k: archive.estimate(tree, k) for k in LIMITS}
     index = MIB
     persistent = estimates[mode]
@@ -197,7 +205,7 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
         room = min(int(native["budget"]), encode+1536*MIB)
         # Small banks measured slower with parallel worker overhead. Preserve
         # the established serial admission when two safe banks don't fit.
-        if threads >= 2 and bank >= 2*MIB and reserve+2*parallel_group_bytes <= room:
+        if threads >= 2 and bank >= 2*MIB and reserve+2*parallel_group_bytes+native_decode <= room:
             workers = 2
             encode = max(encode, reserve+workers*parallel_group_bytes)
     if not audit and mode == "full" and tree.groups == 49:
@@ -206,8 +214,12 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
         task = 12*tree.units[1] + 64*MIB
         reserve = template + 2*trunk + 1177*sum(tree.widths)*40
         room = min(int(native["budget"]), 1536*MIB)
-        workers = min(threads, 8, max(1, (room-reserve)//task))
+        workers = min(threads, 8, max(1, (room-reserve-native_decode)//task))
         encode = reserve + workers*task
+    encode += native_decode
+    serial_save_bytes += native_decode
+    if audit:
+        audit_bytes += native_decode
     # Fresh root readback reconstructs geometry and can inflate a lossless
     # root block. Reader cache plus compressed+decoded copies are live here.
     reopen = template + 32*MIB + index*12 + 3*trunk
@@ -219,7 +231,7 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
     host = 96*MIB
     peak = max(train + max(replay, restore) + host, encode, audit_bytes, reopen)
     available = int(native["budget"])
-    need_disk = spool + persistent
+    need_disk = spool + descriptor + persistent
 
     def entry(need, have):
         return dict(required=need, available=have, deficit=max(0, need-have))
@@ -238,6 +250,8 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
                 controllerBytes=host, evaluationBytes=evaluate, encoderQueueBytes=queue,
                 reopenBytes=reopen, templateBytes=template, indexBound=index, spoolBytes=spool,
                 temporaryPeakBytes=need_disk, planeBytes=raw, largestBankBytes=max(trunk, bank), archiveEstimate=persistent,
+                **(dict(sourceSpoolEncoding=frozen_policy.FORMAT, nativeSpoolDecodeBytes=native_decode,
+                        nativeSpoolDescriptorBytes=descriptor) if native_export else {}),
                 physicalActionSlots=tree.turn_cells+tree.river_cells, nodes=tree.nodes,
                 publicDecisions=sum(mult * sum(n.kind == "d" for n in nodes)
                                     for mult, nodes in ((1, tree.trunk), (tree.groups, tree.group))),
@@ -270,7 +284,7 @@ def available():
 def recheck(quote, room, free_disk, phase):
     remaining = quote["archiveEstimate"]
     if phase == "train":
-        remaining += quote["spoolBytes"]
+        remaining += quote["spoolBytes"] + quote.get("nativeSpoolDescriptorBytes",0)
     if free_disk < remaining:
         raise Failure("disk")
     if room < quote["checks"]["memory"]["required"] and phase == "train":
@@ -280,9 +294,11 @@ def recheck(quote, room, free_disk, phase):
 
 
 def worker(args, frame, folder, rounds, emit):
-    cmd = [args.exe, "study-v2", str(args.bits), str(args.threads), str(rounds),
+    cmd = [args.exe, "study-packed-v1" if getattr(args,"native_export",False) else "study-v2", str(args.bits), str(args.threads), str(rounds),
            args.memory, args.symmetry, str(args.time_ms), str(args.target),
            str(args.interval), "1" if args.audit else "0"]
+    if getattr(args, "quality_cadence", "fixed-target") == "adaptive-v1":
+        cmd.extend(("adaptive-v1", str(args.quality_max_gap)))
     native = {}
     stats = {}
     with subprocess.Popen(cmd, cwd=folder, stdin=subprocess.PIPE,
@@ -349,9 +365,12 @@ def plan(args, frame, folder, emit):
     if tree.nodes != int(native["nodes"]) or g.widths != [int(native[k]) for k in ("oop", "ip")]:
         raise Failure("topology")
     result = capacity(tree, native, shutil.disk_usage(folder).free, args.archive_bytes, args.mode,
-                      audit=args.audit, threads=args.threads)
+                      audit=args.audit, threads=args.threads, native_export=getattr(args,"native_export",False))
     result.update(startStreet=game.STREETS[len(g.board)-3], hands=g.widths,
                   activeThreads=1 if len(g.board) == 5 else args.threads)
+    if getattr(args, "quality_cadence", "fixed-target") == "adaptive-v1":
+        result["qualityCadence"] = dict(profile="adaptive-v1", interval=args.interval,
+                                       maxGap=args.quality_max_gap, targetCbb=args.target)
     witness_bytes = sum(p.stat().st_size for p in folder.iterdir() if p.is_file())
     budget = replace(args.budget, library_bytes=args.library_bytes + witness_bytes)
     result["library"] = budget.plan(args.output, args.mode, result["archiveEstimate"])
@@ -373,6 +392,28 @@ def plan(args, frame, folder, emit):
 def run(args, frame, emit):
     # The desktop adapter constructs a SimpleNamespace without CLI defaults.
     args.audit = getattr(args, "audit", False)
+    args.native_export = getattr(args, "native_export", False)
+    args.quality_cadence = getattr(args, "quality_cadence", "fixed-target")
+    args.quality_max_gap = getattr(args, "quality_max_gap", None)
+    if args.quality_cadence == "adaptive-v1":
+        if (not 0 < args.target <= 1000000 or type(args.quality_max_gap) is not int
+                or not args.interval <= args.quality_max_gap <= 1000):
+            raise Failure("quality-cadence-arguments")
+        try:
+            cadence = subprocess.check_output([args.exe, "--describe-cadence"], timeout=10).decode().strip()
+        except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+            raise Failure("quality-cadence-handshake") from exc
+        if cadence != "compact-quality-cadence/1 profiles=no-target,fixed-target,adaptive-v1 adaptive-max-gap=1000":
+            raise Failure("quality-cadence-handshake")
+    elif args.quality_cadence != "fixed-target" or args.quality_max_gap is not None:
+        raise Failure("quality-cadence-arguments")
+    if args.native_export:
+        try:
+            info = subprocess.check_output([args.exe,"--describe-packed-v1"], timeout=10).decode().strip()
+        except (OSError,subprocess.SubprocessError,UnicodeError) as exc:
+            raise Failure("packed-handshake") from exc
+        if info != f"compact-study-packed/1 source={args.source} average={frozen_policy.FORMAT} rounds=1000 bits=8,16,32 streets=3,4,5":
+            raise Failure("packed-handshake")
     if len(frame) > 256*1024:
         raise Failure("input-size")
     if frame.startswith(b"riverline-current/2\n"):
@@ -421,13 +462,23 @@ def run(args, frame, emit):
         refresh("train")
         _, stats = worker(args, frame, folder, args.rounds, emit)
         args.native_timings = {key: float(stats[key]) for key in
-                               ("prepare_s", "train_s", "checks_s", "audit_s", "replay_and_final_s", "freeze_s")
+                               ("prepare_s", "train_s", "checks_s", "audit_s", "replay_and_final_s", "freeze_s",
+                                "step_s", "final_quality_s")
                                if key in stats and math.isfinite(float(stats[key]))}
         args.save_timings = {}
         emit(stage="evaluate")
         if digest(folder / "topology.tsv") != quote["topologySha256"]:
             raise Failure("topology")
-        if (folder / "policy.f32").stat().st_size != quote["spoolBytes"]:
+        if args.native_export:
+            try:
+                packed = frozen_policy.PackedPhysicalPolicy(folder, quote["physicalActionSlots"], args.bits)
+            except (ValueError,OSError) as exc:
+                raise Failure("policy-length") from exc
+            if (packed.metadata["bytes"] != quote["spoolBytes"] or (folder/"policy.f32").exists()
+                    or stats.get("freeze_bytes") != str(quote["spoolBytes"])
+                    or stats.get("freeze_bits") != str(args.bits)):
+                raise Failure("policy-length")
+        elif (folder / "policy.f32").stat().st_size != quote["spoolBytes"]:
             raise Failure("policy-length")
         refresh("save")
         provenance = dict(sourceCommit=args.source, candidateSha256=args.pin,
@@ -442,6 +493,27 @@ def run(args, frame, emit):
                           halfCbb=float(stats["half_cbb"]), symmetry=args.symmetry,
                           targetMet=args.target > 0 and float(stats["half_cbb"]) <= args.target,
                           solverTargetMet=stats["target_met"] == "true")
+        if args.native_export:
+            provenance["policySourceEncoding"] = frozen_policy.FORMAT
+        if args.quality_cadence == "adaptive-v1":
+            try:
+                if (stats["quality_profile"] != args.quality_cadence
+                        or int(stats["quality_interval"]) != args.interval
+                        or int(stats["quality_max_gap"]) != args.quality_max_gap
+                        or float(stats["quality_target_cbb"]) != args.target
+                        or int(stats["quality_time_ms"]) != args.time_ms
+                        or int(stats["final_checked_round"]) != provenance["rounds"]
+                        or not 1 <= int(stats["quality_checks"]) <= provenance["rounds"]
+                        or stats["final_quality_reused"] not in ("true", "false")):
+                    raise ValueError("adaptive cadence receipt mismatch")
+                provenance["qualityCadence"] = dict(
+                    profile="adaptive-v1", interval=args.interval,
+                    maxGap=args.quality_max_gap, targetCbb=args.target,
+                    timeMs=args.time_ms, checks=int(stats["quality_checks"]),
+                    finalCheckedRound=int(stats["final_checked_round"]),
+                    finalReused=stats["final_quality_reused"] == "true")
+            except (KeyError, ValueError, TypeError) as exc:
+                raise Failure("quality-cadence-receipt") from exc
         checks = dict(audited=args.audit, quality=None, maxRootErrorCbb=None)
 
         def verify(path, digest):
@@ -449,7 +521,18 @@ def run(args, frame, emit):
                 emit(stage="publish")
                 return
             emit(stage="verify")
-            with compact.source(frame, folder, provenance) as inputs:
+            audit_provenance = provenance
+            if args.native_export:
+                # Rebind the independent replay to the exact source captured
+                # by the writer; don't silently accept a changed private spool.
+                from .store import open_study
+                with open_study(path, digest) as published_candidate:
+                    frozen = published_candidate.meta["provenance"]
+                    pins = {k:frozen[k] for k in ("policySha256", "nativePolicySha256",
+                            "nativePolicyDescriptorSha256", "nativePolicy")}
+                audit_provenance = dict(provenance, **pins)
+            with compact.source(frame, folder, audit_provenance,
+                                cancel=lambda: bool(args.cancel_file and args.cancel_file.exists())) as inputs:
                 checks["provenance"] = inputs[2]["provenance"]
                 quality = audit_s3.audit_inputs(inputs, [(path, digest)],
                                                lambda group: emit(stage="replay", bank=group))
@@ -490,6 +573,8 @@ def run(args, frame, emit):
         receipt.update(checks)
         receipt.setdefault("saveTimings", {}).update(args.save_timings)
         receipt["nativeTimings"] = args.native_timings
+        if args.native_export:
+            receipt["nativeFreezeRead"]["freezeSeconds"] = float(stats["freeze_s"])
         emit(stage="saved", result=receipt)
 
 
@@ -511,9 +596,13 @@ def main():
     p.add_argument("--symmetry", choices=["iso", "full"], default="iso")
     p.add_argument("--target", type=float, default=0.)
     p.add_argument("--interval", type=int, default=10)
+    p.add_argument("--quality-cadence", choices=("fixed-target","adaptive-v1"), default="fixed-target")
+    p.add_argument("--quality-max-gap", type=int, help="required for adaptive-v1")
     p.add_argument("--time-ms", type=int, default=0)
     p.add_argument("--cancel-file", type=Path)
     p.add_argument("--mode", default=MODE)
+    p.add_argument("--native-export", action="store_true",
+                   help="opt-in native-width physical average transport; archives retain existing modes")
     p.add_argument("--audit", action="store_true",
                    help="run independent physical and decoded-policy checks before publication")
     args = p.parse_args()
