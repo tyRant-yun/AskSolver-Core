@@ -6,7 +6,7 @@ The reader authenticates a pinned manifest and only the chunks it actually uses.
 """
 from collections import OrderedDict
 from hashlib import sha256
-from math import fsum
+from math import fsum, isfinite
 from itertools import islice
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -132,6 +132,8 @@ def requirements(physical, train, chunk_bytes=CHUNK_BYTES):
                 rawReadbackBytes=avg, representativeBanks=len(specs)-1,
                 largestPullBytes=max(x[2] for x in specs),
                 chunkCount=chunks,
+                reopenEstimateBytes=128*(1<<20)+1024*(len(physical.trunk)+len(physical.group))+
+                    physical.map_bytes+train.map_bytes+3*MANIFEST_LIMIT+MAX_CACHE_BYTES+4*CHUNK_BYTES,
                 incrementalHostBytes=max(x[2] for x in specs)+4*CHUNK_BYTES+len(e6m9._table())*4+chunks*512+3*MANIFEST_LIMIT,
                 diskUpperBytes=avg+len(MAGIC)+MANIFEST_LIMIT+FOOTER)
 
@@ -151,8 +153,19 @@ def _validate(data, encoding, cells, rounds):
           "invalid native average")
 
 
+def checkpoint_quality(value):
+    if value is None:return None
+    exact(value,("basis","halfPct","targetHalfPct","targetMet","stopReason"))
+    score,target=value["halfPct"],value["targetHalfPct"]
+    check(value["basis"]=="gpu-checkpoint" and (score is None or (type(score) in (int,float) and isfinite(score) and score>=0)) and
+          (target is None or (type(target) in (int,float) and isfinite(target) and 0<target<=100)),"invalid checkpoint quality")
+    met=None if target is None else score is not None and score<=target
+    check(value["targetMet"] is met and value["stopReason"]==("gpu-checkpoint-target" if met else "iteration-limit"),
+          "inconsistent checkpoint quality")
+    return value
+
 def write(path, frame, game, physical, train, pull, *, rounds, build_sha256, poll=lambda: None,
-          max_bytes=None, chunk_bytes=CHUNK_BYTES, expected_mapping_sha256=None):
+          max_bytes=None, chunk_bytes=CHUNK_BYTES, expected_mapping_sha256=None, checkpoint=None, progress=None):
     """Freeze one immutable representative bank at a time, with ordered chunks.
 
     The pull callback is invoked exactly once per bank (including FP32 flop),
@@ -183,7 +196,7 @@ def write(path, frame, game, physical, train, pull, *, rounds, build_sha256, pol
         check(mapping_digest(game,*_rebuild(game,info))==actual_mapping,"native mapping is not reconstructible")
     manifest = dict(format=FORMAT, producer=PRODUCER, algorithm=e6m9.ALGORITHM,
         input=frame.decode("utf-8"), inputSha256=sha256(frame).hexdigest(), buildSha256=build_sha256,
-        rounds=rounds, mapping=MAPPING, mappingImplementationSha256=mapping_implementation(),
+        rounds=rounds, sourceQuality=checkpoint_quality(checkpoint), mapping=MAPPING, mappingImplementationSha256=mapping_implementation(),
         mappingSha256=actual_mapping, trainingLayout=info,
         publicNodes=physical.nodes, handCounts=list(game.widths), chunkBytes=chunk_bytes,
         nativeAverageBytes=plan["nativeAverageBytes"], physicalAverageBytes=plan["physicalAverageBytes"], banks=[])
@@ -223,6 +236,7 @@ def write(path, frame, game, physical, train, pull, *, rounds, build_sha256, pol
                     chunks[j]["sha256"]=sha256(data).hexdigest()
                     del data
                 del raw
+                if progress is not None:progress(k+1,len(specs))
             check(actual == plan["rawReadbackBytes"], "wrong readback count")
             body = _json(manifest)
             check(len(body)==manifest_size,"native manifest size changed")
@@ -282,7 +296,7 @@ class NativePolicy:
         check(sha256(raw).digest() == pin and pin.hex()==expected,"unexpected native manifest")
         m = loads(raw.decode("utf-8"))
         exact(m,("format","producer","algorithm","input","inputSha256","buildSha256","rounds","mapping",
-                 "mappingImplementationSha256","mappingSha256","trainingLayout","publicNodes","handCounts",
+                 "mappingImplementationSha256","mappingSha256","trainingLayout","publicNodes","handCounts","sourceQuality",
                  "chunkBytes","nativeAverageBytes","physicalAverageBytes","banks"))
         check(m["format"]==FORMAT and m["producer"]==PRODUCER and m["algorithm"]==e6m9.ALGORITHM and
               m["mapping"]==MAPPING and m["mappingImplementationSha256"]==mapping_implementation(),"unsupported native mapping implementation")
@@ -290,6 +304,7 @@ class NativePolicy:
               isinstance(m["input"],str) and len(m["input"].encode())<=512*1024 and
               sha256(m["input"].encode()).hexdigest()==m["inputSha256"],"invalid native source identity")
         check(type(m["rounds"]) is int and 1<=m["rounds"]<=round_limit(0,True),"invalid native rounds")
+        checkpoint_quality(m["sourceQuality"])
         chunk_bytes=m["chunkBytes"]
         check(type(chunk_bytes) is int and 4<=chunk_bytes<=CHUNK_BYTES and not chunk_bytes%4,"invalid native chunk size")
         game=Game(loads(m["input"]))
