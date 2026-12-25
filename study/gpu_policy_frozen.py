@@ -71,9 +71,9 @@ def requirements(physical, train, *, workers=1, level=1, queue_bytes=policy_arch
     # additional scatter/codec scratch; no whole-tree FP32 spool or value planes.
     host = (plan["reopenEstimateBytes"] + plan["largestPullBytes"] +
             3*physical_bank + codec_queue + 64*MIB)
-    return dict(profile=POLICY, archiveEstimateBytes=estimate,
+    return dict(profile=POLICY, mode="compact", archiveEstimateBytes=estimate,
                 nativeStagingUpperBytes=plan["diskUpperBytes"],
-                estimatedTemporaryPeakBytes=plan["diskUpperBytes"]+estimate,
+                estimatedTemporaryPeakBytes=plan["diskUpperBytes"]+estimate+64*1024,
                 physicalPolicyBytes=expected, largestPhysicalBankBytes=physical_bank,
                 largestNativeBankBytes=plan["largestPullBytes"],
                 reopenHostEstimateBytes=host, encoderWorkers=workers,
@@ -91,10 +91,17 @@ def encoder_identity():
     return sha256(b"".join(sha256(path.read_bytes()).digest() for path in paths)).hexdigest()
 
 
+def check_host(plan, host_room):
+    _check(type(host_room) is int and host_room >= 0 and
+           plan["reopenHostEstimateBytes"] <= host_room - 768*MIB,
+           "insufficient host RAM or commit for native policy encoding")
+
+
 def save_native_policy(path, native_manifest_sha, output, *, source_commit, expected,
                        budget=Budget(), cancel=None, poll=lambda:None, progress=None,
                        host_room=None, audit=False, workers=1, level=1,
-                       queue_bytes=policy_archive.DEFAULT_QUEUE_BYTES, verify_chunks=False):
+                       queue_bytes=policy_archive.DEFAULT_QUEUE_BYTES, verify_chunks=False,
+                       uncertain_recovery=False, source_verified=None):
     """Authenticate the pinned producer, convert one group, write the existing
     lossless physical policy chunks, verify the root, then publish atomically.
     Source retirement remains with the actual producer/handoff lifecycle.
@@ -111,14 +118,13 @@ def save_native_policy(path, native_manifest_sha, output, *, source_commit, expe
         if cancel is not None and cancel():
             raise InterruptedError("native policy cancelled")
 
+    _check(type(uncertain_recovery) is bool, "invalid native policy recovery boundary")
     checked()
     with native.NativePolicy(path, native_manifest_sha) as db:
         plan = requirements(db.physical,db.train,workers=workers,level=level,
                             queue_bytes=queue_bytes,verify_chunks=verify_chunks)
         if host_room is not None:
-            _check(type(host_room) is int and host_room >= 0 and
-                   plan["reopenHostEstimateBytes"] <= host_room - 768*MIB,
-                   "insufficient host RAM or commit for native policy encoding")
+            check_host(plan,host_room)
         m = db.meta
         for key in ("inputSha256","buildSha256","rounds","sourceQuality","mappingSha256",
                     "publicNodes","nativeAverageBytes"):
@@ -154,6 +160,8 @@ def save_native_policy(path, native_manifest_sha, output, *, source_commit, expe
         def finalize(policy_digest):
             decoded.update(chunks.finish())
             _check(policy_digest == decoded["physicalPolicySha256"], "native logical policy hash mismatch")
+            if source_verified is not None:
+                source_verified()
             provenance.update(bind_consumed_policy(receipt,policy_digest,decoded["physicalBytes"]),
                               policySha256=policy_digest,physicalBankSha256=decoded["physicalBankSha256"])
             # sourceKind names the logical resident physical policy, not the
@@ -176,18 +184,19 @@ def save_native_policy(path, native_manifest_sha, output, *, source_commit, expe
                 root = reopened.policy_summary([])
                 _check(root["gameId"] == meta["gameId"] and root["ev"] == [None,None] and
                        root["eq"] == [None,None], "invalid strategy-only root readback")
-                if audit:
+                if audit or uncertain_recovery:
                     _check(reopened.verify(checked,workers=workers,queue_bytes=queue_bytes),
                            "native policy full byte readback failed")
                 actual = dict(profile=POLICY,mode="compact",layout=policy_archive.LAYOUT,
                               strategyEncoding=reopened.meta["strategyEncoding"],
                               valueCoverage=target_expectation(POLICY,"gpu","flop")["valueCoverage"],
                               frozenSourceSha256=p["frozenSourceSha256"],physicalPolicySha256=p["policySha256"],
-                              verification=dict(byteScope="full-readback" if audit else "writer-index",
+                              verification=dict(byteScope="full-readback" if audit or uncertain_recovery else "writer-index",
                                                 numericAudit="not-independent",rootReadback=True,indexedOnAccess=True))
                 witness.update(verify_target_facets(intent,actual,receipt,start_street="flop",
                                                     consumed_policy_sha256=decoded["physicalPolicySha256"],
-                                                    consumed_policy_bytes=decoded["physicalBytes"]))
+                                                    consumed_policy_bytes=decoded["physicalBytes"],
+                                                    trust_boundary="uncertain-recovery" if uncertain_recovery else "fresh"))
             db._check_identity()
             checked()
 
@@ -199,12 +208,108 @@ def save_native_policy(path, native_manifest_sha, output, *, source_commit, expe
         result["writerVerification"].update(sourceBankShaAuthenticated=True,
                                              frozenRawAndLogicalAuthenticated=True)
         result.update(mode="compact",pipeline=PRODUCER,requestedProfile=POLICY,actualProfile=POLICY,
-                      nodes=m["publicNodes"],handCounts=m["handCounts"],frozenSource=receipt,frozenSourceSha256=receipt_sha256(receipt),
+                      nodes=m["publicNodes"],handCounts=m["handCounts"],requestedMode="compact",actualMode="compact",frozenSource=receipt,frozenSourceSha256=receipt_sha256(receipt),
                       targetIntent=intent,targetWitness=witness,plan=plan,
                       physicalBankSha256=decoded["physicalBankSha256"],physicalPolicySha256=decoded["physicalPolicySha256"],
                       logicalPolicyBytesConsumed=decoded["physicalBytes"],nativeSourceRetention="retained",
                       nativeSourceVerified=True,archiveSampledReadback=True,
-                      archiveByteVerified=bool(audit),archiveSemanticVerified=False,
+                      archiveByteVerified=bool(audit or uncertain_recovery),archiveSemanticVerified=False,quality="not-evaluated",
+                      sourceQuality=quality,
                       nativeReadBytes=db.bytesRead,maxPhysicalBankBytes=decoded["maxPhysicalBankBytes"],
                       maxNativeBankBytes=decoded["maxNativeBankBytes"])
         return result
+
+LEASE_FORMAT = "asksolver-gpu-native-policy-recovery/1"
+LEASE_LIMIT = 64*1024
+
+
+def seal_policy_lease(path, receipt, *, source_commit, plan, audit=False):
+    """Called only after GPU context teardown. The source is owned until catalog ack."""
+    import os, re, json
+    from tempfile import NamedTemporaryFile
+    from stat import S_ISREG
+    path = Path(path)
+    st = path.lstat()
+    _check(S_ISREG(st.st_mode) and not path.is_symlink() and path.suffix==".native" and
+           st.st_size == receipt["archiveBytes"], "wrong frozen policy lease source")
+    _check(isinstance(source_commit,str) and re.fullmatch(r"[0-9a-f]{40}",source_commit),
+           "missing Core source pin")
+    _check(plan["profile"] == POLICY and plan["mode"] == "compact" and
+           plan["physicalPolicyBytes"] == receipt["physicalAverageBytes"], "native policy lease plan mismatch")
+    # Store writer profile and exact encoder, never reuse a valued lease.
+    lease = dict(format=LEASE_FORMAT,nativeFile=path.name,nativeReceipt=receipt,
+                 sourceCommit=source_commit,requestedProfile=POLICY,targetIntent=target_intent(POLICY,byte_audit=audit),
+                 contextVerified=True,writerIndexVerified=True,archiveByteVerified=False,
+                 studyPlan=plan,encoderSha256=encoder_identity())
+    raw = json.dumps(lease,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+    _check(len(raw) <= LEASE_LIMIT,"native policy lease exceeds capacity")
+    dest = path.with_suffix(".native.receipt.json")
+    _check(not os.path.lexists(dest),"native policy lease already exists")
+    tmp = None
+    try:
+        with NamedTemporaryFile(dir=path.parent,prefix=".native-policy-lease-",suffix=".partial",delete=False) as fp:
+            tmp=Path(fp.name)
+            _check(fp.write(raw)==len(raw),"short native policy lease write")
+            fp.flush();os.fsync(fp.fileno())
+        if os.name=="nt":
+            tmp.rename(dest)
+        else:
+            os.link(tmp,dest)
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+    return dict(leasePath=str(dest),leaseSha256=sha256(raw).hexdigest(),leaseBytes=len(raw))
+
+
+def resume_native_policy(lease_path, lease_sha, output, *, budget=Budget(),cancel=None,poll=lambda:None,
+                         progress=None,host_room=None):
+    """Retry authenticated source through the same policy target without training.
+
+    Independent full output readback is mandatory under an uncertain recovery
+    boundary; every native chunk is authenticated during the writer traversal,
+    not by running a duplicate source scan. Caller retains source and lease.
+    """
+    import json
+    from stat import S_ISREG
+    lease_path,output=Path(lease_path),Path(output)
+    st=lease_path.lstat()
+    _check(S_ISREG(st.st_mode) and not lease_path.is_symlink() and 0<st.st_size<=LEASE_LIMIT,
+           "invalid native policy recovery lease")
+    raw=lease_path.read_bytes()
+    _check(len(raw)==st.st_size and sha256(raw).hexdigest()==lease_sha,"unexpected native policy recovery lease")
+    lease=json.loads(raw)
+    names={"format","nativeFile","nativeReceipt","sourceCommit","requestedProfile","targetIntent",
+           "contextVerified","writerIndexVerified","archiveByteVerified","studyPlan","encoderSha256"}
+    _check(type(lease) is dict and set(lease)==names and lease["format"]==LEASE_FORMAT and
+           lease["requestedProfile"]==POLICY and lease["contextVerified"] is True and
+           lease["writerIndexVerified"] is True and lease["archiveByteVerified"] is False,
+           "incompatible native policy recovery lease")
+    intent=lease["targetIntent"]
+    _check(intent==target_intent(POLICY,byte_audit=intent["audit"]=="independent-full"),
+           "native policy recovery target changed")
+    basename=lease["nativeFile"]
+    _check(type(basename) is str and Path(basename).name==basename and "/" not in basename and "\\" not in basename
+           and basename.endswith(".native"),"unsafe native policy recovery path")
+    source=lease_path.parent/basename
+    _check(lease_path==source.with_suffix(".native.receipt.json") and output.parent.resolve()==source.parent.resolve(),
+           "native policy recovery outside its library")
+    receipt=lease["nativeReceipt"]
+    st=source.lstat()
+    _check(S_ISREG(st.st_mode) and not source.is_symlink() and st.st_size==receipt["archiveBytes"],
+           "native policy recovery source extent changed")
+    poll()
+    if cancel is not None and cancel():
+        raise InterruptedError("native policy recovery cancelled")
+    _check(encoder_identity()==lease["encoderSha256"],"native policy recovery encoder changed")
+    if host_room is not None:
+        check_host(lease["studyPlan"],host_room)
+    _,_,native=gpu_frozen._gpu()
+    with native.NativePolicy(source,receipt["manifestSha256"]) as db:
+        workers=lease["studyPlan"]["encoderWorkers"]
+        _check(requirements(db.physical,db.train,workers=workers)==lease["studyPlan"],"native policy recovery geometry changed")
+    result=save_native_policy(source,receipt["manifestSha256"],output,source_commit=lease["sourceCommit"],expected=receipt,
+        budget=budget,cancel=cancel,poll=poll,progress=progress,audit=intent["audit"]=="independent-full",
+        host_room=host_room,uncertain_recovery=True,workers=workers)
+    result.update(recoveredFrozenSource=True,sourceRetained=True,retainedNativeSourcePath=str(source),
+                  retainedLeasePath=str(lease_path),leaseSha256=lease_sha)
+    return result
