@@ -1,0 +1,94 @@
+[
+  {
+    "widths": [
+      20,
+      24
+    ],
+    "publicNodes": 90610,
+    "archiveBytes": 1365034,
+    "manifestSha256": "73461b192686b7ce11d4ac08a46447762c18dab7ac916193121334729eb83cfd",
+    "freshProcessSeconds": {
+      "base": [
+        0.484261,
+        0.497487,
+        0.557661,
+        0.564775,
+        0.805276
+      ],
+      "candidate": [
+        0.357575,
+        0.357774,
+        0.388574,
+        0.416945,
+        0.600614
+      ]
+    },
+    "medianSeconds": {
+      "base": 0.557661,
+      "candidate": 0.388574
+    },
+    "result": {
+      "ev": [
+        0.1581677076639082,
+        -0.15816770766390825
+      ],
+      "br": [
+        0.9043980970526981,
+        1.0305863273009859
+      ],
+      "nashConv": 1.934984424353684,
+      "units": "centred-bb"
+    },
+    "verification": {
+      "verified": true,
+      "storage": "riverline-study/3",
+      "verification": "physical-decode"
+    }
+  },
+  {
+    "widths": [
+      80,
+      96
+    ],
+    "publicNodes": 90610,
+    "archiveBytes": 4382586,
+    "manifestSha256": "fd7094eed3caec269208b932dd1a3cb372356945aa9a659b2bfd583f90065e42",
+    "freshProcessSeconds": {
+      "base": [
+        1.151836,
+        1.317465,
+        1.100809,
+        1.194759,
+        1.13669
+      ],
+      "candidate": [
+        0.897228,
+        0.958157,
+        0.917864,
+        0.822185,
+        0.886922
+      ]
+    },
+    "medianSeconds": {
+      "base": 1.151836,
+      "candidate": 0.897228
+    },
+    "result": {
+      "ev": [
+        0.09276064727988881,
+        -0.09276064727988886
+      ],
+      "br": [
+        0.9069417951553789,
+        1.052647343291589
+      ],
+      "nashConv": 1.959589138446968,
+      "units": "centred-bb"
+    },
+    "verification": {
+      "verified": true,
+      "storage": "riverline-study/3",
+      "verification": "physical-decode"
+    }
+  }
+]

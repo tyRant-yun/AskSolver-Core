@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文** · [项目首页](../README.zh-CN.md)
 
+[Full 解库回读](full_readback/README.md)：区分字节校验、语义回放与策略质量计算，并给出配对数据和分层批量预检方案。
+
 [P1 · 翻牌首注双金额](flop_pair/README.md)研究按牌面重新寻找 IP 两个下注额的成本与价值，复核两条搜索实际试过的每个金额对。
 
 ## 发布三街基准

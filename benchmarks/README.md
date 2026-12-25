@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Project home](../README.md)
 
+[Full archive readback](full_readback/README.md) separates checksum, semantic replay and policy-quality costs, with paired reader evidence and a stratified batch pilot.
+
 [P1 · Discovering two flop sizes](flop_pair/README.md) studies the cost of adapting IP's first bet to the board and audits all pairs the two search routes tried.
 
 ## Published three-street benchmark

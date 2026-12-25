@@ -1,0 +1,30 @@
+{
+  "archiveBytes": 18141883,
+  "syntheticBlockBytes": 16777216,
+  "manifestSha256": "408f37cf8dde5854942e212775c3123e3e63b7d6cbae43f33b38a5f4f2f0497f",
+  "structuralOnly": true,
+  "runs": {
+    "base": {
+      "seconds": [
+        0.018012,
+        0.017764,
+        0.018434,
+        0.018689,
+        0.018189
+      ],
+      "peakPythonBytes": 16784116,
+      "medianSeconds": 0.018189
+    },
+    "candidate": {
+      "seconds": [
+        0.01598,
+        0.016555,
+        0.015984,
+        0.01573,
+        0.015901
+      ],
+      "peakPythonBytes": 1061947,
+      "medianSeconds": 0.01598
+    }
+  }
+}

@@ -17,7 +17,7 @@ def quality(db, progress=None, cancel=None):
                     break
                 if cancel and cancel():
                     raise InterruptedError("evaluation cancelled")
-                policy[slots] = blocks._block(group, river)[0]
+                policy[slots] = blocks.policy_for_quality(group, river, layout)
             for best, replay in enumerate(runs):
                 replay.run(layout, group, policy, best=best)
             if progress:
