@@ -135,11 +135,14 @@ suit permutation census must match native nodes, row widths, canonical
 decisions/cells, physical nonforced cells, and representative counts. The
 rank-entry/parent/alias fields are payload byte counts, not allocator/RSS
 measurements, and are included within the conservative native workspace
-allowance. Physical frozen policy bytes count forced rows and expanded
+allowance. Logical physical FP32 policy bytes count forced rows and expanded
 aliases regardless of precision; they must not be substituted for native
-canonical banks. All three precisions use exactly the same snapshot budget;
-per-mode end-to-end figures reuse the existing Study capacity model (including
-save/reopen and an optional full physical audit). They are planning estimates,
+canonical banks. Legacy physical FP32 and opt-in packed physical freeze receive
+separate per-mode spool/temporary/peak quotes, with packed descriptor and
+decode space included. The packed transport from 8/16/32-bit banks changes no
+training resident byte count. All three precisions use the same snapshot
+budget; phase estimates reuse the existing Study capacity model (including
+save/reopen and the optional legacy full physical audit). They are planning estimates,
 not successful solve or save benchmarks. The script does not check the
 library's aggregate quota or hold a future reservation. Recheck on real
 admission. Optional expected public-node and frozen-byte values are explicit

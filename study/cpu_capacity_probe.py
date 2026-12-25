@@ -190,14 +190,22 @@ def audit(frame, native, symmetry, threads, disk_bytes):
         banks = cells*per_pair + rows*8
         quote_native = dict(native, bits=bits, banks=banks, required=banks+workspace)
         estimates = {}
+        packed_estimates = {}
         for mode in ("compact", "standard", "full"):
-            quote = candidate.capacity(tree, quote_native, disk_bytes, None, mode,
-                                       audit=False, threads=threads)
-            estimates[mode] = {
-                k: quote[k] for k in ("canTrain", "canComplete", "blocked", "peakBytes",
-                                      "trainBytes", "saveBytes", "controllerBytes", "reopenBytes",
-                                      "archiveEstimate", "temporaryPeakBytes", "encoderWorkers")
-            }
+            for packed, collection in ((False, estimates), (True, packed_estimates)):
+                quote = candidate.capacity(tree, quote_native, disk_bytes, None, mode,
+                                           audit=False, threads=threads, native_export=packed)
+                collection[mode] = {
+                    k: quote[k] for k in ("canTrain", "canComplete", "blocked", "peakBytes",
+                                          "trainBytes", "saveBytes", "controllerBytes", "reopenBytes",
+                                          "archiveEstimate", "temporaryPeakBytes", "encoderWorkers",
+                                          "spoolBytes")
+                }
+                if packed:
+                    for k in ("nativeSpoolDecodeBytes", "nativeSpoolDescriptorBytes", "sourceSpoolEncoding"):
+                        collection[mode][k] = quote[k]
+                    if quote["spoolBytes"] != (bits//8)*(spool//4):
+                        raise ValueError("unexpected packed freeze transport size")
         # Independent FP64 physical audit is a separate optional allocation.
         replay = tree.nodes*256 + (192 << 20)
         audited = candidate.capacity(tree, dict(quote_native, replay=replay),
@@ -205,12 +213,14 @@ def audit(frame, native, symmetry, threads, disk_bytes):
         modes[str(bits)] = dict(
             banksBytes=banks, scaleBytes=rows*8, residentNativeBytes=banks+workspace,
             nativeAdmitted=banks+workspace <= room, nativeDeficitBytes=max(0, banks+workspace-room),
-            modes=estimates, optionalFullAuditPeakBytes=audited["peakBytes"],
+            modes=estimates, nativePackedModes=packed_estimates,
+            optionalFullAuditPeakBytes=audited["peakBytes"],
             optionalNativePhysicalReplayBytes=replay,
         )
     return dict(
         native=native, board=board, publicNodes=tree.nodes, widths=g.widths,
         physicalFrozenCells=spool//4, physicalFrozenBytes=spool,
+        physicalFrozenEncoding="logical-physical-fp32",
         fullPhysicalNonforcedCells=board["full_cells"],
         physicalForcedFrozenCells=spool//4-board["full_cells"],
         precision=modes, diskBytesForQuote=disk_bytes,

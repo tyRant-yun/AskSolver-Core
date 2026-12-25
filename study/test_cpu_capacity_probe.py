@@ -33,6 +33,15 @@ class NativeCapacity(unittest.TestCase):
             self.assertEqual(report["publicNodes"], 87967)
             self.assertEqual(report["physicalFrozenBytes"], 997888)
             self.assertGreater(report["physicalForcedFrozenCells"], 0)
+            for bits in (8,16,32):
+                precision = report["precision"][str(bits)]
+                for mode in ("compact","standard","full"):
+                    legacy, packed = precision["modes"][mode], precision["nativePackedModes"][mode]
+                    self.assertEqual(legacy["spoolBytes"], report["physicalFrozenBytes"])
+                    self.assertEqual(packed["spoolBytes"], report["physicalFrozenCells"]*(bits//8))
+                    self.assertGreater(packed["nativeSpoolDecodeBytes"], 0)
+                    self.assertEqual(legacy["trainBytes"], packed["trainBytes"])
+
             self.assertTrue(all(report["precision"][str(bits)]["nativeAdmitted"] for bits in (8,16,32)))
             self.assertLess(report["precision"]["8"]["residentNativeBytes"], report["precision"]["16"]["residentNativeBytes"])
             self.assertLess(report["precision"]["16"]["residentNativeBytes"], report["precision"]["32"]["residentNativeBytes"])
