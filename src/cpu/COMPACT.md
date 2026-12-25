@@ -105,6 +105,48 @@ Pure schedule tests cover max-gap, near-threshold, worsening, sudden
 improvement, cheap checks, budget and final boundaries. Tiny-run times are
 not throughput claims for a wide range.
 
+## Read-only flop capacity audit
+
+For a known exact flop input, the research audit can compare Packed8,
+Packed16 and FP32 using the **same** zero-round native plan and resource
+sample. It never invokes the trainer; plan construction itself still uses
+memory and computes canonical showdown rank indexes. Run only when resources
+are available. The script requires a pinned worker, bounded timeout and a
+real disk volume sampled read-only. It calls native v2 (not study-v2) with
+rounds=0 in a disposable directory, verifies the directory stayed empty and
+rejects a missing/malformed census. No policy, topology, archive, training
+banks, query, EV, evaluator library or product requests are generated.
+
+Use the current LF-terminated private product frame (or native capacity
+frame); do not publish it or reconstruct omitted values as if identical.
+This command preserves bytes on Windows without a line-oriented shell pipe:
+
+```powershell
+$env:COMPACT_STUDY_EXE = (Resolve-Path src/cpu/target/release/compact-cpu.exe).Path
+$env:COMPACT_EXE_SHA = (Get-FileHash $env:COMPACT_STUDY_EXE).Hash
+python -B -c "import subprocess,os,sys; subprocess.run([sys.executable,'-B','-m','study.cpu_capacity_probe','--worker',os.environ['COMPACT_STUDY_EXE'],'--worker-sha256',os.environ['COMPACT_EXE_SHA'],'--threads','1','--output-volume','.'],input=open('input.frame','rb').read(),check=True)"
+python -B -m unittest study.test_cpu_capacity_probe -v
+```
+
+The identity includes both input-frame and normalized native-frame hashes,
+source and executable pins. The independent Python geometry and weighted
+suit permutation census must match native nodes, row widths, canonical
+decisions/cells, physical nonforced cells, and representative counts. The
+rank-entry/parent/alias fields are payload byte counts, not allocator/RSS
+measurements, and are included within the conservative native workspace
+allowance. Physical frozen policy bytes count forced rows and expanded
+aliases regardless of precision; they must not be substituted for native
+canonical banks. All three precisions use exactly the same snapshot budget;
+per-mode end-to-end figures reuse the existing Study capacity model (including
+save/reopen and an optional full physical audit). They are planning estimates,
+not successful solve or save benchmarks. The script does not check the
+library's aggregate quota or hold a future reservation. Recheck on real
+admission. Optional expected public-node and frozen-byte values are explicit
+comparisons, not proof of input identity; a match cannot recover missing
+range weights or the exact action history. A complete but refused native
+capacity report is accepted as evidence of refusal, never as successful
+admission.
+
 ## CPU end-to-end performance experiment contract
 
 Use immutable matched input frames and compiler/worker identity, including
