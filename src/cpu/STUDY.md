@@ -106,7 +106,9 @@ for i, board in enumerate(["Jh,9d,2d", "Jh,9d,2d,3c", "Jh,9d,2d,3c,4d"]):
 * --threads is bounded by hardware and 64. --rounds is 1–1000. --time-ms
   bounds the training loop, not verification or persistence. Zero disables
   time or target stopping. --target is half NashConv in cbb, checked at
-  --interval. Distinguish provenance.stop, targetMet, solverTargetMet and
+  --interval. Target zero skips periodic checks but still evaluates the final
+  state exactly. The worker-only [adaptive research profile](COMPACT.md#quality-cadence-bounded-native-experiment)
+  is explicit and is not passed by this adapter. Distinguish provenance.stop, targetMet, solverTargetMet and
   experimentalPrecision. --bits 8 is experimental, 16 default, 32 optional.
   --mode compact (default), standard and full only change storage.
 * By default the worker freezes a private physical FP32 policy after its
