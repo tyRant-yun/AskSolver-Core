@@ -231,6 +231,8 @@ def load_tests(loader, tests, pattern):
                  "study.test_current_policy.CurrentPolicy",
                  "study.test_policy_views.FixedPolicyViews",
                  "study.test_frozen_source_contract.FrozenSourceContract",
-                 "study.test_policy_lock.RiverPolicyLock"):
+                 "study.test_policy_lock.RiverPolicyLock",
+                 "study.test_policy_projection.PolicyProjection",
+                 "study.test_policy_hybrid.HybridTests"):
         tests.addTests(loader.loadTestsFromName(name))
     return tests

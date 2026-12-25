@@ -913,7 +913,7 @@ def storage_capabilities(source_commit):
     root=Path(gpu_frozen.__file__).parent
     study_names=("gpu_frozen.py","gpu_policy_frozen.py","frozen_source.py","storage_target.py","archive.py","capacity.py",
                  "parallel_full.py","stream_eval.py","replay.py","codec.py","physical.py",
-                 "policy_archive.py","policy_view.py","policy_views.py","stream_reader.py","reports.py","public_tree.py",
+                 "policy_archive.py","policy_view.py","policy_views.py","policy_equity.py","policy_hybrid.py","stream_reader.py","reports.py","public_tree.py",
                  "stream.py","store.py")
     worker_names=("worker.py","packed_native.py","export_fast.py","game.py","resident_layout.py","e6m9.py","reader.py")
     def pins(base,names):

@@ -7,7 +7,7 @@ from unittest import TestCase,mock
 from itertools import chain
 import numpy as np
 
-from . import compact, frozen_policy, policy_archive, policy_views, reports
+from . import compact, frozen_policy, policy_archive, policy_views, policy_equity, reports
 from .capacity import Budget
 from .frozen_source import make_frozen_receipt
 from .storage_target import POLICY,target_expectation
@@ -90,6 +90,21 @@ class CurrentPolicy(TestCase):
                                 for key in ("combo","reach","opponentMass","jointMass","strategy"):
                                     self.assertEqual(row[key],w[key],(path,seat,key))
                                 self.assertIsNone(row["ev"]);self.assertIsNone(row["eq"])
+                    # Independent EQ uses exactly reached ranges, not future
+                    # policy replay, including current-street physical geometry.
+                    eq=policy_equity.PolicyEquity(x)
+                    for path in ([[],[0,0,"4d"]] if n==4 else [[]]):
+                        for seat in (0,1):
+                            with mock.patch("study.policy_views._local",side_effect=AssertionError("EQ must not replay")), \
+                                 mock.patch("study.policy_views._flop",side_effect=AssertionError("EQ must not replay")):
+                                got=policy_equity.equity_query(x,eq,path,seat)
+                            wanted=reports.range_report(z,path,seat)
+                            self.assertEqual(got["node"]["valueStatus"],"equity-ready")
+                            self.assertEqual(got["node"]["ev"],[None,None])
+                            for arow,w in zip(got["rows"],wanted["rows"],strict=True):
+                                self.assertIsNone(arow["ev"]);self.assertIsNone(arow["actionEv"])
+                                if w["eq"] is None:self.assertIsNone(arow["eq"])
+                                else:self.assertAlmostEqual(arow["eq"],w["eq"],delta=2e-6)
                     if n==4:
                         self.assertEqual(policy_views.strategy_query(x,"chance-menu",[0,0],0),reports.chance_menu(z,[0,0]))
                 FixedPolicyViews.compare(self,(target,a["manifestSha256"]),(valued,ref["manifestSha256"]),paths)

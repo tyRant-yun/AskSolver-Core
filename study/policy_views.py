@@ -15,7 +15,7 @@ import numpy as np
 
 from . import reports
 from .replay import Layout, Replay
-from .stream_eval import _library
+from .stream_eval import _library, _cancel_callback
 from .stream_reader import _opponents
 
 MIB = 1 << 20
@@ -23,6 +23,8 @@ MAX_WORK_BYTES = 256*MIB
 MAX_VISIT_CELLS = 20_000_000
 MAX_STREAM_VISIT_CELLS = 24_000_000_000
 MAX_CACHE_BYTES = 8*MIB
+MAX_FRONTIER_CACHE_BYTES = 8*MIB
+MAX_EQUITY_CACHE_BYTES = 4*MIB
 PROFILE = "fixed-policy-lazy/1"
 EVALUATOR = "fixed-subtree-native/1"
 
@@ -80,30 +82,92 @@ def _dense(db, group, layout, cancel):
     return result
 
 
-def _flop(db, p, cancel, limit):
+class FlopFrontiers:
+    """Bounded, disposable FP64 prefix of completed physical turn banks.
+
+    One owning authenticated PolicyMetrics; no persisted values, no partial
+    bank published, merges in canonical deck order to preserve accumulation.
+    """
+    def __init__(self, db, limit=MAX_FRONTIER_CACHE_BYTES):
+        self.stamp = archive_stamp(db)
+        self.limit = limit
+        self.sums = None
+        self.completed = 0
+        self.bank_runs = 0
+
+    def commit(self, db, group, result, cancel):
+        _cancel(cancel)
+        if self.stamp != archive_stamp(db) or group != self.completed+1:
+            raise ValueError("changed or out-of-order policy frontier")
+        if result.nbytes > self.limit:
+            raise ResourceBudgetExceeded("frontier cache exceeds budget")
+        if (not np.isfinite(result).all() or self.sums is not None and
+            (result.shape!=self.sums.shape or result.dtype!=self.sums.dtype)):
+            raise ValueError("invalid policy frontier")
+        # Construct a new verified immutable snapshot; failed addition or
+        # cancellation cannot leave the old committed prefix partially changed.
+        with np.errstate(over="raise",invalid="raise"):
+            merged=result.copy() if self.sums is None else self.sums+result
+        if not np.isfinite(merged).all():
+            raise ValueError("invalid policy frontier sum")
+        _cancel(cancel)
+        if self.stamp!=archive_stamp(db):
+            raise ValueError("policy frontier changed")
+        merged.flags.writeable=False
+        self.sums=merged
+        self.completed=group
+        self.bank_runs+=1
+
+
+def _flop(db, p, cancel, limit, frontiers=None, progress=None, cooperative=False):
     g, t = db._game, db._tree
     width = sum(g.widths)
-    estimated = _admit(len(t.group), t.units[1], width, 49, t.groups, limit)
-    # Root evaluation consumes every continuation. Retain only one group.
+    frontier_bytes=len(t.frontier)*width*8
+    retained=frontiers is not None and frontier_bytes<=frontiers.limit
+    if cooperative and not retained:
+        raise ResourceBudgetExceeded("cooperative frontier exceeds retained cache budget")
+    if cooperative and (len(t.group)*width+t.units[1])*t.groups>MAX_STREAM_VISIT_CELLS:
+        raise ResourceBudgetExceeded("fixed-policy total work exceeds streaming limit")
+    if retained and frontiers.stamp!=archive_stamp(db):
+        raise ValueError("policy frontier changed")
+    cached=frontiers.completed if retained else 0
+    # Replay.weights, sums, optional cache and atomic per-bank scratch are
+    # separately bounded; keep the old conservative node/layout estimate.
+    extra=frontier_bytes*(5 if retained else 2)
+    estimated = (_admit(len(t.group), t.units[1], width, 49, 1 if cooperative else t.groups, limit)
+                 if cached<t.groups else 0)
     root_bytes = _admit(len(t.trunk), t.units[0], width, 1177, 1, limit)
-    if estimated + root_bytes > limit:
+    if estimated + root_bytes + extra > min(limit,_host_room()):
         raise ResourceBudgetExceeded("fixed-policy evaluation exceeds aggregate resource budget")
     _cancel(cancel)
     root = Layout(t, trunk=True)
     top = _dense(db, 0, root, cancel)
     replay = Replay(g, t, top)
-    if t.groups:
+    if cached:
+        if frontiers.sums is None or frontiers.sums.shape!=replay.sums.shape:
+            raise ValueError("invalid cached policy frontier shape")
+        replay.sums[:]=frontiers.sums
+    if cached<t.groups:
         layout = Layout(t)
-        for group in range(1, t.groups+1):
+        for group in range(cached+1, t.groups+1):
             _cancel(cancel)
             policy = _dense(db, group, layout, cancel)
-            replay.run(layout, group, policy)
+            if retained:
+                # Replay can be cancelled during a bank; only merge private
+                # completed scratch, never a partial accumulator.
+                bank=replay.fork()
+                bank.run(layout,group,policy,projection="summary",cancel=cancel)
+                frontiers.commit(db,group,bank.sums,cancel)
+                replay.sums[:]=frontiers.sums
+                del bank
+            else:
+                replay.run(layout,group,policy,projection="summary",cancel=cancel)
             del policy
+            if progress:
+                progress(group,t.groups)
     _cancel(cancel)
-    values, actions = replay.run(root, 0, top)
-    start = int(root.offsets[p.index])
-    size = int(root.sizes[p.index])
-    return values[p.index].copy(), actions[start:start+size].copy(), estimated+root_bytes
+    values,actions=replay.run(root,0,top,projection="selected",target=p.index,cancel=cancel)
+    return values[0],actions,estimated+root_bytes+extra
 
 
 def _local(db, p, cancel, limit, frontier_values=None):
@@ -160,21 +224,28 @@ def _local(db, p, cancel, limit, frontier_values=None):
     hands = np.asarray([*g.masks[0], *g.masks[1]], dtype="<u8")
     weights = np.asarray([*p.reach[0], *p.reach[1]], dtype="<f8")
     paid = np.asarray([g.pot/2 + v for v in p.paid], dtype="<f8")
-    values = np.empty((len(ids), 2, width), "<f4")
-    actions = np.empty_like(raw)
-    strategy = np.empty_like(raw)
-    f = _library().replay_position
-    f.argtypes = [c_int]*6 + [c_void_p]*12
+    # Only selected root display output, not all descendant value/strategy
+    # planes. Raw policy and traversal scratch remain exact.
+    n = db._node(p.index)
+    count = len(n.edges)*g.widths[n.seat] if n.kind=="d" else 0
+    values = np.empty((2, width), "<f4")
+    actions = np.empty(count, "<f4")
+    f = _library().replay_selected_position
+    f.argtypes = [c_int]*6 + [c_void_p]*13
     f.restype = c_int
     frontier = np.asarray(fronts,dtype="<f8")
     centred = np.empty(width,"<f8")
-    if f(*g.widths, len(ids), slots, len(boards), int(frontier_values is not None), *(a.ctypes.data for a in
-        (nodes, edges, hands, dead, weights, paid, raw, values, strategy, actions, frontier, centred))):
+    interrupt = _cancel_callback(cancel)
+    status = f(*g.widths, len(ids), slots, len(boards), int(frontier_values is not None),
+               *(a.ctypes.data if a is not None else None for a in
+                 (nodes, edges, hands, dead, weights, paid, raw, values, None, actions, frontier, centred)),
+               interrupt)
+    if status==2:
+        raise InterruptedError("fixed-policy local replay cancelled")
+    if status:
         raise ValueError("fixed-policy local replay failed")
     _cancel(cancel)
-    n = db._node(p.index)
-    count = len(n.edges)*g.widths[n.seat] if n.kind=="d" else 0
-    return values[0].copy(), actions[:count].copy(), estimated, centred
+    return values, actions, estimated, centred
 
 
 
@@ -265,11 +336,10 @@ def _flop_stream(db,p,path,cancel,limit):
             peak=max(peak,resident+estimate)
     _cancel(cancel)
     _admit(len(t.trunk),t.units[0],width,1177,1,limit)
-    values,actions=replay.run(root,0,top)
-    start=int(root.offsets[p.index]);size=int(root.sizes[p.index])
+    values,actions=replay.run(root,0,top,projection="selected",target=p.index,cancel=cancel)
     # Siblings outside selected subtree may omit sums. Only selected node
     # may be returned; CFR/BR/whole-game scope must never use them.
-    return values[p.index].copy(),actions[start:start+size].copy(),peak
+    return values[0],actions,peak
 
 
 @dataclass
@@ -324,8 +394,9 @@ class PolicyMetrics:
         self.source = db._blocks.digest
         self.stamp = archive_stamp(db)
         self.evaluator = evaluator_identity()
+        self.frontiers = FlopFrontiers(db)
 
-    def read(self, path, cancel=None):
+    def read(self, path, cancel=None, *, progress=None, cooperative=False):
         key = (self.source, self.evaluator, self.db._key(path))
         _cancel(cancel)
         with self.lock:
@@ -354,8 +425,12 @@ class PolicyMetrics:
                     v,a,est,_=_turn_stream(self.db,p,key[-1],cancel,self.limit); route="river-frontiers"
             else:
                 try:
-                    v,a,est=_flop(self.db,p,cancel,self.limit); route="bulk-bank"
+                    v,a,est=_flop(self.db,p,cancel,self.limit,self.frontiers,progress,cooperative); route="bulk-bank"
                 except ResourceBudgetExceeded:
+                    # Cooperative jobs may not silently fall back to a long
+                    # restart-only whole-root path. Report its bounded limit.
+                    if cooperative:
+                        raise
                     v,a,est=_flop_stream(self.db,p,key[-1],cancel,self.limit); route="turn-frontiers"
             _cancel(cancel)
             if self.stamp != archive_stamp(self.db):

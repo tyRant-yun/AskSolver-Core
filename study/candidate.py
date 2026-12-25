@@ -23,7 +23,7 @@ PROTOCOL = "compact-study/2"
 MODE = "compact"
 MIB = 1 << 20
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ("study/cpu_frozen.py", "study/frozen_source.py", "study/storage_target.py", "study/policy_archive.py", "study/policy_view.py", "study/policy_views.py", "study/frozen_policy.py", "study/parallel_full.py", "study/archive.py", "study/audit_s3.py", "study/capacity.py", "study/codec.py",
+SOURCES = ("study/cpu_frozen.py", "study/frozen_source.py", "study/storage_target.py", "study/policy_archive.py", "study/policy_view.py", "study/policy_views.py", "study/policy_equity.py", "study/policy_hybrid.py", "study/policy_lock.py", "study/policy_lock_cli.py", "study/policy_window.py", "study/policy_window_view.py", "study/frozen_policy.py", "study/parallel_full.py", "study/archive.py", "study/audit_s3.py", "study/capacity.py", "study/codec.py",
            "study/physical.py", "study/remaining.py", "study/replay.py", "study/policy_codec.hpp",
            "study/system_zstd.py", "study/candidate.py", "study/compact.py", "study/public_tree.py", "study/blocks.py",
            "study/stream.py", "study/stream_eval.py", "study/stream_eval.cpp", "study/model.py",
