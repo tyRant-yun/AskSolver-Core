@@ -235,38 +235,121 @@ def _write_policy(fp, expected, output, finalize, *, budget, cancel, progress, l
 
 
 def save_policy(frame, folder, output, provenance, *, budget=Budget(), cancel=None,
-                progress=None, level=1, workers=1, queue_bytes=DEFAULT_QUEUE_BYTES, verify_chunks=False):
-    """Authenticated producer handoff, no evaluation; flop CPU physical-average/2."""
+                progress=None, level=1, workers=1, queue_bytes=DEFAULT_QUEUE_BYTES,
+                verify_chunks=False, frozen_source=None):
+    """Authenticated CPU producer handoff; no EV replay or physical temporary conversion.
+
+    Old physical-average/2 callers remain readable. Native-width callers must
+    provide the trusted sealed source receipt and matching original raw/descriptor
+    pins; PackedPhysicalPolicy authenticates the actual sequential consumption.
+    """
+    from .frozen_source import bind_consumed_policy, canonical_sha, validate_frozen_receipt
+    from .frozen_policy import PackedPhysicalPolicy, FORMAT as PACKED_FORMAT, DATA as PACKED_DATA
+
     start = perf_counter()
     folder, output = Path(folder), Path(output)
     game, tree = compact.geometry(frame)
     _check(len(game.board) == 3 and tree.groups == 49, "prototype supports flop-start only")
     topology = compact.witness(tree, folder / "topology.tsv")
-    source = folder / "policy.f32"
-    initial = source.stat()
     expected = 4*(tree.turn_cells+tree.river_cells)
-    _check(initial.st_size == expected and expected > 0, "bad frozen policy length")
+    encoding = provenance.get("policySourceEncoding", "physical-average/2")
+    _check(encoding in ("physical-average/2", PACKED_FORMAT), "unknown policy source encoding")
+    native = encoding == PACKED_FORMAT
+    source = folder / (PACKED_DATA if native else "policy.f32")
+    initial = source.stat()
+    _check(expected > 0 and (native or initial.st_size == expected), "bad frozen policy length")
     pins = dict(inputSha256=sha256(frame).hexdigest(), topologySha256=topology)
     _check(all(provenance.get(k, v) == v for k, v in pins.items()), "frozen source identity mismatch")
+    if frozen_source is not None:
+        sealed = validate_frozen_receipt(frozen_source)
+        meta = compact.metadata(game, tree, dict(provenance, **pins))
+        _check(sealed["backend"] == "cpu" and sealed["encoding"] == encoding
+               and sealed["inputSha256"] == pins["inputSha256"]
+               and sealed["topologySha256"] == topology and sealed["gameId"] == meta["gameId"]
+               and sealed["publicNodes"] == tree.nodes and sealed["scope"] == meta["scope"]
+               and sealed["sourceCommit"] == provenance.get("sourceCommit")
+               and sealed["buildSha256"] == provenance.get("candidateSha256")
+               and sealed["algorithm"] == meta["provenance"]["algorithm"]
+               and sealed["rounds"] == provenance.get("rounds")
+               and sealed["artifactBytes"] == initial.st_size
+               and sealed["logicalPolicyBytes"] == expected
+               and sealed["policySha256"] == provenance.get("policySha256"),
+               "frozen source receipt mismatch")
+        _check(sealed["artifactSha256"] == provenance.get("nativePolicySha256" if native else "policySha256")
+               and sealed["mappingSha256"] == provenance.get("nativePolicyDescriptorSha256"),
+               "frozen source raw or descriptor mismatch")
+        quality_fields = ("evCbb", "brCbb", "trainingEvCbb", "trainingBrCbb", "halfCbb", "rounds",
+                          "stop", "targetCbb", "targetMet", "solverTargetMet", "auditRequested", "scoreSource")
+        _check(all(k in provenance for k in quality_fields) and
+               canonical_sha({k: provenance[k] for k in quality_fields}) == sealed["sourceQualitySha256"]
+               and sealed["qualityBasis"] == ("physical-source" if provenance["scoreSource"] == "physical" else "training-source"),
+               "frozen source quality mismatch")
+    else:
+        sealed = None
+    _check(not native or sealed is not None, "native policy requires trusted frozen source receipt")
+
+    def metadata(digest, extra):
+        pins["policySha256"] = digest
+        _check(provenance.get("policySha256", digest) == digest, "frozen source identity mismatch")
+        binding = bind_consumed_policy(sealed, digest, expected) if sealed is not None else {}
+        _check(all(provenance.get(k, v) == v for k, v in binding.items()), "frozen source binding changed")
+        meta = compact.metadata(game, tree, {**provenance, **pins, **extra, **binding})
+        source_quality = {k: provenance[k] for k in ("scoreSource", "evCbb", "brCbb", "halfCbb",
+                          "targetCbb", "targetMet", "solverTargetMet", "stop", "rounds") if k in provenance}
+        # This layout contains the same *logical* physical-average/2 FP32 stream
+        # even when the producer stage used native width. The source encoding
+        # and raw/descriptor hashes stay in frozenSource and provenance.
+        return dict(meta, sourceKind="cpu-physical-average/2", qualityBasis="training-source",
+                    sourceQuality=source_quality)
+
+    if native:
+        class LogicalChunks:
+            """Convert only the currently requested chunk; never a full FP32 spool."""
+            def __init__(self, packed):
+                self.packed = packed
+
+            def read(self, size):
+                _check(type(size) is int and size >= 0 and size % 4 == 0, "invalid policy chunk read")
+                return self.packed.read_words(size//4).tobytes()
+
+        with PackedPhysicalPolicy(folder, expected//4, provenance["bits"]) as packed:
+            exact = {k: provenance[k] for k in ("policySha256", "nativePolicySha256",
+                                                "nativePolicyDescriptorSha256", "nativePolicy")}
+            packed.bind_expected(exact)
+
+            def finalize(digest):
+                consumed = packed.finish()
+                _check(consumed["policySha256"] == digest, "native policy stream digest mismatch")
+                compact._unchanged(source, initial, packed)
+                return metadata(digest, consumed)
+
+            result = _write_policy(LogicalChunks(packed), expected, output, finalize,
+                                   budget=budget, cancel=cancel, progress=progress, level=level,
+                                   start=start, workers=workers, queue_bytes=queue_bytes,
+                                   verify_chunks=verify_chunks)
+            result.update(mode="compact", nodes=tree.nodes)
+            result["nativeFreezeRead"] = packed.stats.copy()
+            result["writerVerification"]["frozenRawAndLogicalAuthenticated"] = True
+            return result
+
     with source.open("rb") as fp:
-        handle_identity=_file_identity(fp,source)
+        handle_identity = _file_identity(fp, source)
         _check(handle_identity==(initial.st_dev,initial.st_ino,initial.st_size,initial.st_mtime_ns),
                "frozen source identity mismatch")
+
         def finalize(digest):
             _check(not fp.read(1), "trailing policy bytes")
             compact._unchanged(source, initial)
-            _check(_file_identity(fp,source)==handle_identity,"frozen source identity mismatch")
-            pins["policySha256"] = digest
-            _check(provenance.get("policySha256", digest) == digest, "frozen source identity mismatch")
-            meta = compact.metadata(game, tree, dict(provenance, **pins))
-            source_quality = {k: provenance[k] for k in ("scoreSource", "evCbb", "brCbb", "halfCbb",
-                              "targetCbb", "targetMet", "solverTargetMet", "stop", "rounds") if k in provenance}
-            return dict(meta, sourceKind="cpu-physical-average/2", qualityBasis="training-source",
-                        sourceQuality=source_quality)
-        return _write_policy(fp, expected, output, finalize, budget=budget, cancel=cancel,
-                             progress=progress, level=level, start=start, workers=workers,
-                             queue_bytes=queue_bytes, verify_chunks=verify_chunks)
+            _check(_file_identity(fp, source) == handle_identity, "frozen source identity mismatch")
+            return metadata(digest, {})
 
+        result = _write_policy(fp, expected, output, finalize, budget=budget, cancel=cancel,
+                               progress=progress, level=level, start=start, workers=workers,
+                               queue_bytes=queue_bytes, verify_chunks=verify_chunks)
+        if sealed is not None:
+            result["writerVerification"]["frozenRawAndLogicalAuthenticated"] = True
+        result.update(mode="compact", nodes=tree.nodes)
+        return result
 
 def save_rlp_policy(source, digest, output, *, algorithm=None, budget=Budget(), cancel=None,
                     progress=None, level=1, workers=1, queue_bytes=DEFAULT_QUEUE_BYTES, verify_chunks=False):
@@ -381,6 +464,17 @@ class PolicyBlocks:
             _check(type(self.policy_bytes) is int and 0 < self.policy_bytes and self.policy_bytes % 4 == 0,
                    "invalid physical policy length")
             _check(_hex(self.meta["provenance"].get("policySha256")), "missing policy source hash")
+            provenance = self.meta["provenance"]
+            if "frozenSource" in provenance:
+                from .frozen_source import bind_consumed_policy
+                binding = bind_consumed_policy(provenance["frozenSource"], provenance["policySha256"], self.policy_bytes)
+                frozen = binding["frozenSource"]
+                _check(all(provenance.get(k) == v for k, v in binding.items()) and
+                       frozen["gameId"] == self.meta["gameId"] and
+                       frozen["inputSha256"] == provenance["inputSha256"] and
+                       frozen["topologySha256"] == provenance["topologySha256"] and
+                       frozen["publicNodes"] == provenance["nodes"] and
+                       frozen["scope"] == self.meta["scope"], "policy frozen source mismatch")
             self.index = []
             raw_offset, file_offset = 0, 8
             _check(len(obj["blocks"]) == (self.policy_bytes+CHUNK-1)//CHUNK, "wrong chunk count")
