@@ -230,6 +230,7 @@ def load_tests(loader, tests, pattern):
                  "study.test_gpu_policy_worker.PolicyWorker",
                  "study.test_current_policy.CurrentPolicy",
                  "study.test_policy_views.FixedPolicyViews",
-                 "study.test_frozen_source_contract.FrozenSourceContract"):
+                 "study.test_frozen_source_contract.FrozenSourceContract",
+                 "study.test_policy_lock.RiverPolicyLock"):
         tests.addTests(loader.loadTestsFromName(name))
     return tests
