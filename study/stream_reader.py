@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from array import array
 from copy import deepcopy
+from contextlib import nullcontext
 from dataclasses import dataclass
 from functools import lru_cache
 from math import fsum, isfinite, isclose
@@ -35,7 +36,8 @@ class _Report:
     position: _Position
     opponents: list
     joint: list
-    values: array
+    values: array | None = None
+    action_ev: array | None = None
 
 
 def _opponents(left, right, weights, dead):
@@ -107,6 +109,7 @@ class StreamStudy:
                             or self._blocks.size(group, "action_ev") != offset):
                         raise ValueError("study plane size mismatch")
             self._position = lru_cache(32)(self._locate)
+            self._strategy_report = lru_cache(16)(self._describe_strategy)
             self._report = lru_cache(16)(self._describe)
             self._action_ev = lru_cache(8)(self._read_actions)
         except BaseException:
@@ -179,27 +182,14 @@ class StreamStudy:
                 paid = (min(paid),) * 2
         return _Position(group, i, board, dead, paid, reach, self._strategy(group, i, dead))
 
-    def _describe(self, path):
+    def _describe_strategy(self, path):
         p = self._position(path)
         n = self._node(p.index)
-        local = p.index - (self._tree.ntrunk if p.group else 0)
-        size = 2 * self._width
-        values = self._read(p.group, "values", local * size, size)
         masks = self._game.masks
         opponents = [_opponents(masks[s], masks[1-s], p.reach[1-s], p.dead) for s in (0, 1)]
         joint = [[w * o for w, o in zip(ws, opp)] for ws, opp in zip(p.reach, opponents)]
         mass = fsum(joint[0])
         chance = (1, 45, 1980)[len(p.board)-3] if len(self._game.board) == 3 else (44 if p.group else 1)
-
-        def means(offset):
-            result = []
-            for weights in joint:
-                total = fsum(weights)
-                result.append(fsum(w * values[offset + j] for j, w in enumerate(weights))
-                              / total if total else None)
-                offset += len(weights)
-            return result
-
         actor = n.seat if n.kind == "d" else None
         actions = _actions(n) if actor is not None else []
         frequencies = None
@@ -212,9 +202,48 @@ class StreamStudy:
                        kind={"d": "decision", "c": "chance"}.get(n.kind, "terminal"),
                        actor=actor, actions=actions, potBb=(self._game.pot + sum(p.paid)) / 100,
                        absoluteReach=mass / self._initial / chance if path else 1.,
-                       frequencies=frequencies,
-                       ev=means(0), eq=[None, None] if n.kind == "f" else means(self._width))
-        return _Report(summary, p, opponents, joint, values)
+                       frequencies=frequencies, ev=[None, None], eq=[None, None])
+        return _Report(summary, p, opponents, joint)
+
+    def _describe(self, path):
+        strategy = self._strategy_report(path)
+        p = strategy.position
+        n = self._node(p.index)
+        local = p.index - (self._tree.ntrunk if p.group else 0)
+        size = 2 * self._width
+        read_node = getattr(self._blocks, "node_values", None)
+        action_ev = None
+        if read_node is None:
+            values = self._read(p.group, "values", local * size, size)
+        else:
+            # Physical banks are one decode unit. Extract tiny node value/action
+            # slices together, even when a whole bank cannot be retained in LRU.
+            count = len(n.edges)*self._game.widths[n.seat] if n.kind == "d" else 0
+            values, action_ev = read_node(p.group, local*size, size,
+                                           self._offsets[p.index], count)
+            if (len(values) != size or not all(map(isfinite, values)) or
+                    (count and (action_ev is None or len(action_ev) != count or not all(map(isfinite, action_ev))))):
+                raise ValueError("invalid node value plane")
+
+        def means(offset):
+            result = []
+            for weights in strategy.joint:
+                total = fsum(weights)
+                result.append(fsum(w * values[offset + j] for j, w in enumerate(weights))
+                              / total if total else None)
+                offset += len(weights)
+            return result
+
+        summary = dict(strategy.summary, ev=means(0),
+                       eq=[None, None] if n.kind == "f" else means(self._width))
+        return _Report(summary, p, strategy.opponents, strategy.joint, values, action_ev)
+
+    def strategy_summary(self, path):
+        r = self._strategy_report(self._key(path))
+        return dict(deepcopy(r.summary), valueStatus="stored-deferred")
+
+    def strategy_page(self, path, seat, start=0):
+        return self._page(path, seat, start, strategy_only=True)
 
     def _read_actions(self, group, i):
         n = self._node(i)
@@ -288,9 +317,12 @@ class StreamStudy:
         return [self.summary(key + (step,)) for step in steps]
 
     def page(self, path, seat, start=0):
+        return self._page(path, seat, start, strategy_only=False)
+
+    def _page(self, path, seat, start, *, strategy_only):
         if type(seat) is not int or seat not in (0, 1) or type(start) is not int or start < 0:
             raise ValueError("invalid seat or offset")
-        report = self._report(self._key(path))
+        report = (self._strategy_report if strategy_only else self._report)(self._key(path))
         p = report.position
         actor = report.summary["actor"] == seat
         total = self._game.widths[seat]
@@ -300,16 +332,22 @@ class StreamStudy:
             mass = report.joint[seat][j]
             row = p.mix[j] if actor else None
             action_ev = None
-            if mass and actor:
-                action_ev = self._action_ev(p.group, p.index)[j::total].tolist()
+            if not strategy_only and mass and actor:
+                actions = report.action_ev
+                if actions is None:
+                    actions = self._action_ev(p.group, p.index)
+                action_ev = actions[j::total].tolist()
             rows.append(dict(
                 combo=self._game.hands[seat][j], reach=p.reach[seat][j],
                 opponentMass=report.opponents[seat][j], jointMass=mass,
-                ev=report.values[offset + j] if mass else None,
+                ev=report.values[offset + j] if mass and not strategy_only else None,
                 eq=report.values[self._width + offset + j]
-                if mass and report.summary["eq"][seat] is not None else None,
+                if mass and not strategy_only and report.summary["eq"][seat] is not None else None,
                 strategy=row.copy() if row else None, actionEv=action_ev))
-        return dict(deepcopy(report.summary), seat=seat, start=start, total=total, rows=rows)
+        result = dict(deepcopy(report.summary), seat=seat, start=start, total=total, rows=rows)
+        if strategy_only:
+            result["valueStatus"] = "stored-deferred"
+        return result
 
     def verify(self):
         if self._blocks is None:
@@ -319,9 +357,10 @@ class StreamStudy:
     def close(self):
         if self._blocks is not None:
             self._position.cache_clear()
+            self._strategy_report.cache_clear()
             self._report.cache_clear()
             self._action_ev.cache_clear()
-            self._position = self._report = self._action_ev = None
+            self._position = self._strategy_report = self._report = self._action_ev = None
             self._blocks.close()
             self._blocks = None
 
@@ -330,3 +369,35 @@ class StreamStudy:
 
     def __exit__(self, *exc):
         self.close()
+
+
+STORED_VALUE_PROTOCOL = "stored-values/1"
+
+
+class _StrategyOnly:
+    def __init__(self, db):
+        self.db, self.meta = db, db.meta
+
+    def summary(self, path):
+        return self.db.strategy_summary(path)
+
+    def page(self, path, seat, start=0):
+        return self.db.strategy_page(path, seat, start)
+
+
+def supports_stored_strategy(db):
+    return isinstance(db, StreamStudy) and db.meta.get("analysisProfile") != "fixed-policy-lazy/1"
+
+
+def strategy_query(db, op, path, seat=0):
+    """Navigation-only valued stream query; never substitutes uncomputed EV."""
+    from . import reports
+    if not supports_stored_strategy(db):
+        raise ValueError("strategy-only operation requires a valued stream")
+    if op not in ("strategy-node", "strategy-range"):
+        raise ValueError("unsupported strategy operation")
+    session = getattr(db._blocks, "policy_session", nullcontext)
+    with session():
+        facade = _StrategyOnly(db)
+        return (reports.node(facade, path) if op == "strategy-node" else
+                reports.range_report(facade, path, seat))
