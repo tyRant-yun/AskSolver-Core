@@ -74,6 +74,91 @@ def authenticate(args):
     return expected
 
 
+def shared_save_buffers(tree, trunk, bank, template, queue, index):
+    """Conservative live-buffer accounting for the shared S3 writer.
+
+    Every size is a byte estimate from public geometry, not measured RSS.
+    Keep source, decoder, and codec allocations distinct from training.
+    """
+    width = sum(tree.widths)
+    top_policy, group_policy = (4 * n for n in tree.units)
+    # The group physical raw spool contains no more cells than dense policy.
+    # Group and root layouts retain one int32 slot per action cell, plus
+    # int64 per-node row/size/offset maps covered by templateBytes.
+    sections = [[0, 0] for _ in range(49)]
+    for n in tree.group:
+        i = n.card + 1
+        sections[i][0] += 8 * width
+        if n.kind == "d":
+            sections[i][1] += 4 * len(n.edges) * tree.widths[n.seat]
+    turn_value, turn_policy = sections[0]
+    front = turn_value + 2*turn_policy
+    river = max((v + 2*p for v, p in sections[1:]), default=0)
+    max_section_policy = max((p for _, p in sections), default=0)
+    # Layout.indices constructs arange/repeat before their sum is stored.
+    # Current-street evaluate_current and shared writer each own a Layout.
+    layout_slots = (2 if tree.groups in (0, 48) else 1) * (
+        group_policy + 2*max_section_policy) + 3*top_policy
+    # Raw producer and Replay keep entry reach and frontier sums alive.
+    # Each frontier row can hold both seats in FP64; Python's frontier
+    # construction can also retain per-trunk-leaf reach arrays.
+    frontier = 16 * tree.ntrunk * width + 32 * len(tree.frontier) * width
+    # Evaluator keeps per-board sorted Hand vectors and a depth-first
+    # recurrence's reach, policy, child-value and statistics vectors.
+    max_edges = max((len(n.edges) for nodes in (tree.trunk, tree.group)
+                     for n in nodes if n.kind == "d"), default=1)
+    max_depth = max((n.depth for nodes in (tree.trunk, tree.group) for n in nodes), default=0)
+    depth = max(32, max_depth + 2)  # direct recipes don't retain traversal depth
+    native_stack = 16 * depth * width * (max_edges + 10)
+    root_boards = 1177 * width * 40
+    group_boards = 49 * width * 40
+    # Keep a reserve for transient input trunk, dense top, and evaluate's
+    # physical top; compact.source releases its initial raw copy. Use a phase max so root
+    # work is not charged simultaneously with a completed group.
+    shared = template + queue + index*6 + frontier + layout_slots + 3*top_policy
+    # Producer peak: source dense B + physical raw R (<= P); raw is freed
+    # before yielding to the encoder. Quantized replay holds source dense B,
+    # copied policy P and decoded V + P = 2*B, but no physical raw bank.
+    # Encoded policy byte buffers can retain 2*P
+    # (codec.policy's explicit allocation) plus 64 bytes per river.
+    codes = 2*group_policy + 48*64
+    # Front packing gathers/shuffles then concatenates inputs and compresses;
+    # during residual encoding, advanced indexes, float deltas, int64
+    # positions and packed distances coexist for one river, not 48.
+    # 16 framed-bank equivalents covers those temporary arrays/byte copies.
+    # Zstandard/Python allocator overhead remains a reservation, not a hard
+    # process RSS guarantee; retain the legacy fixed queue/base allowances.
+    codec_scratch = max(4*front, 2*front + 16*river)
+    if tree.groups in (0, 48):
+        # Current streets never encode residuals; raw plus dense output,
+        # possible audited replay and policy compression coexist.
+        group_live = max(bank + group_policy, 2*bank + 4*group_policy)
+    else:
+        group_live = max(bank + group_policy, 2*bank + codes + codec_scratch)
+    group_peak = shared + group_live + group_boards + native_stack
+    # Root is lossless FP32. Raw/shuffle/concatenate/compressed arrays and
+    # retained root values bound this different stage; no active group.
+    root_peak = shared + 5*trunk + root_boards + native_stack
+    serial = max(group_peak, root_peak)
+    # Private parallel encoders hold their result frames until consumed.
+    # Bound compressed residual payload with raw worst-case distance/value
+    # codes (8 bytes/cell), policy packets and framing in addition to
+    # source+decoded bank. Also retain old 8-bank reserve where larger.
+    packet_hold = 3*bank + 2*group_policy + 48*128
+    per_task = max(8*bank, 2*bank + codes + codec_scratch + packet_hold)
+    per_task += group_boards + native_stack + 8*(len(tree.frontier)+1)*width + 64*MIB
+    # While workers run, the producer may still be evaluating a raw bank
+    # before yield. A not-yet-enqueued dense producer bank is covered by a
+    # task slot, while the producer's physical raw is separate.
+    parallel_shared = shared + group_policy + group_boards + native_stack
+    return dict(serial=serial, group=group_peak, root=root_peak, shared=shared,
+                parallelShared=parallel_shared, parallelTask=per_task,
+                sourceRawBankBytes=group_policy, layoutSlotBytes=layout_slots,
+                codecScratchBytes=codec_scratch, retainedPolicyCodeBytes=codes,
+                nativeStackBytes=native_stack, rootBoardBytes=root_boards,
+                frontierBytes=frontier)
+
+
 def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
     """Estimate concurrent live buffers separately from the disk target."""
     trunk, bank = [4 * sum(math.prod(s) for s in shape) for shape in _shapes(tree)]
@@ -87,10 +172,15 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
     evaluate = template + 2*max(trunk, bank) + 1177*sum(tree.widths)*40
     queue = 8*2*(4*blocks.FLOATS+1024)
     encode = evaluate + queue + index*6
-    # A verification pass holds one more physical bank and a replay slot map.
-    audit_bytes = encode + max(trunk, bank) + 12*max(tree.units) if audit else 0
     workers = 1
+    shared = shared_save_buffers(tree, trunk, bank, template, queue, index)
+    # Preserve the established Full flop fast encoder admission separately.
+    # The shared path must cover each additional known live buffer.
+    if audit or mode != "full" or tree.groups != 49:
+        encode = max(encode, shared["serial"])
     serial_save_bytes = encode
+    # Audit retains one more physical bank/slot map while replay is live.
+    audit_bytes = encode + max(trunk, bank) + 12*max(tree.units) if audit else 0
     parallel_group_bytes = 0
     if not audit and mode in ("standard", "compact") and tree.groups == 49:
         # Bounded overlap: producer builds one dense raw bank, workers each
@@ -98,8 +188,12 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
         # residual scratch and one physical showdown preparation.  Eight dense
         # bank equivalents is deliberately conservative for two concurrently
         # live groups; actual capacity never assumes beneficial parallelism.
-        parallel_group_bytes = 8*bank + 49*sum(tree.widths)*80 + 64*MIB
-        reserve = template + 2*trunk + 1177*sum(tree.widths)*40 + queue + index*6
+        parallel_group_bytes = max(8*bank + 49*sum(tree.widths)*80 + 64*MIB,
+                                   shared["parallelTask"])
+        # Never loosen the established optional-overlap admission based on
+        # an estimate. Keep old shared reserve where it is more conservative.
+        reserve = max(template + 2*trunk + 1177*sum(tree.widths)*40 + queue + index*6,
+                      shared["parallelShared"])
         room = min(int(native["budget"]), encode+1536*MIB)
         # Small banks measured slower with parallel worker overhead. Preserve
         # the established serial admission when two safe banks don't fit.
@@ -114,7 +208,9 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
         room = min(int(native["budget"]), 1536*MIB)
         workers = min(threads, 8, max(1, (room-reserve)//task))
         encode = reserve + workers*task
-    reopen = template + 32*MIB + index*12
+    # Fresh root readback reconstructs geometry and can inflate a lossless
+    # root block. Reader cache plus compressed+decoded copies are live here.
+    reopen = template + 32*MIB + index*12 + 3*trunk
     train = int(native["banks"]) + int(native["workspace"])
     replay = int(native["replay"])
     # Rust is gone before evaluation. The controller drops its template before
@@ -134,6 +230,7 @@ def capacity(tree, native, disk, limit, mode=MODE, *, audit=True, threads=1):
     blocked = [k for k, v in checks.items() if v["deficit"]]
     return dict(mode=mode, native=native, estimatedBytes=estimates, auditBytes=audit_bytes,
                 audit=audit, encoderWorkers=workers, parallelGroupBytes=parallel_group_bytes,
+                sharedSaveBuffers=shared,
                 saveBytes=encode, serialSaveBytes=serial_save_bytes if mode != "full" else encode, peakBytes=peak, targetBytes=LIMITS[mode], aboveTarget=persistent>LIMITS[mode], canTrain=trainable, canExport=not blocked,
                 canReopen=reopen <= available and index <= blocks.MAX_INDEX,
                 canComplete=not blocked, blocked=blocked, memoryBound=native["bound"],
@@ -178,7 +275,7 @@ def recheck(quote, room, free_disk, phase):
         raise Failure("disk")
     if room < quote["checks"]["memory"]["required"] and phase == "train":
         raise Failure("memory")
-    if phase == "save" and room < max(quote["saveBytes"], quote["auditBytes"]):
+    if phase == "save" and room < max(quote["saveBytes"], quote["auditBytes"], quote["reopenBytes"]):
         raise Failure("memory")
 
 

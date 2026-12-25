@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from hashlib import file_digest, sha256
 from itertools import chain
+from os import fstat
 from time import perf_counter
 
 import numpy as np
@@ -89,10 +90,11 @@ def source(frame, folder, provenance, *, audit=True, timings=None, validate_plan
     path = folder / "policy.f32"
     if timings is not None:
         timings["geometry_prepare_wall_s"] = perf_counter()-tick
-    if path.stat().st_size != 4 * (tree.turn_cells + tree.river_cells):
-        raise ValueError("invalid policy length")
     with path.open("rb") as fp:
-        initial = path.stat()
+        initial = fstat(fp.fileno())
+        if initial.st_size != 4 * (tree.turn_cells + tree.river_cells):
+            raise ValueError("invalid policy length")
+        _unchanged(path, initial, fp)
         defer_hash = defer_hash and not audit and len(g.board) == 3
         pins = dict(inputSha256=sha256(frame).hexdigest(), topologySha256=digest)
         stream_hash = sha256() if defer_hash else None
@@ -107,6 +109,7 @@ def source(frame, folder, provenance, *, audit=True, timings=None, validate_plan
         raw = np.fromfile(fp, "<f4", count=tree.units[0])
         top = np.concatenate([raw[n.offset:n.offset+len(n.edges)*tree.widths[n.seat]]
                               for n in tree.trunk if n.kind == "d"])
+        del raw
         meta = metadata(g, tree, dict(provenance, **pins))
         shapes = tuple(_shapes(tree))
 
@@ -133,7 +136,7 @@ def source(frame, folder, provenance, *, audit=True, timings=None, validate_plan
                     del data
                 yield group, values, strategy, actions
                 del values, strategy, actions
-            _unchanged(path, initial)
+            _unchanged(path, initial, fp)
             if stream_hash is not None:
                 # The private producer hashes exactly the frozen bytes it used,
                 # before the writer serializes its manifest / commits the file.
@@ -150,13 +153,17 @@ def source(frame, folder, provenance, *, audit=True, timings=None, validate_plan
                 fp.seek(0)
                 if file_digest(fp, "sha256").hexdigest() != pins["policySha256"]:
                     raise ValueError("policy changed")
+            _unchanged(path, initial, fp)
         yield g, tree, meta, top, banks()
 
 
-def _unchanged(path, initial):
-    final = path.stat()
-    if (initial.st_ino, initial.st_size, initial.st_mtime_ns) != (
-            final.st_ino, final.st_size, final.st_mtime_ns):
+def _unchanged(path, initial, fp=None):
+    def identity(info):
+        return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+    # Bind the pathname and the open handle to the initial private spool.
+    if identity(initial) != identity(path.stat()) or (
+            fp is not None and identity(initial) != identity(fstat(fp.fileno()))):
         raise ValueError("policy changed")
 
 
@@ -174,11 +181,12 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
     topology = witness(tree, folder / "topology.tsv")
     tree.layouts(g.masks, g.cards)
     path = folder / "policy.f32"
-    initial = path.stat()
     frozen = sha256()
     timings = dict(spool_read_wall_s=0., spool_sha256_wall_s=0.,
                    geometry_prepare_wall_s=perf_counter()-start)
     with publish(output, "full", estimate(tree, "full"), budget, cancel) as sink, path.open("rb") as fp:
+        initial = fstat(fp.fileno())
+        _unchanged(path, initial, fp)
         def read(count):
             tick = perf_counter()
             raw = _read(fp, count)
@@ -196,7 +204,7 @@ def save_full(frame, folder, output, provenance, *, budget, workers, cancel, pro
                                        lambda i: read(tree.infos[i-1][0]),
                                        lambda i: progress(i*49, 2402), timings=timings)
         _check(not fp.read(1), "trailing policy bytes")
-        _unchanged(path, initial)
+        _unchanged(path, initial, fp)
         tick = perf_counter()
         front, quality = _quality(g, top, tree, ev, br)
         timings["root_quality_pack_wall_s"] = perf_counter()-tick
@@ -228,7 +236,7 @@ def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None,
                 preview=False, validate=None, audit=True, workers=1, timings=None, activity=None):
     """Streaming S3 bridge. The common writer owns quotas, codec and atomic publication."""
     try:
-        from .archive import save_banks
+        from .archive import SaveAbort, save_banks
         from .capacity import FORMAT
     except ImportError as exc:
         raise ValueError("shared writer unavailable") from exc
@@ -238,11 +246,12 @@ def save_shared(frame, folder, output, provenance, *, mode, budget, cancel=None,
     if activity is not None:
         activity(phase="prepare-frozen", group=None, completedGroups=0, totalGroups=None,
                  encoderWorkers=workers, elapsedSeconds=0., estimatedRemainingSeconds=None)
+    abort = SaveAbort(cancel)
     with source(frame, folder, provenance, audit=audit, timings=timings, validate_planes=False,
-                defer_hash=mode in ("compact", "standard") and not preview, cancel=cancel) as inputs:
+                defer_hash=mode in ("compact", "standard") and not preview, cancel=abort.cancel) as inputs:
         receipt = save_banks(output, *inputs, mode=mode, budget=budget, cancel=cancel,
                              progress=progress, preview=preview, validate=validate, audit=audit,
-                             workers=workers, timings=timings, activity=activity)
+                             workers=workers, timings=timings, activity=activity, abort=abort)
         if not preview:
             receipt["provenance"] = inputs[2]["provenance"]
         return receipt

@@ -28,9 +28,10 @@ def evaluate_current(fp, game, tree):
                 view[:, keep[s]] = raw[start:end].reshape(k, width[s])
                 del view
                 start = end
+            del raw
             values, actions = replay.run(layout, group, policy)
             yield group, values, policy, actions
-            del policy, raw, values, actions
+            del policy, values, actions
     _check(not fp.read(1), "unconsumed direct policy")
     values, actions = replay.run(Layout(tree, trunk=True), 0, top)
     yield 0, values, top, actions

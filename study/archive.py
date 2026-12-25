@@ -1,11 +1,12 @@
 """S3 whole-tree producer from a pinned S2 or a pinned resident strategy."""
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
 import struct
 from time import perf_counter
+from threading import Event, Lock
 
 import numpy as np
 
@@ -14,6 +15,51 @@ from .capacity import Budget, FORMAT, publish
 from .replay import Layout, Replay
 from .store import _check, open_study
 from .stream import _meta, _planes, _shapes
+
+
+class SaveAbort:
+    """One save pipeline's external cancellation and original internal failure."""
+    def __init__(self, cancel=None):
+        self.external = cancel
+        self.event = Event()
+        self.lock = Lock()
+        self.first = None
+
+    def cancel(self):
+        return self.event.is_set() or (self.external is not None and self.external())
+
+    def fail(self, exc):
+        # Publish the cause before opening the cooperative cancellation fence.
+        # An interrupted sibling must never replace the original failure.
+        with self.lock:
+            if self.first is None:
+                self.first = exc
+                self.event.set()
+            return self.first
+
+
+@contextmanager
+def _encoding_pool(workers, abort, pending, timings):
+    pool = ThreadPoolExecutor(workers) if workers > 1 else None
+    try:
+        yield pool
+    except BaseException as exc:
+        cause = abort.fail(exc)
+        for _, future in pending:
+            future.cancel()
+        if hasattr(cause, "save_task_timings"):
+            if not isinstance(cause, InterruptedError):
+                timings["failed_task_count"] += 1
+            for key, value in cause.save_task_timings.items():
+                timings[key] = timings.get(key, 0.) + value
+        # Signal running tasks before joining the executor, even while the
+        # ordered writer itself encounters an I/O or validation error.
+        if cause is exc:
+            raise
+        raise cause from None
+    finally:
+        if pool is not None:
+            pool.shutdown(wait=True, cancel_futures=abort.event.is_set())
 
 
 def estimate(tree, mode):
@@ -37,6 +83,7 @@ def _span(timings, name, tick):
 
 
 def _encode(layout, group, replay, mode, values, strategy, actions, errors, sink, timings=None, activity=None):
+    sink.check()
     rows, slots = layout.rows, layout.slots
     tick = perf_counter()
     front = _front(strategy[slots[0]], values[rows[0]], actions[slots[0]])
@@ -166,7 +213,7 @@ def save_tree(path, digest, output, *, mode="standard", budget=Budget(),
 
 def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=Budget(),
                progress=None, cancel=None, preview=False, validate=None, verify_quality=False,
-               audit=True, workers=1, timings=None, activity=None):
+               audit=True, workers=1, timings=None, activity=None, abort=None):
     """Product handoff from an authenticated CPU or GPU bank provider."""
     begin = perf_counter()
     _check(meta["spec"] == game.spec and meta["provenance"]["nodes"] == tree.nodes,
@@ -191,7 +238,8 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
     timings["block_index_hash_wall_s"] = 0.
     timings["file_write_wall_s"] = 0.
     timings["group_reduce_wall_s"] = 0.
-    with publish(output, mode, expected, budget, cancel) as sink:
+    abort = SaveAbort(cancel) if abort is None else abort
+    with publish(output, mode, expected, budget, abort.cancel) as sink:
         direct = len(game.board) > 3
         layout = Layout(tree) if tree.groups else None
         count = 1 + (tree.groups if direct else 49*49)
@@ -240,15 +288,18 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
                 progress(len(index), count)
 
         def build_group(group, values, policy, actions):
-            local = replay.fork()
-            err = np.zeros(5)
             spent = {}
             try:
+                sink.check()
+                local = replay.fork()
+                err = np.zeros(5)
                 frames = list(_encode(layout, group, local, mode, values, policy.copy(), actions,
                                       err, sink, spent))
+                sink.check()
                 return frames, local.sums, err, spent
-            except Exception as exc:
+            except BaseException as exc:
                 exc.save_task_timings = spent
+                abort.fail(exc)
                 raise
 
         pending = deque()
@@ -258,11 +309,6 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
             tick = perf_counter()
             try:
                 frames, sums, err, spent = future.result()
-            except Exception as exc:
-                timings["failed_task_count"] += 1
-                for key, value in getattr(exc, "save_task_timings", {}).items():
-                    timings[key] = timings.get(key, 0.) + value
-                raise
             finally:
                 _span(timings, "bank_wait_wall_s", tick)
             tick = perf_counter()
@@ -274,7 +320,7 @@ def save_banks(output, game, tree, meta, top, banks, *, mode="standard", budget=
             _span(timings, "group_reduce_wall_s", tick)
             write(group, frames)
 
-        with (ThreadPoolExecutor(worker_count) if worker_count > 1 else nullcontext()) as pool:
+        with _encoding_pool(worker_count, abort, pending, timings) as pool:
             bank_stream = iter(banks)
             while True:
                 sink.check()

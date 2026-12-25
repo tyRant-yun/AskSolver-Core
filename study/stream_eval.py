@@ -172,8 +172,12 @@ def evaluate(fp, game, tree, *, read=None, timings=None, cancel=None):
         dead = flop | (1 << turn)
         boards = [dead] + [dead | (1 << r) for r in game.cards if r != turn]
         raw = load(tree.infos[group - 1][0])
-        yield group, *run(False, raw, boards, *group_template, weights)
+        result = run(False, raw, boards, *group_template, weights)
+        # No returned plane aliases the input spool. Drop its physical bank
+        # before yielding the dense output to the (possibly slow) encoder.
         del raw
+        yield group, *result
+        del result
     boards = [flop] + [flop | (1 << a) | (1 << b) for a, b in combinations(game.cards, 2)]
     root = np.array([*game.weights[0], *game.weights[1]], dtype="<f8")
     yield 0, *run(True, top, boards, *_template(tree, True), root)
