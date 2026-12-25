@@ -381,13 +381,14 @@ extern "C" __declspec(dllexport) int replay_projected_bank(
 // supplies exact path reach and both previously committed amounts. Unlike a
 // frontier start, a decision facing a wager need not have equal commitments.
 extern "C" __declspec(dllexport) int replay_position(
-    int a, int b, int count, int length, int boardCount,
+    int a, int b, int count, int length, int boardCount, int split,
     const Node* nodes, const Edge* edges, const Mask* hands,
     const Mask* boards, const double* weights, const double* base,
-    const float* raw, float* values, float* strategy, float* actions) {
+    const float* raw, float* values, float* strategy, float* actions,
+    double* frontier, double* centred) {
     try {
         require(count > 0 && boardCount > 0);
-        Evaluator e{{a, b}, a+b, false, nodes, edges, raw, nullptr, values,
+        Evaluator e{{a, b}, a+b, bool(split), nodes, edges, raw, frontier, values,
                     strategy, actions, {}, {}, true};
         for (int i = 0; i < count; ++i) {
             const auto& n = nodes[i];
@@ -396,7 +397,8 @@ extern "C" __declspec(dllexport) int replay_position(
                 n.output <= length - n.count * e.width[n.actor]);
         }
         e.prepare(hands, boards, count, length, boardCount);
-        e.visit(0, {weights, weights+a}, {base[0], base[1]});
+        const auto out = e.visit(0, {weights, weights+a}, {base[0], base[1]});
+        std::copy(out.begin(), out.end(), centred);
         return 0;
     } catch (...) {
         return 1;

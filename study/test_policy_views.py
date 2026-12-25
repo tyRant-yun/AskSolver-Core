@@ -82,3 +82,30 @@ class FixedPolicyViews(TestCase):
             st=lazy.stat();os.utime(lazy,ns=(st.st_atime_ns,st.st_mtime_ns+1_000_000_000))
             with self.assertRaisesRegex(ValueError,"archive changed"):
                 cache.read([])
+
+    def test_partitioned_flop_and_turn_equal_bulk_without_training(self):
+        import numpy as np
+        _,_,src=test_policy_archive.PolicyPrototype.cpu_spool(self)
+        lazy=self.folder/"partition.rls"
+        a=policy_archive.save_policy(FRAME,src,lazy,{})
+        with policy_archive.open_policy(lazy,a["manifestSha256"]) as db:
+            for path in ([],[0,1],[0,0],[0,0,"2c"],[0,0,"2c",1]):
+                position=db._position(tuple(path))
+                bound=policy_views.MAX_WORK_BYTES
+                if position.group:
+                    expected=policy_views._local(db,position,None,bound)
+                    split=policy_views._turn_stream(db,position,path,None,bound)
+                else:
+                    expected=policy_views._flop(db,position,None,bound)
+                    split=policy_views._flop_stream(db,position,path,None,bound)
+                np.testing.assert_allclose(split[0],expected[0],rtol=0,atol=2e-6)
+                np.testing.assert_allclose(split[1],expected[1],rtol=0,atol=2e-6)
+                if position.group:
+                    np.testing.assert_allclose(split[3],expected[3],rtol=0,atol=1e-8)
+            # Force the bulk gate while leaving a legal smaller continuation.
+            with mock.patch("study.policy_views._flop",side_effect=policy_views.ResourceBudgetExceeded("synthetic bank budget")):
+                r=policy_views.PolicyMetrics(db).read([0,1])[0]
+                self.assertTrue(np.isfinite(r.values).all())
+            with mock.patch("study.policy_views._host_room",return_value=1):
+                with self.assertRaisesRegex(ValueError,"resource budget"):
+                    policy_views.PolicyMetrics(db).read([])

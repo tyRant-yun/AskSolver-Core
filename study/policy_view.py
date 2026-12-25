@@ -7,14 +7,14 @@ import argparse
 import sys
 
 from .policy_archive import open_policy
-from .policy_views import PolicyMetrics, strategy_query, metric_query, archive_stamp
+from .policy_views import PolicyMetrics, strategy_query, metric_query, archive_stamp, MAX_WORK_BYTES
 from .view import _MAX_LINE, _decode, _encode, _error, _send, _validate
 
 _STRATEGY = ("meta", "node", "range", "chance", "verify")
 _METRICS = ("metric-range",)
 
 
-def serve(db, mode, source, sink):
+def serve(db, mode, source, sink, budget=MAX_WORK_BYTES):
     stamp = archive_stamp(db)
     metrics = None
     _send(sink, _encode({"ready": True, "profile": "fixed-policy-lazy/1", "mode": mode}))
@@ -35,7 +35,7 @@ def serve(db, mode, source, sink):
                 out = {"verified": db.verify()}
             elif op == "metric-range":
                 if metrics is None:
-                    metrics = PolicyMetrics(db)
+                    metrics = PolicyMetrics(db,limit=budget)
                 out = metric_query(db, metrics, path, seat)
             else:
                 out = strategy_query(db, op, path, seat)
@@ -52,10 +52,13 @@ def main(argv=None):
     parser.add_argument("archive")
     parser.add_argument("digest")
     parser.add_argument("mode", choices=("strategy", "metrics"))
+    parser.add_argument("--budget-bytes",type=int,default=MAX_WORK_BYTES)
     args = parser.parse_args(argv)
+    if not 0<args.budget_bytes<=MAX_WORK_BYTES:
+        parser.error("invalid fixed-policy memory budget")
     try:
         with open_policy(args.archive, args.digest) as db:
-            serve(db, args.mode, sys.stdin.buffer, sys.stdout.buffer)
+            serve(db, args.mode, sys.stdin.buffer, sys.stdout.buffer, args.budget_bytes)
     except BrokenPipeError:
         return 1
     except Exception as e:
