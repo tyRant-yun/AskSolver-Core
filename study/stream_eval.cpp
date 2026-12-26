@@ -4,6 +4,7 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <limits>
 #include <new>
 #include <stdexcept>
 #include <vector>
@@ -40,6 +41,7 @@ struct Mass {
 
 struct Stats {
     Vec mass, difference; // compatible mass, and checkdown wins minus losses
+    double riverRoundoff = 0;
 };
 
 void require(bool ok) {
@@ -162,6 +164,11 @@ struct Evaluator {
         }
         if (!difference || n.kind == 'f') return;
         if (n.board || rootCards == 5) {
+            // The mass and two strict sweeps each subtract two blocker sums.
+            // Bound their accumulated FP64 roundoff by the pre-blocker scale.
+            // This selects a direct sum, never a cutoff for positive equity.
+            stats.riverRoundoff = 8 * std::numeric_limits<double>::epsilon() *
+                                   (them.size() + 2) * total.sum;
             sweep(board, seat, opp, stats, tiny);
         } else {
             // Check down with current opponent reach. Each compatible private
@@ -171,6 +178,30 @@ struct Evaluator {
                 sweep(boards[c], seat, opp, stats, tiny);
             }
             for (double& x : stats.difference) x /= rootCards == 3 ? 990. : 44.;
+        }
+    }
+
+    // On a completed board, m + (wins - losses) can cancel even when m
+    // is large. Recover only uncertain display numerators from positive
+    // terms. Keep the signed sums used by EV and best responses untouched.
+    void refine_river_equity(float* output, const Stats& stats, const Node& n,
+                             int seat, const double* opp) const {
+        if (!stats.riverRoundoff) return;
+        const auto& board = boards[n.board];
+        const auto& them = board.live[1-seat];
+        auto first = them.begin();
+        for (const auto& h : board.live[seat]) {
+            const double m = stats.mass[h.i];
+            if (!m || m + stats.difference[h.i] > stats.riverRoundoff) continue;
+            // Both lists are in ascending rank order. A zero-reach prefix
+            // need only be skipped once, even if the entire range loses.
+            while (first != them.end() && !opp[first->i]) ++first;
+            double earned = 0;
+            for (auto v = first; v != them.end() && v->rank <= h.rank; ++v) {
+                if (!(h.mask & v->mask))
+                    earned += v->rank == h.rank ? .5 * opp[v->i] : opp[v->i];
+            }
+            output[h.i] = earned / m;
         }
     }
 
@@ -293,6 +324,8 @@ struct Evaluator {
                 output[size+j] = m && n.kind != 'f' && difference
                     ? std::clamp(.5 + .5 * stats[s]->difference[i]/m, 0., 1.) : 0;
             }
+            if (difference && n.kind != 'f')
+                refine_river_equity(output + size + (s ? width[0] : 0), *stats[s], n, s, reach[1-s]);
         }
         return out;
     }
@@ -479,6 +512,7 @@ extern "C" __declspec(dllexport) int reached_equity(
                 mass[offset+i]=m;
                 equity[offset+i]=m?std::clamp(.5+.5*stats.difference[i]/m,0.,1.):0.;
             }
+            e.refine_river_equity(equity+offset,stats,n,seat,weights+(seat?0:a));
         }
         return 0;
     } catch (const Cancelled&) { return 2; }

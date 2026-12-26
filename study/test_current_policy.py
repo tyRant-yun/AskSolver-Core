@@ -98,6 +98,54 @@ class CurrentPolicy(TestCase):
                     query(b, cold, [], 0)
                 self.assertFalse(cold.cache)
 
+    def test_river_equity_blocked_losses_tiny_wins_ties_and_mixed_class(self):
+        # Qh blocks QQ, leaving JsQh behind three aces. The common pot is 10 bb.
+        # A second QJo can see the weaker QhTd that is blocked for JsQh.
+        for extra, other, payout in ((b"", b"", 0.), (b",8hTc:1e-18", b"", 1e-18),
+                                     (b",JdQc:1e-18", b"", 5e-19),
+                                     (b",TdQh:0.25", b",JcQs:0.6", 0.)):
+            with self.subTest(extra=extra), TemporaryDirectory() as temp:
+                folder = Path(temp)
+                lines = self.frame(5).splitlines()
+                lines[1:7] = [b"Ac,9h,7d,4s,2c", b"1000", b"3000", b"100",
+                              b"AdAh:0.37125,AdAs:0.37125,AhAs:0.37125,QdQh:0.50125" + extra,
+                              b"JsQh:0.4025" + other]
+                lines[9] = b"0/2500/2500/-/-"
+                frame = b"\n".join(lines) + b"\n"
+                _, tree, _, raw, *_ = self.fixture(folder, frame)
+                # Bet to 250 cbb and call, so a hand that always loses has EV -2.5 bb.
+                words = np.ones(tree.units[0], dtype="<f4")
+                root = tree.trunk[0]
+                self.assertEqual(root.edges[1][0], 250)
+                for n in (root, tree.trunk[root.edges[1][1]]):
+                    self.assertEqual(len(n.edges), 2)
+                    words[n.offset:n.offset+tree.widths[n.seat]] = 0
+                words.tofile(raw/"policy.f32")
+                path = folder/"river.rls"
+                pin = policy_archive.save_policy(frame, raw, path, {})["manifestSha256"]
+                with policy_archive.open_policy(path, pin) as db:
+                    eq = policy_equity.equity_query(db, policy_equity.PolicyEquity(db), [], 1)
+                    ev = policy_views.metric_query(db, policy_views.PolicyMetrics(db), [], 1)
+                    expected = float(np.float32(payout / 1.11375))
+                    for report in (eq, ev):
+                        row = next(r for r in report["rows"] if r["combo"] == "JsQh")
+                        self.assertEqual(row["eq"], expected)
+                        self.assertAlmostEqual(row["opponentMass"], 1.11375)
+                        if report is ev:
+                            self.assertEqual(row["ev"], -2.5)
+                            self.assertEqual(row["eqr"], -2.5/(10*expected) if payout else None)
+                        group = report["classes"]["QJo"]
+                        # Include the zero-equity combo's negative EV in the paired numerator.
+                        mass = .4025*1.11375 + .6*1.865
+                        share = .6*.25/mass if other else expected
+                        for item in (group, {k: report["node"][k][1] for k in ("eq", "eqr")}):
+                            self.assertAlmostEqual(item["eq"], share, delta=share*1e-6)
+                            if not share or report is eq:
+                                self.assertIsNone(item["eqr"])
+                            else:
+                                ratio = (15*share-2.5)/(10*share)
+                                self.assertAlmostEqual(item["eqr"], ratio, delta=abs(ratio)*1e-6)
+
     def test_fold_equity_obeys_workspace_limit(self):
         folder = Path(self.enterContext(TemporaryDirectory()))
         frame = self.frame(5)
