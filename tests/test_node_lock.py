@@ -147,3 +147,50 @@ class River(unittest.TestCase):
         for mode in ("response", "equilibrium"):
             with self.assertRaisesRegex(ValueError, "ancestor"):
                 preview(db, {**q, "mode": mode})
+
+
+class Turn(unittest.TestCase):
+    def test_allin_against_integer_runout_counts(self):
+        db = make_study(self, "2c,7d,Jh,9s", ["-", "0/5000/-/-/-", "0/-/-/-/-"])
+        q = request(db, [1], {"KcKd": {"call": .8}, "KhAc": {"fold": .75}})
+        q["paired"]["observe"] = [[1, 1], [1, 1, "Qc"], [1, 0]]
+        # QQ vs KK, QQ vs AK and AA vs KK win on 2, 38, 42 of 44 rivers.
+        def payoff(bets, calls):
+            total = 0.
+            for i, j, count, wins in ((0, 0, 2, 2), (0, 1, 8, 38), (1, 0, 1, 42)):
+                e = (2*wins-44)/44
+                total += count*((1-bets[i])*e + bets[i]*(1-calls[j]+calls[j]*2*e))
+            return total/11
+        bets = [r["strategy"][1] for r in db.policy_page([], 0)["rows"]]
+        calls = [r["strategy"][1] for r in db.policy_page([1], 1)["rows"]]
+        pure = list(product((0., 1.), repeat=2))
+        r = run(db, q)
+        self.assertAlmostEqual(r["source"]["evBb"][0], payoff(bets, calls), 12)
+        self.assertAlmostEqual(r["source"]["brBb"][1], max(-payoff(bets, y) for y in pure), 12)
+        self.assertAlmostEqual(r["locked"]["evBb"][0], max(payoff(x, [.8, .25]) for x in pure), 12)
+        chance = r["nodes"][2]
+        for label in ("source", "fixed", "baseline", "locked"):
+            self.assertEqual(len(chance[label]["deals"]), 48)
+            self.assertAlmostEqual(sum(chance[label]["deals"].values()), 1., 12)
+            node = r["nodes"][3][label]
+            self.assertAlmostEqual(node["reach"], chance[label]["reach"]*chance[label]["deals"]["Qc"], 12)
+            self.assertTrue(node["rows"][0][0]["blocked"])
+            self.assertIsNone(node["rows"][0][0]["evBb"])
+        self.assertEqual(r["nodes"][4]["kind"], "fold")
+        self.assertIsNone(r["nodes"][4]["locked"]["deals"])
+        self.assertEqual(r["nodes"][4]["paidCbb"], [0, 0])
+
+    def test_multiple_streets_and_blocked_target(self):
+        db = make_study(self, "2c,7d,Jh,9s", ["-", "0/5000,7500/-/-/-", "0/5000/-/-/-"], 200)
+        q = request(db, [1], {"KcKd": {"call": .2}, "KhAc": {"call": .4}}, "equilibrium", 32)
+        q["paired"]["extra"] = [dict(path=[2], actor=1, actions=["fold", "call"], rows={"KcKd": {"call": .7}}),
+                                 dict(path=[0, 0, "3d", 1], actor=1, actions=["fold", "call"], rows={"KhAc": {"call": .6}})]
+        r = run(db, q)
+        self.assertEqual(r["nodes"][3]["locked"]["rows"][1][1]["strategy"], [.4, .6])
+        self.assertEqual(r["nodes"][2]["locked"]["rows"][1][0]["strategy"][1], .7)
+        q["paired"]["extra"][1]["path"] = [0, 0, "Ac", 1]
+        with self.assertRaisesRegex(ValueError, "blocked"):
+            preview(db, q)
+        q["paired"]["extra"][1]["path"] = [0, 0, "Jh", 1]
+        with self.assertRaises(ValueError):
+            preview(db, q)

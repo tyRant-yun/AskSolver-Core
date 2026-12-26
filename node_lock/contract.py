@@ -62,6 +62,10 @@ def count(db, index, street, depth=0):
             size.second = actions
         for _, child in node.edges:
             size.add(count(db, child, street, depth + 1))
+    elif node.kind == "c":
+        require(street == 4 and len(node.edges) in (1, 48), "invalid river template")
+        for _, child in node.edges:
+            size.add(count(db, child, street+1, depth+1), 48 if len(node.edges) == 1 else 1)
     else:
         require(node.kind in ("f", "s") and (node.kind != "s" or street == 5),
                 "unexpected unfinished river")
@@ -145,8 +149,8 @@ def prepare(db, q, memory_bytes, cancel):
     root = path_key(q["root"])
     start = db._position(root)
     initial = db.policy_summary(root)
-    require(initial["kind"] == "decision" and len(start.board) == 5 and
-            initial["absoluteReach"] > 0, "expected a reachable river decision root")
+    require(initial["kind"] == "decision" and len(start.board) in (4, 5) and
+            initial["absoluteReach"] > 0, "expected a reachable turn or river decision root")
     primary = dict(path=q["path"], actor=paired["actor"], actions=paired["actions"], rows=q["rule"]["rows"])
     points = [primary, *paired["extra"]]
     targets = {}

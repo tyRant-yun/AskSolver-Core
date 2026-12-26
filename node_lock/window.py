@@ -4,6 +4,7 @@ from math import fsum
 
 import numpy as np
 
+from cuda.worker.game import DECK
 from study import cards, policy_views
 from .contract import require
 from .sequences import Seat
@@ -82,6 +83,18 @@ class Window:
                     elif move == -2:
                         payments = [min(paid)] * 2
                     walk(key+(j,), child, group, board, dead, payments, following, below, deals)
+            elif n.kind == "c":
+                require(paid[0] == paid[1] and raw.pot + sum(paid) == n.amount,
+                        "deal without matched payment")
+                deck = [c for c in raw.cards if not dead & (1 << c)]
+                require(len(board) == 4 and len(deck) == 48 and
+                        len(n.edges) == (len(deck) if group else 1), "incomplete physical river")
+                for ordinal, card in enumerate(deck):
+                    next_group = group or ordinal + 1
+                    child = n.edges[ordinal if group else 0][1]
+                    name = DECK[card]
+                    walk(key+(name,), child, next_group, board+(name,), dead | 1 << card,
+                         paid, parents, depths, deals*44)
             else:
                 require(n.kind in ("f", "s") and paid[0] == paid[1] and
                         2*n.amount == raw.pot + sum(paid), "unmatched terminal payment")

@@ -5,6 +5,7 @@ from time import perf_counter
 
 import numpy as np
 
+from cuda.worker.game import DECK
 from study import policy_views
 from .contract import digest, require
 from .sequences import Training
@@ -73,6 +74,20 @@ def respond(game, policy, hero):
                         trainingMs=1000*(check-start), convergenceMs=1000*(perf_counter()-check))
 
 
+def chance_menu(game, board, joint, mass):
+    # Enumerate the intersection, so a fully blocked card has probability
+    # exactly zero even for highly unequal prior weights.
+    available = {}
+    for card in DECK:
+        if card in board:
+            continue
+        live = [[card not in (h[:2], h[2:]) for h in hands] for hands in game.hands]
+        valid = float(joint[np.outer(*live)].sum())
+        available[card] = valid / mass / (48-len(board)) if mass else None
+    require(not mass or abs(fsum(available.values()) - 1.) < 1e-10, "invalid conditional chance mass")
+    return available
+
+
 def describe(game, policy, baseline=None):
     """Recompute own realization, compatible marginals and conditional values."""
     reach = game.realize(policy)
@@ -108,10 +123,14 @@ def describe(game, policy, baseline=None):
                 actions = None
                 if w and s == actor:
                     actions = (gradients[s][point.actions[j]] * (scale * incoming[s][j] / w)).tolist()
-                rows[s].append(dict(combo=hand, blocked=not live, reach=float(weights[s][j]), jointMass=w,
+                status = ("board-blocked" if not live else "zero-reach" if not weights[s][j] else
+                          "no-opponent" if not w else "live")
+                rows[s].append(dict(combo=hand, blocked=not live, status=status,
+                                    reach=float(weights[s][j]), jointMass=w,
                                     share=w/mass if mass else None, evBb=float(per_hand[j])/w if w else None,
                                     strategy=mix[j].tolist() if s == actor and live else None, actionEvBb=actions))
-        results.append(dict(reach=mass/scale, frequencies=frequencies, onReference=reference,
+        menu = chance_menu(game, point.info["board"], joint, mass) if point.info["kind"] == "chance" else None
+        results.append(dict(reach=mass/scale, deals=menu, frequencies=frequencies, onReference=reference,
                             evBb=[value, -value if value is not None else None], rows=rows))
     return results
 
