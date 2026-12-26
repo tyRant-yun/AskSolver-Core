@@ -1,0 +1,149 @@
+"""A tiny exact game. Enumerate pure replies by information set, never by deal."""
+from hashlib import sha256
+from itertools import product
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from study import policy_archive
+from study import test_current_policy
+from node_lock import preview, run
+
+
+def make_study(test, board, menus, stack=100):
+    path = Path(test.enterContext(TemporaryDirectory()))
+    lines = [b"riverline-flop-capacity/1", board.encode(), b"200", str(stack).encode(), b"100",
+             b"QcQd:1,AcAd:0.5", b"KcKd:0.25,KhAc:1"]
+    frame = b"\n".join(lines + [s.encode() for s in menus]) + b"\n"
+    _, _, _, raw, _, _ = test_current_policy.CurrentPolicy().fixture(path, frame)
+    archive = path / "policy.rls"
+    receipt = policy_archive.save_policy(frame, raw, archive, {})
+    return test.enterContext(policy_archive.open_policy(archive, receipt["manifestSha256"]))
+
+
+def request(db, path, rows, mode="response", rounds=1):
+    s = db.policy_summary(path)
+    return dict(studyId=db._blocks.digest, root=[], path=path, mode=mode, rounds=rounds,
+                rule=dict(kind="manual", rows=rows), paired=dict(
+                    version="node-lock/2", policySha256=db.meta["provenance"]["policySha256"],
+                    actor=s["actor"], actions=s["actions"], extra=[], observe=[], targetPctPot=.01))
+
+
+def river(test):
+    return make_study(test, "2c,7d,Jh,9s,Ah", ["-", "-", "0/5000/-/-/-"])
+
+
+def value(bets, calls):
+    # QQ loses to both, AA beats KK, AA x KhAc shares Ac. Net of half the root pot.
+    return sum(weight * ((1-bets[i])*win + bets[i]*(1-calls[j]+calls[j]*win*2))
+               for i, j, weight, win in [(0, 0, 2, -1), (0, 1, 8, -1), (1, 0, 1, 1)]) / 11
+
+
+class River(unittest.TestCase):
+    def test_two_information_sets_vs_pure_enumeration(self):
+        db = river(self)
+        hands = db._game.hands
+        self.assertEqual(hands, [["QcQd", "AcAd"], ["KcKd", "KhAc"]])
+        original = sha256(Path(db._blocks.fp.name).read_bytes()).digest()
+        bets = [r["strategy"][1] for r in db.policy_page([], 0)["rows"]]
+        calls = [r["strategy"][1] for r in db.policy_page([1], 1)["rows"]]
+        pure = list(product((0., 1.), repeat=2))
+        before = max(value(x, calls) for x in pure)
+        ip = max(-value(bets, y) for y in pure)
+        for target in (calls, [0., 0.], [.8, .2], [1., 1.]):
+            plan = request(db, [1], {hands[1][0]: {"call": target[0]},
+                                     hands[1][1]: {"fold": 1-target[1], "call": target[1]}})
+            header = preview(db, plan)
+            self.assertEqual(header["actions"], ["fold", "call"])
+            self.assertEqual(header["cost"]["nodes"], 6)
+            self.assertEqual(header["cost"]["backend"], "cpu-fp64")
+            result = run(db, plan)
+            self.assertEqual(result["reportSha256"], header["reportSha256"])
+            source = value(bets, calls)
+            self.assertAlmostEqual(result["source"]["evBb"][0], source, 12)
+            self.assertAlmostEqual(result["source"]["halfNashConvBb"], (before+ip)/2, 12)
+            self.assertAlmostEqual(result["fixed"]["evBb"][0], value(bets, target), 12)
+            after = max(value(x, target) for x in pure)
+            self.assertAlmostEqual(result["responseComparison"]["deltaBb"], after-before, 12)
+            self.assertAlmostEqual(result["locked"]["evBb"][0], after, 12)
+            self.assertAlmostEqual(result["locked"]["restricted"]["halfNashConvBb"], 0., 12)
+            self.assertGreaterEqual(result["locked"]["unlocked"]["halfNashConvBb"], -.000000000001)
+            point = result["nodes"][1]
+            self.assertEqual(point["paidCbb"], [100, 0])
+            self.assertEqual(point["callCbb"], 100)
+            self.assertEqual(point["locked"]["rows"][1][1]["strategy"], [1-target[1], target[1]])
+            if target == [0., 0.]:
+                self.assertAlmostEqual(after, 1.)
+            if target == calls:
+                self.assertAlmostEqual(result["responseComparison"]["deltaBb"], 0., 12)
+        self.assertEqual(original, sha256(Path(db._blocks.fp.name).read_bytes()).digest())
+
+    def test_same_budget_constrained_and_unlocked(self):
+        db = river(self)
+        q = request(db, [1], {"KhAc": {"fold": 1.}, "KcKd": {"fold": 1.}}, "equilibrium", 4096)
+        r = run(db, q)
+        self.assertTrue(r["bothMet"])
+        self.assertGreater(r["deltaBoundsBb"][0], .5)
+        self.assertAlmostEqual(r["locked"]["evBb"][0], 1., delta=.0004)
+        self.assertGreater(r["locked"]["unlocked"]["halfNashConvBb"], .3)
+        self.assertLessEqual(r["locked"]["restricted"]["halfNashConvPctPot"], .01)
+        self.assertEqual(r["nodes"][1]["locked"]["frequencies"], [1., 0.])
+        q["rounds"] = 1
+        r = run(db, q)
+        self.assertFalse(r["bothMet"])
+        self.assertEqual(r["baseline"]["stop"], "round-limit")
+
+    def test_rejections_and_budget(self):
+        db = river(self)
+        q = request(db, [1], {"KcKd": {"call": 1.}})
+        for rule in ({"QcQd": {"call": .5}}, {"KcKd": {"fold": .2, "call": .3}},
+                     {"KcKd": {"check": .3}}, {"KcKd": {"call": -.1}},
+                     {"KcKd": {"call": True}}, {"KcKd": {"call": float("nan")}}, {}):
+            with self.subTest(rule=rule), self.assertRaises(ValueError):
+                preview(db, {**q, "rule": dict(kind="manual", rows=rule)})
+        for delta in (dict(actions=["call", "fold"]), dict(actor=0), dict(policySha256="1"*64),
+                      dict(extra=[dict(path=[1], actor=1, actions=["fold", "call"], rows=q["rule"]["rows"])]),
+                      dict(observe=[[1, 0, "Ac"]]), dict(version="unknown")):
+            with self.assertRaises(ValueError):
+                preview(db, {**q, "paired": {**q["paired"], **delta}})
+        for delta in (dict(studyId="1"*64), dict(path=[True]), dict(root=[0]), dict(rounds=4),
+                      dict(deadCards=["Ah"]), dict(rake=.1), dict(mode="invalid")):
+            with self.assertRaises(ValueError):
+                preview(db, {**q, **delta})
+        with self.assertRaisesRegex(ValueError, "budget"):
+            preview(db, q, memory_bytes=200)
+        with self.assertRaises(InterruptedError):
+            run(db, q, cancel=lambda: True)
+
+    def test_partial_three_actions_short_raise_against_legacy_solver(self):
+        from study import policy_lock, solve
+        db = make_study(self, "2c,7d,Jh,9s,Ah", ["-", "-", "1/5000/-/jam/jam"], stack=150)
+        q = request(db, [1], {"KcKd": {"fold": .25}})
+        self.assertEqual(q["paired"]["actions"], ["fold", "call", "raise-to:150"])
+        q["paired"]["observe"] = [[1, 2], [1, 2, 0], [1, 2, 1]]
+        r = run(db, q)
+        self.assertEqual(r["nodes"][2]["actions"], ["fold", "call"])
+        self.assertEqual(r["nodes"][2]["callCbb"], 50)
+        self.assertEqual(r["nodes"][3]["paidCbb"], [100, 100])
+        self.assertEqual(r["nodes"][4]["paidCbb"], [150, 150])
+        game, policy, report, _ = policy_lock.reference_window(
+            db, {k: v for k, v in q.items() if k != "paired"}, memory_bytes=64 << 20)
+        lock = policy_lock._request(report, q["rule"])[0]
+        _, audit = solve.solve(game, policy, [lock], rounds=1, mode="response")
+        self.assertAlmostEqual(audit["responseComparison"]["deltaBb"], r["deltaBb"], 12)
+        self.assertAlmostEqual(audit["unlocked"]["halfNashConvBb"],
+                               r["locked"]["unlocked"]["halfNashConvBb"], 12)
+        q["root"] = [1]
+        narrower = run(db, q)
+        self.assertEqual(narrower["rootPotCbb"], 200)
+        self.assertEqual(narrower["nodes"][0]["potCbb"], 300)
+        self.assertAlmostEqual(narrower["source"]["evBb"][0], r["nodes"][1]["source"]["evBb"][0], 12)
+
+    def test_ancestor_contradiction(self):
+        db = make_study(self, "2c,7d,Jh,9s,Ah", ["-", "-", "1/5000/-/jam/jam"], stack=150)
+        q = request(db, [], {"QcQd": {"check": 1.}})
+        q["paired"]["extra"] = [dict(path=[1, 2], actor=0, actions=["fold", "call"],
+                                      rows={"QcQd": {"call": .8}})]
+        for mode in ("response", "equilibrium"):
+            with self.assertRaisesRegex(ValueError, "ancestor"):
+                preview(db, {**q, "mode": mode})
