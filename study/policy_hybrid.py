@@ -17,7 +17,7 @@ from time import monotonic
 from uuid import uuid4
 
 from .policy_views import (
-    PolicyMetrics, ResourceBudgetExceeded, archive_stamp, metric_query,
+    PolicyMetrics, ResourceBudgetExceeded, HostSampleFailed, _Workspace, archive_stamp, metric_query,
     MAX_WORK_BYTES, MAX_CACHE_BYTES, MAX_FRONTIER_CACHE_BYTES, MAX_EQUITY_CACHE_BYTES, MIB,
 )
 from .policy_equity import PolicyEquity, equity_query
@@ -72,19 +72,20 @@ class _Computed:
 
 
 class PolicyHybrid:
-    def __init__(self,db,*,work_bytes=MAX_WORK_BYTES,result_bytes=MAX_RESULT_BYTES):
-        if type(work_bytes) is not int or not 0<work_bytes<=MAX_WORK_BYTES:
+    def __init__(self,db,*,work_bytes=None,result_bytes=MAX_RESULT_BYTES):
+        if work_bytes is not None and (type(work_bytes) is not int or not 0<work_bytes<=MAX_WORK_BYTES):
             raise ValueError("invalid hybrid workspace budget")
         if type(result_bytes) is not int or not 0<result_bytes<=MAX_RESULT_BYTES:
             raise ValueError("invalid hybrid result budget")
         # Reserve all possible retained caches up front. Native admission also
         # checks the OS physical + commit headroom before incremental scratch.
         reserve=MAX_CACHE_BYTES+MAX_FRONTIER_CACHE_BYTES+MAX_EQUITY_CACHE_BYTES+result_bytes
-        if work_bytes<=reserve:
-            raise ResourceBudgetExceeded("hybrid retained caches exceed workspace budget")
+        budget = _Workspace(work_bytes, reserve)
+        if budget.limit<=0:
+            raise ResourceBudgetExceeded("hybrid retained caches exceed workspace budget", "VALUE_LIMIT_WORKSPACE")
         self.db,self.stamp=db,archive_stamp(db)
-        self.metrics=PolicyMetrics(db,limit=work_bytes-reserve)
-        self.equity=PolicyEquity(db,limit=work_bytes-reserve)
+        self.metrics=PolicyMetrics(db,limit=budget)
+        self.equity=PolicyEquity(db,limit=budget)
         self.source=self.metrics.source
         self.result_limit=result_bytes
         self.used=0
@@ -339,7 +340,7 @@ class PolicyHybrid:
     def _publish(self,job,pair,fields):
         size=sum(map(len,pair))
         if size>self.result_limit:
-            raise ResourceBudgetExceeded("hybrid response exceeds byte budget")
+            raise ResourceBudgetExceeded("hybrid response exceeds byte budget", "VALUE_LIMIT_RESULT")
         if archive_stamp(self.db)!=self.stamp:
             raise ValueError("hybrid source archive changed")
         while self.results and (self.used+size>self.result_limit or len(self.results)>=MAX_RESULT_ENTRIES):
@@ -385,14 +386,14 @@ class PolicyHybrid:
                     else:
                         job.preemptions+=1
                         job.status="paused" if self.background_paused and self._priority(job)[0]==0 else "queued"
-            except ResourceBudgetExceeded:
+            except (ResourceBudgetExceeded, MemoryError) as exc:
                 with self.cv:
                     job.status="resource-limit"
-                    job.error="VALUE_RESOURCE_LIMIT"
-            except Exception:
+                    job.error=exc.code if isinstance(exc, ResourceBudgetExceeded) else "VALUE_ALLOCATION_FAILED"
+            except Exception as exc:
                 with self.cv:
                     job.status="failed"
-                    job.error="VALUE_READ_FAILED"
+                    job.error="VALUE_HOST_SAMPLE_FAILED" if isinstance(exc, HostSampleFailed) else "VALUE_READ_FAILED"
             finally:
                 with self.cv:
                     self.running=None
@@ -420,7 +421,7 @@ class PolicyHybrid:
 
 # Explicit local hybrid-control JSONL transport. Source and reader mode are
 # selected by a trusted host; the messages never carry a path on disk.
-def serve_hybrid(db,source,sink,budget=MAX_WORK_BYTES):
+def serve_hybrid(db,source,sink,budget=None):
     from .view import _MAX_LINE,_decode,_encode,_error,_send
     import re
     token_re=re.compile(r"^[0-9a-f]{32}$")

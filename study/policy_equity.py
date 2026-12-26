@@ -17,8 +17,8 @@ from cuda.worker.game import DECK
 
 from . import reports
 from .policy_views import (
-    MAX_EQUITY_CACHE_BYTES, MAX_WORK_BYTES, MIB, ResourceBudgetExceeded,
-    _cancel, _check_projection_source, _host_room, archive_stamp, evaluator_identity,
+    MAX_EQUITY_CACHE_BYTES, MAX_WORK_BYTES, MIB,
+    _cancel, _check_projection_source, _workspace, archive_stamp, evaluator_identity,
 )
 from .stream_eval import _library, _cancel_callback
 from .stream_reader import _opponents
@@ -37,13 +37,12 @@ def _boards(p, game):
 class PolicyEquity:
     """One archive; cached vector is shared between seats, bounded by bytes."""
     def __init__(self, db, *, limit=MAX_WORK_BYTES, cache_bytes=MAX_EQUITY_CACHE_BYTES):
-        if type(limit) is not int or not 0 < limit <= MAX_WORK_BYTES:
-            raise ValueError("invalid equity memory budget")
+        self.budget = _workspace(limit)
         if type(cache_bytes) is not int or not 0 <= cache_bytes <= MAX_EQUITY_CACHE_BYTES:
             raise ValueError("invalid equity cache budget")
         if db.meta.get("analysisProfile") != "fixed-policy-lazy/1":
             raise ValueError("expected lossless fixed policy")
-        self.db, self.limit, self.cache_bytes = db,limit,cache_bytes
+        self.db, self.limit, self.cache_bytes = db,self.budget.limit,cache_bytes
         self.stamp=archive_stamp(db)
         self.source=db._blocks.digest
         self.evaluator=sha256((EQUITY_METHOD+evaluator_identity()).encode()+Path(__file__).read_bytes()).hexdigest()
@@ -71,8 +70,7 @@ class PolicyEquity:
             fold = db._node(p.index).kind == "f"
             # Folds skip ranking but still need the FP32 and FP64 output vectors.
             estimate = width*(4+8) if fold else 64*nboard*width+64*width+16*MIB
-            if estimate > min(self.limit, _host_room()):
-                raise ResourceBudgetExceeded("reached equity exceeds resource budget")
+            self.budget.admit(estimate, "reached equity exceeds resource budget")
             values=np.zeros(width,"<f4")
             masses=np.zeros(width,"<f8")
             if not fold:
@@ -90,6 +88,8 @@ class PolicyEquity:
                     (hands,boards,weights,values,masses)),interrupt)
                 if result==2:
                     raise InterruptedError("reached equity cancelled")
+                if result == 3:
+                    raise MemoryError("reached equity allocation failed")
                 if result:
                     raise ValueError("invalid reached equity query")
             _cancel(cancel)

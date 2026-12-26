@@ -143,6 +143,120 @@ class HybridTests(TestCase):
         with self.assertRaisesRegex(ValueError,"changed"):
             s.result(eq)
 
+    def test_disjoint_native_scratch_and_explicit_ceiling(self):
+        # This public fixture's old aggregate was 34,873,224 bytes. The
+        # trunk's 1,177 rank rows are never live during a turn replay.
+        s=self.scheduler(work_bytes=61*policy_views.MIB)
+        reference=policy_views.PolicyMetrics(self.db)
+        for path in ([],[0]):
+            tokens=[s.request(path,i,"values",str(i)) for i in (0,1)]
+            for i,t in enumerate(tokens):
+                state=s.wait(t)
+                self.assertEqual(state["status"],"ready",state)
+                self.assertEqual(state["bankProgress"],{"completed":49,"total":49})
+                got=s.result(t)
+                expected=policy_views.metric_query(self.db,reference,path,i)
+                self.assertEqual(got["rows"],expected["rows"])
+                self.assertEqual(got["node"],expected["node"])
+                self.assertLessEqual(got["evaluation"]["estimatedBytes"],33*policy_views.MIB)
+        self.assertEqual(s.metrics.frontiers.bank_runs,49)
+        s.close()
+        limited=self.scheduler(work_bytes=46_742_128)
+        eq=limited.request([],0,"equity","foreground")
+        self.assertEqual(limited.wait(eq)["status"],"ready")
+        for priority in ("background","foreground"):
+            t=limited.request([],0,"values",priority,priority=priority)
+            st=limited.wait(t)
+            self.assertEqual((st["status"],st["error"]),("resource-limit","VALUE_LIMIT_WORKSPACE"))
+            self.assertEqual(st["bankProgress"],{"completed":0,"total":49})
+            self.assertIsNone(limited.result(t))
+
+    def test_only_unset_hybrid_budget_can_borrow_current_headroom(self):
+        mib=policy_views.MIB
+        s=self.scheduler()
+        bounded=self.scheduler(work_bytes=256*mib)
+        with self.assertRaises(ValueError):
+            self.scheduler(work_bytes=257*mib)
+        with self.assertRaises(ValueError):
+            policy_views.PolicyMetrics(self.db,limit=257*mib)
+        # More than 228 MiB of scratch, plus 28 MiB reserved caches.
+        with mock.patch("study.policy_views._host_room",return_value=1024*mib) as room:
+            s.metrics.budget.admit(300*mib)
+            with self.assertRaises(policy_views.ResourceBudgetExceeded) as err:
+                bounded.metrics.budget.admit(300*mib)
+            self.assertEqual(err.exception.code,"VALUE_LIMIT_WORKSPACE")
+            room.return_value=600*mib
+            with self.assertRaises(policy_views.ResourceBudgetExceeded) as err:
+                s.metrics.budget.admit(300*mib)
+            self.assertEqual(err.exception.code,"VALUE_LIMIT_HOST")
+            room.return_value=4096*mib
+            with self.assertRaises(policy_views.ResourceBudgetExceeded) as err:
+                s.metrics.budget.admit(485*mib)
+            self.assertEqual(err.exception.code,"VALUE_LIMIT_WORKSPACE")
+
+    def test_resource_reasons_stay_distinct_without_partial_results(self):
+        def rejected(s,code,status="resource-limit",lane="values"):
+            t=s.request([],0,lane,"fg")
+            st=s.wait(t)
+            self.assertEqual((st["status"],st["error"]),(status,code))
+            self.assertIsNone(s.result(t))
+            self.assertEqual(set(st["readiness"].values()),{"deferred"})
+            s.release(t)
+        s=self.scheduler()
+        with mock.patch("study.policy_views._host_room",return_value=1):
+            rejected(s,"VALUE_LIMIT_HOST")
+            rejected(s,"VALUE_LIMIT_HOST",lane="equity")
+        with mock.patch("study.policy_views.MAX_STREAM_VISIT_CELLS",1):
+            rejected(s,"VALUE_LIMIT_TOTAL_CELLS")
+        with mock.patch("study.policy_views.MAX_VISIT_CELLS",1000):
+            rejected(s,"VALUE_LIMIT_GROUP_CELLS")
+        with mock.patch.object(s.metrics.frontiers,"limit",1):
+            rejected(s,"VALUE_LIMIT_FRONTIER")
+        with mock.patch.object(s.metrics,"read",side_effect=MemoryError("local detail")):
+            rejected(s,"VALUE_ALLOCATION_FAILED")
+        with mock.patch.object(s.metrics,"read",side_effect=ValueError("invalid archive")):
+            rejected(s,"VALUE_READ_FAILED","failed")
+        with mock.patch("study.policy_views._host_room",side_effect=policy_views.HostSampleFailed()):
+            rejected(s,"VALUE_HOST_SAMPLE_FAILED","failed")
+        self.assertEqual(s.metrics.frontiers.completed,0)
+        rejected(self.scheduler(result_bytes=1),"VALUE_LIMIT_RESULT",lane="equity")
+
+    def test_host_pressure_between_banks_preserves_verified_prefix(self):
+        s=self.scheduler()
+        prefix=s.metrics.frontiers
+        def available():
+            return 1 if prefix.completed else 1024*policy_views.MIB
+        with mock.patch("study.policy_views._host_room",side_effect=available):
+            t=s.request([],0,"values","root",priority="background")
+            st=s.wait(t)
+            self.assertEqual((st["status"],st["error"]),("resource-limit","VALUE_LIMIT_HOST"))
+            self.assertEqual(st["bankProgress"],{"completed":1,"total":49})
+            self.assertIsNone(s.result(t))
+            self.assertFalse(s.metrics.cache)
+        again=s.request([],0,"values","foreground")
+        self.assertEqual(s.wait(again)["status"],"ready")
+        self.assertEqual(prefix.bank_runs,49)
+        expected=policy_views.metric_query(self.db,policy_views.PolicyMetrics(self.db),[],0)
+        self.assertEqual(s.result(again)["rows"],expected["rows"])
+        self.assertIsNone(s.result(t))
+
+    def test_native_allocation_failure_does_not_publish_a_partial_bank(self):
+        s=self.scheduler()
+        for module,entry,path,lane in (
+            ("replay","replay_projected_bank",[],"values"),
+            ("policy_views","replay_selected_position",[0,0,"2c"],"values"),
+            ("policy_equity","reached_equity",[],"equity"),
+        ):
+            with self.subTest(entry=entry),mock.patch(f"study.{module}._library") as library:
+                getattr(library.return_value,entry).return_value=3
+                t=s.request(path,0,lane,"ui")
+                st=s.wait(t)
+                self.assertEqual((st["status"],st["error"]),("resource-limit","VALUE_ALLOCATION_FAILED"))
+                self.assertIsNone(s.result(t))
+                self.assertEqual(s.metrics.frontiers.completed,0)
+                self.assertFalse(s.metrics.cache)
+                self.assertFalse(s.equity.cache)
+
     def test_result_cache_is_bounded_and_eviction_never_fakes_ready(self):
         one=policy_hybrid.PolicyHybrid(self.db)
         try:

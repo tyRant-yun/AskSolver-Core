@@ -117,6 +117,8 @@ class Replay:
                      *(a.ctypes.data if a is not None else None for a in arrays), interrupt)
         if status == 2:
             raise InterruptedError("study replay cancelled")
+        if status == 3:
+            raise MemoryError("study replay allocation failed")
         if status:
             raise ValueError("invalid replay layout")
         return values, actions
