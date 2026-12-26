@@ -46,6 +46,7 @@ Two-price search after a BB check, matched work and wall limits, a streamed comm
 | [WT-01](WIDE-TURN.md) | Wide turn with identical DCFR output bytes, one cold observation per route. / 宽转牌 DCFR 导出逐字节一致，每路线一次冷启动。 |
 | [WT-02](WIDE-TURN.md#follow-up--后续实验wt-02) | Proposed control for scratch reuse and copies. / 缓冲复用和拷贝开销的拟议协议。 |
 | [CPU-AUDIT-M14 / M15](../../benchmarks/ENGINEERING-LESSONS.md) | Paired frozen-policy audits with separate baselines. [中文复盘](../../benchmarks/ENGINEERING-LESSONS.zh-CN.md) |
+| [Hybrid CPU policy values](../../study/POLICY-HYBRID.md) | Admission, resumable frontier checks and paired [reader evidence](../../benchmarks/ENGINEERING-LESSONS.md). [中文复盘](../../benchmarks/ENGINEERING-LESSONS.zh-CN.md) |
 | [SRP-CAP](SRP-DEPTH-WIDTH-ACCEPTANCE.md) | Tree census and guarded run without a qualifying archive. / 结构普查及受限试跑，无达标存档。 |
 | [RIVER-FIRST-QUERY](../../benchmarks/HEAD-TO-HEAD.md) | Fresh-process pairs on a six-node river. / 六节点河牌冷进程配对。 |
 | [GPU-TERM](../../benchmarks/README.md#gpu) | Eight-row terminal batch per seat. / 每席八行终局微基准。 |
