@@ -68,8 +68,12 @@ class Replay:
         copy.root = np.zeros_like(self.root)
         return copy
 
-    def run(self, layout, group, strategy, river=None, best=False, *, projection="all", cancel=None):
-        if projection not in ("all", "rivers", "summary") or (projection == "rivers" and (not group or river is not None or len(self.game.board) != 3)):
+    def run(self, layout, group, strategy, river=None, best=False, *, projection="all", target=None, cancel=None):
+        selected = projection == "selected"
+        if (projection not in ("all", "rivers", "summary", "selected")
+            or (projection == "rivers" and (not group or river is not None or len(self.game.board) != 3))
+            or (selected and (group != 0 or type(target) is not int or not 0 <= target < len(layout.nodes)))
+            or (not selected and target is not None)):
             raise ValueError("invalid replay projection")
         g = self.game
         if len(g.board) > 3:
@@ -96,18 +100,20 @@ class Replay:
             raise ValueError("incorrect replay input")
         # Dense replay reads an already decoded policy; its duplicate strategy
         # output was never consumed. Summary mode has no per-node action planes.
-        values = np.empty((len(layout.nodes) if projection != "summary" else int(not group),
+        values = np.empty((1 if selected else len(layout.nodes) if projection != "summary" else int(not group),
                            2, len(self.hands)), "<f4")
-        actions = np.empty_like(strategy) if projection != "summary" else np.empty(0, "<f4")
+        actions = (np.empty(int(layout.sizes[target]), "<f4") if selected else
+                   np.empty_like(strategy) if projection != "summary" else np.empty(0, "<f4"))
         arrays = (layout.nodes, layout.edges, layout.starts, self.hands,
                   np.array(boards, "<u8"), reach, strategy, self.sums, values, None,
                   actions if projection != "summary" else None, self.root)
         args = (*g.widths, int(not group), len(layout.nodes), len(layout.starts), layout.length,
                 len(boards), int(best))
-        run = _library().replay_projected_bank
+        lib = _library()
+        run = lib.replay_selected_bank if selected else lib.replay_projected_bank
         run.argtypes = [c_int]*9 + [c_void_p]*13
         interrupt = _cancel_callback(cancel)
-        status = run(*args, ("all", "rivers", "summary").index(projection),
+        status = run(*args, target if selected else ("all", "rivers", "summary").index(projection),
                      *(a.ctypes.data if a is not None else None for a in arrays), interrupt)
         if status == 2:
             raise InterruptedError("study replay cancelled")

@@ -116,8 +116,10 @@ class FrozenSourceContract(unittest.TestCase):
                                          consumed_policy_sha256=pin("5"), consumed_policy_bytes=400, release_gate=True)
         self.assertEqual(target_expectation(COMPACT, "cpu", "turn")["layout"], "current-1")
         self.assertEqual(target_expectation(POLICY, "gpu", "flop")["layout"], POLICY)
+        self.assertEqual(target_expectation(POLICY,"cpu","turn")["layout"],POLICY)
+        self.assertEqual(target_expectation(POLICY,"cpu","river")["layout"],POLICY)
         with self.assertRaises(ValueError):
-            target_expectation(POLICY, "cpu", "turn")
+            target_expectation(POLICY,"gpu","turn")
         with self.assertRaises(ValueError):
             target_expectation(RLP, "cpu", "flop")
         with self.assertRaises(ValueError):

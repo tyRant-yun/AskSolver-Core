@@ -23,7 +23,7 @@ PROTOCOL = "compact-study/2"
 MODE = "compact"
 MIB = 1 << 20
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ("study/cpu_frozen.py", "study/frozen_source.py", "study/storage_target.py", "study/policy_archive.py", "study/frozen_policy.py", "study/parallel_full.py", "study/archive.py", "study/audit_s3.py", "study/capacity.py", "study/codec.py",
+SOURCES = ("study/cpu_frozen.py", "study/frozen_source.py", "study/storage_target.py", "study/policy_archive.py", "study/policy_view.py", "study/policy_views.py", "study/policy_equity.py", "study/policy_hybrid.py", "study/policy_lock.py", "study/policy_lock_cli.py", "study/policy_window.py", "study/policy_window_view.py", "study/frozen_policy.py", "study/parallel_full.py", "study/archive.py", "study/audit_s3.py", "study/capacity.py", "study/codec.py",
            "study/physical.py", "study/remaining.py", "study/replay.py", "study/policy_codec.hpp",
            "study/system_zstd.py", "study/candidate.py", "study/compact.py", "study/public_tree.py", "study/blocks.py",
            "study/stream.py", "study/stream_eval.py", "study/stream_eval.cpp", "study/model.py",
@@ -58,6 +58,7 @@ def manifest(exe):
                 frozenSourceProtocol="asksolver-frozen-policy-source/1",
                 storageTargetProtocol="asksolver-storage-target/1",
                 storageTargetProfiles=[storage_target.FULL,storage_target.STANDARD,storage_target.COMPACT,storage_target.POLICY],
+                storagePolicyStreets=["flop","turn","river"],
                 freezeRecovery=cpu_frozen.FORMAT)
 
 
@@ -80,6 +81,7 @@ def storage_capabilities(exe, source):
         encodings.append(frozen_policy.FORMAT)
     return dict(protocol=info["storageTargetProtocol"],frozenSourceProtocol=info["frozenSourceProtocol"],
                 freezeRecovery=info["freezeRecovery"],storageTargetProfiles=info["storageTargetProfiles"],
+                storagePolicyStreets=info["storagePolicyStreets"],
                 sourceEncodings=encodings,sourceCommit=source,executableSha256=info["executableSha256"],
                 evaluatorSha256=info["evaluatorSha256"],evaluatorFile=info["evaluatorFile"],sources=info["sources"])
 

@@ -24,7 +24,6 @@ def target_expectation(profile, backend, start_street):
     _check(start_street in ("flop", "turn", "river"), "unknown start street")
     _check(backend != "gpu" or start_street == "flop", "GPU starts on flop")
     if profile == POLICY:
-        _check(start_street == "flop", "policy-lossless-1 supports flop-start only")
         return dict(mode="compact", layout=POLICY, strategyEncoding="raw-average-fp32",
                     valueCoverage="strategy-reach-only/fixed-policy-lazy")
     if profile == RLP:

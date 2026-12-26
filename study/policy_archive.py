@@ -258,7 +258,7 @@ def save_policy(frame, folder, output, provenance, *, budget=Budget(), cancel=No
     start = perf_counter()
     folder, output = Path(folder), Path(output)
     game, tree = compact.geometry(frame)
-    _check(len(game.board) == 3 and tree.groups == 49, "prototype supports flop-start only")
+    _check(tree.groups == {3:49,4:48,5:0}.get(len(game.board)), "unsupported policy start street")
     topology = compact.witness(tree, folder / "topology.tsv")
     expected = 4*(tree.turn_cells+tree.river_cells)
     encoding = provenance.get("policySourceEncoding", "physical-average/2")
@@ -308,6 +308,8 @@ def save_policy(frame, folder, output, provenance, *, budget=Budget(), cancel=No
         # This layout contains the same *logical* physical-average/2 FP32 stream
         # even when the producer stage used native width. The source encoding
         # and raw/descriptor hashes stay in frozenSource and provenance.
+        if len(game.board)>3:
+            meta["policyGeometry"]="current-street-physical/1"
         return dict(meta, sourceKind="cpu-physical-average/2", qualityBasis="training-source",
                     sourceQuality=source_quality)
 
@@ -487,6 +489,30 @@ class PolicyBlocks:
                        frozen["topologySha256"] == provenance["topologySha256"] and
                        frozen["publicNodes"] == provenance["nodes"] and
                        frozen["scope"] == self.meta["scope"], "policy frozen source mismatch")
+            # GPU direct-native writer keeps this same logical policy wire
+            # format, but cannot masquerade as an RLP source. Bind its separate
+            # source/mapping/quality evidence before interpreting any chunk.
+            native_source = provenance.get("producer") == "gpu-native-frozen-policy/1"
+            if native_source or provenance.get("frozenSource",{}).get("encoding") == "research-gpu-packed-native/1":
+                from .frozen_source import canonical_sha
+                _check(native_source and "frozenSource" in provenance and not cpu and
+                       frozen["backend"] == "gpu" and frozen["encoding"] == "research-gpu-packed-native/1" and
+                       frozen["artifactSha256"] == provenance.get("sourceManifestSha256") == provenance.get("nativeSourceManifestSha256") and
+                       frozen["mappingSha256"] == provenance.get("mappingSha256") and
+                       frozen["buildSha256"] == provenance.get("buildSha256") and
+                       frozen["algorithm"] == provenance.get("algorithm") and frozen["rounds"] == provenance.get("rounds") and
+                       "manifestSha256" not in provenance and "nodeLock" not in self.meta and
+                       _hex(provenance.get("nativeBankDescriptorsSha256")) and _hex(provenance.get("encoderSha256")) and
+                       frozen["trainingLayoutSha256"] == canonical_sha(provenance.get("trainingLayout")) and
+                       frozen["precisionSha256"] == canonical_sha({"flop":"fp32","turnRiver":"e6m9"}),
+                       "native policy source provenance mismatch")
+                quality = provenance.get("sourceQuality")
+                _check(frozen["sourceQualitySha256"] == canonical_sha(quality if quality is not None else {"basis":"not-evaluated"}) and
+                       frozen["qualityBasis"] == ("gpu-checkpoint-not-evaluated" if quality is not None else "not-evaluated") and
+                       self.meta["sourceQuality"] == dict(quality="not-evaluated",rounds=frozen["rounds"],
+                           stopReason=quality["stopReason"] if quality else None,
+                           checkpointHalfPct=quality["halfPct"] if quality else None),
+                       "native policy source quality mismatch")
             self.index = []
             raw_offset, file_offset = 0, 8
             _check(len(obj["blocks"]) == (self.policy_bytes+CHUNK-1)//CHUNK, "wrong chunk count")
@@ -504,20 +530,42 @@ class PolicyBlocks:
             raise
 
     def bind(self, game, tree):
-        _check(len(game.board) == 3 and tree.groups == 49, "prototype supports flop-start only")
+        self.current = len(game.board)>3
+        _check(tree.groups == {3:49,4:48,5:0}.get(len(game.board)), "unsupported policy start street")
+        _check((self.current and self.meta.get("policyGeometry")=="current-street-physical/1" and
+                self.meta["sourceKind"]=="cpu-physical-average/2") or
+               (not self.current and "policyGeometry" not in self.meta), "policy geometry and start street disagree")
         _check(tree.nodes == self.meta["provenance"]["nodes"] and
                _witness_sha(tree) == self.meta["provenance"]["topologySha256"] and
                self.policy_bytes == 4*(tree.turn_cells+tree.river_cells), "policy topology mismatch")
         self.game, self.tree = game, tree
         # Root strategy requires no physical turn mapping at all.
-        self.bank_counts = tree.layout_counts(game.masks, game.cards)
-        self.bases = list(accumulate([tree.units[0], *(x[0] for x in self.bank_counts)], initial=0))
+        if self.current:
+            # Direct turn source stores one river per physical deck ordinal,
+            # decisions in group template order, action-major compatible rows.
+            # The order is exactly remaining.evaluate_current's producer order.
+            self.current_masks=[np.asarray(m,dtype="uint64") for m in game.masks]
+            self.current_prefix={}
+            actions=[0,0]
+            for index,node in enumerate(tree.group,tree.ntrunk):
+                if node.kind=="d":
+                    self.current_prefix[index]=tuple(actions)
+                    actions[node.seat]+=len(node.edges)
+            self.current_pitches=[tuple(int(np.count_nonzero((m & np.uint64(1<<card))==0))
+                                         for m in self.current_masks) for card in game.cards] if tree.groups else []
+            counts=[sum(a*w for a,w in zip(actions,pitches)) for pitches in self.current_pitches]
+            self.bank_counts=[]
+            self.bases=list(accumulate([tree.units[0],*counts],initial=0))
+        else:
+            self.bank_counts = tree.layout_counts(game.masks, game.cards)
+            self.bases = list(accumulate([tree.units[0], *(x[0] for x in self.bank_counts)], initial=0))
+        _check(self.bases[-1]*4==self.policy_bytes,"policy bank extent mismatch")
         self.layout_cache = OrderedDict()
         self.layout_cache_bytes = 0
         self.layout_cache_peak_bytes = 0
         self.layout_builds = 0
         # Bounds cover map/inverse arrays plus conservative container overhead.
-        self.layout_group_bytes = 8192+2*(8*sum(tree.slots)+2*len(game.cards)*sum(game.widths))
+        self.layout_group_bytes = 0 if self.current else 8192+2*(8*sum(tree.slots)+2*len(game.cards)*sum(game.widths))
         self.offset_map = []
         for nodes, base in ((tree.trunk, 0), (tree.group, tree.ntrunk)):
             offset, lookup = 0, {}
@@ -615,6 +663,16 @@ class PolicyBlocks:
         _check(0 <= local < len(nodes) and nodes[local] is node and node.kind == "d", "wrong physical decision identity")
         if not group:
             return self.physical_words(node.offset, w*k)
+        if self.current:
+            pitches=self.current_pitches[group-1]
+            local=sum(a*p for a,p in zip(self.current_prefix[index],pitches))
+            pitch=pitches[node.seat]
+            keep=(self.current_masks[node.seat] & np.uint64(1<<self.game.cards[group-1]))==0
+            _check(int(np.count_nonzero(keep))==pitch,"current policy row pitch mismatch")
+            out=np.zeros((k,w),"<f4")
+            raw=self.physical_words(self.bases[group]+local,k*pitch)
+            out[:,keep]=raw.reshape(k,pitch)
+            return out.ravel()
         slot = self.tree.keys[index]
         local, pitch, inverse = self._policy_address(group,node.seat,slot)
         keep = inverse != 65535
@@ -751,7 +809,7 @@ class PolicyStudy(StreamStudy):
         masks = self._game.masks
         opponents = [_opponents(masks[s],masks[1-s],p.reach[1-s],p.dead) for s in (0,1)]
         joint = [[w*o for w,o in zip(ws,opp)] for ws,opp in zip(p.reach,opponents)]
-        mass = fsum(joint[0]); chance = (1,45,1980)[len(p.board)-3]
+        mass = fsum(joint[0]); chance = (1,45,1980)[len(p.board)-3] if len(self._game.board)==3 else (44 if p.group else 1)
         actor = n.seat if n.kind == "d" else None
         actions = _actions(n) if actor is not None else []
         frequencies = None

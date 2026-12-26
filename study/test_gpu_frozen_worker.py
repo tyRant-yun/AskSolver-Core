@@ -33,7 +33,7 @@ class NativeStudyWorker(TestCase):
             code,out,_=self.run_worker(h,"storage-capabilities","--source-commit",sha)
             self.assertEqual(code,0,out)
             self.assertFalse(out["cudaInitialized"]);self.assertEqual(h.events,[])
-            self.assertEqual(set(out["profiles"]),{"full","standard","compact"})
+            self.assertEqual(set(out["profiles"]),{"full","standard","compact","policy"})
             self.assertIn("gpu_frozen.py",out["studyPins"]);self.assertIn("packed_native.py",out["workerPins"])
 
     def test_real_writer_after_fake_owner_teardown_all_modes(self):
