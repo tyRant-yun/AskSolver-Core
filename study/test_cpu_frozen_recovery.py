@@ -257,12 +257,15 @@ KcKd:1,AsAh:1
             with self.assertRaises(InterruptedError):
                 Encoder(tree,Replay(g,tree,top)).evaluate(1,bank,quality_response=False,cancel=lambda:True)
             expected="a"*40
-            info=dict(sourceCommit=expected,storageTargetProtocol="asksolver-storage-target/1",
-                frozenSourceProtocol="asksolver-frozen-policy-source/1",freezeRecovery=cpu_frozen.FORMAT,
-                storageTargetProfiles=[storage_target.FULL,storage_target.POLICY],executableSha256="b"*64,
-                evaluatorSha256="c"*64,evaluatorFile="test",sources={})
-            handshake=f"compact-study-packed/1 source={expected} average={frozen_policy.FORMAT} rounds=1000 bits=8,16,32 streets=3,4,5".encode()
-            with mock.patch.object(candidate,"manifest",return_value=info),mock.patch.object(candidate.subprocess,"check_output",return_value=handshake) as run:
-                result=candidate.storage_capabilities("synthetic-exe",expected)
-                self.assertEqual(result["sourceEncodings"],["physical-average/2",frozen_policy.FORMAT])
-                self.assertEqual(run.call_args.args[0],["synthetic-exe","--describe-packed-v1"])
+            # Exercise the real manifest so the capability probe cannot drift
+            # from the writer. Only the two native describe calls are simulated.
+            exe = folder/"synthetic-exe"
+            exe.write_bytes(b"test")
+            base = f"compact-study/2 source={expected} average=physical-average/2 rounds=1000 bits=8,16,32 streets=3,4,5".encode()
+            packed = f"compact-study-packed/1 source={expected} average={frozen_policy.FORMAT} rounds=1000 bits=8,16,32 streets=3,4,5".encode()
+            with mock.patch.object(candidate.subprocess, "check_output", side_effect=[base, packed]) as run:
+                result = candidate.storage_capabilities(exe, expected)
+                self.assertEqual(result["storagePolicyStreets"], ["flop", "turn", "river"])
+                self.assertEqual(result["sourceEncodings"], ["physical-average/2", frozen_policy.FORMAT])
+                self.assertEqual([call.args[0] for call in run.call_args_list],
+                                 [[exe, "--describe-v2"], [exe, "--describe-packed-v1"]])

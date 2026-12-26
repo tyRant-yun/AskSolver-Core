@@ -375,6 +375,15 @@ def archive_stamp(db):
     return current, named
 
 
+def _check_projection_source(db, cache):
+    # Identical policy words can belong to different weighted ranges.
+    # Hybrid projections also carry the original manifest and file stamp.
+    if db._blocks.digest != cache.source:
+        raise ValueError("policy archive mismatch")
+    if archive_stamp(db) != cache.stamp:
+        raise ValueError("policy archive changed")
+
+
 class PolicyMetrics:
     """One opened authenticated archive; serialize and dedup expensive work.
 
@@ -451,6 +460,8 @@ class PolicyMetrics:
 class PolicyReports:
     """Reports facade: the default path never calls an evaluator."""
     def __init__(self, db, metrics=None, cancel=None):
+        if metrics is not None:
+            _check_projection_source(db, metrics)
         self.db, self.meta, self.metrics, self.cancel = db, db.meta, metrics, cancel
         self.state = "deferred" if metrics is None else "ready"
 
@@ -509,8 +520,10 @@ def strategy_query(db, op, path, seat=0):
 
 def metric_query(db, cache, path, seat=0, cancel=None):
     # Node+seat result shares cached binary metrics with the other seat.
-    metrics, hit = cache.read(path,cancel)
     facade = PolicyReports(db,cache,cancel)
+    metrics, hit = cache.read(path,cancel)
     result = reports.range_report(facade,path,seat)
+    _cancel(cancel)
+    _check_projection_source(db, cache)
     return dict(result, evaluation=dict(method=EVALUATOR, evaluatorSha256=cache.evaluator,
                 archiveSha256=cache.source, cacheHit=hit, route=metrics.route, estimatedBytes=metrics.estimated_bytes))

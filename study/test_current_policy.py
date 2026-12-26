@@ -58,6 +58,58 @@ class CurrentPolicy(TestCase):
               precision={"bits":16})
         return game,tree,packed,raw,provenance,sealed
 
+    def test_river_metrics_reject_other_range_with_identical_policy_bytes(self):
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        frame = self.frame(5)
+        _, tree, _, raw, *_ = self.fixture(folder, frame)
+        # Force check-check. AdKc blocks both Ad hands, beats AcQc/AsQs
+        # and loses to 9hTd. Only the losing matchup's weight changes.
+        words = np.ones(tree.units[0], dtype="<f4")
+        for node in (tree.trunk[0], tree.trunk[tree.trunk[0].edges[0][1]]):
+            self.assertEqual(node.edges[0][0], 0)
+            width = tree.widths[node.seat]
+            words[node.offset+width:node.offset+width*len(node.edges)] = 0
+        words.tofile(raw/"policy.f32")
+
+        def opened(name, data):
+            path = folder/name
+            receipt = policy_archive.save_policy(data, raw, path, {})
+            return self.enterContext(policy_archive.open_policy(path, receipt["manifestSha256"]))
+
+        a = opened("a.rls", frame)
+        b = opened("b.rls", frame.replace(b"9hTd:1", b"9hTd:0.2"))
+        self.assertEqual(a.meta["provenance"]["policySha256"], b.meta["provenance"]["policySha256"])
+        for cache_type, query in ((policy_views.PolicyMetrics, policy_views.metric_query),
+                                  (policy_equity.PolicyEquity, policy_equity.equity_query)):
+            with self.subTest(cache=cache_type.__name__):
+                cache = cache_type(a)
+                for db, source, weight in ((a, cache, 1), (b, cache_type(b), .2)):
+                    report = query(db, source, [], 0)
+                    row = next(r for r in report["rows"] if r["combo"] in ("AdKc", "KcAd"))
+                    self.assertAlmostEqual(row["opponentMass"], 1.8+weight)
+                    self.assertAlmostEqual(row["eq"], 1.8/(1.8+weight), delta=2e-6)
+                    if query is policy_views.metric_query:
+                        self.assertAlmostEqual(row["ev"], 3.6/(1.8+weight), delta=2e-6)
+                with self.assertRaises(ValueError):
+                    query(b, cache, [], 0)
+                # A wrong cold request must fail before evaluating or caching.
+                cold = cache_type(a)
+                with self.assertRaises(ValueError):
+                    query(b, cold, [], 0)
+                self.assertFalse(cold.cache)
+
+    def test_fold_equity_obeys_workspace_limit(self):
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        frame = self.frame(5)
+        _, _, _, raw, *_ = self.fixture(folder, frame)
+        path = folder/"river.rls"
+        receipt = policy_archive.save_policy(frame, raw, path, {})
+        with policy_archive.open_policy(path, receipt["manifestSha256"]) as db:
+            with self.assertRaises(policy_views.ResourceBudgetExceeded):
+                policy_equity.PolicyEquity(db, limit=1).read([1, 0])
+            report = policy_equity.equity_query(db, policy_equity.PolicyEquity(db), [1, 0])
+            self.assertEqual(report["node"]["eq"], [None, None])
+
     def test_complete_current_street_native_and_raw_strategy_and_metrics(self):
         for n in (4,5):
             with self.subTest(n=n),TemporaryDirectory() as temp:

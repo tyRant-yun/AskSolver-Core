@@ -18,7 +18,7 @@ from cuda.worker.game import DECK
 from . import reports
 from .policy_views import (
     MAX_EQUITY_CACHE_BYTES, MAX_WORK_BYTES, MIB, ResourceBudgetExceeded,
-    _cancel, _host_room, archive_stamp, evaluator_identity,
+    _cancel, _check_projection_source, _host_room, archive_stamp, evaluator_identity,
 )
 from .stream_eval import _library, _cancel_callback
 from .stream_reader import _opponents
@@ -68,12 +68,14 @@ class PolicyEquity:
             # Count before creating rank boards. 64B/slot includes native
             # Hand vector, rank sorting and Python/NumPy descriptor overhead.
             nboard={3:1177,4:49,5:1}[len(p.board)]
-            estimate=64*nboard*width+64*width+16*MIB
+            fold = db._node(p.index).kind == "f"
+            # Folds skip ranking but still need the FP32 and FP64 output vectors.
+            estimate = width*(4+8) if fold else 64*nboard*width+64*width+16*MIB
+            if estimate > min(self.limit, _host_room()):
+                raise ResourceBudgetExceeded("reached equity exceeds resource budget")
             values=np.zeros(width,"<f4")
             masses=np.zeros(width,"<f8")
-            if db._node(p.index).kind!="f":
-                if estimate>min(self.limit,_host_room()):
-                    raise ResourceBudgetExceeded("reached equity exceeds resource budget")
+            if not fold:
                 boards=np.asarray(_boards(p,db._game),"<u8")
                 if len(boards)!=nboard:
                     raise ValueError("invalid reached equity board domain")
@@ -90,8 +92,6 @@ class PolicyEquity:
                     raise InterruptedError("reached equity cancelled")
                 if result:
                     raise ValueError("invalid reached equity query")
-            else:
-                estimate=values.nbytes+masses.nbytes
             _cancel(cancel)
             if archive_stamp(db)!=self.stamp or not np.isfinite(values).all() or not np.isfinite(masses).all():
                 raise ValueError("invalid or changed reached equity")
@@ -154,11 +154,11 @@ class _EquityReports:
 
 
 def equity_query(db,cache,path,seat=0,cancel=None):
+    _check_projection_source(db, cache)
     result,hit=cache.read(path,cancel)
     _,_,estimate=result
     report=reports.range_report(_EquityReports(db,cache,path,result,cancel),path,seat)
     _cancel(cancel)
-    if archive_stamp(db)!=cache.stamp:
-        raise ValueError("equity archive changed")
+    _check_projection_source(db, cache)
     return dict(report,evaluation=dict(method=EQUITY_METHOD,archiveSha256=cache.source,
                 evaluatorSha256=cache.evaluator,cacheHit=hit,estimatedBytes=estimate))
