@@ -17,10 +17,12 @@ _METRICS = ("metric-range",)
 _EQUITY = ("equity-range",)
 
 
-def serve(db, mode, source, sink, budget=MAX_WORK_BYTES):
+def serve(db, mode, source, sink, budget=None):
     if mode=="hybrid":
         from .policy_hybrid import serve_hybrid
         return serve_hybrid(db,source,sink,budget)
+    if budget is None:
+        budget = MAX_WORK_BYTES
     stamp = archive_stamp(db)
     metrics = None
     equity = None
@@ -66,9 +68,9 @@ def main(argv=None):
     parser.add_argument("archive")
     parser.add_argument("digest")
     parser.add_argument("mode", choices=("strategy", "metrics", "equity", "hybrid"))
-    parser.add_argument("--budget-bytes",type=int,default=MAX_WORK_BYTES)
+    parser.add_argument("--budget-bytes",type=int,help="Fixed cap up to 256 MiB (hybrid defaults to automatic admission)")
     args = parser.parse_args(argv)
-    if not 0<args.budget_bytes<=MAX_WORK_BYTES:
+    if args.budget_bytes is not None and not 0<args.budget_bytes<=MAX_WORK_BYTES:
         parser.error("invalid fixed-policy memory budget")
     try:
         with open_policy(args.archive, args.digest) as db:

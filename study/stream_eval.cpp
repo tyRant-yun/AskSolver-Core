@@ -4,6 +4,7 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <new>
 #include <stdexcept>
 #include <vector>
 
@@ -370,6 +371,7 @@ static int replay_impl(
         }
         return 0;
     } catch (const Cancelled&) { return 2; }
+    catch (const std::bad_alloc&) { return 3; }
     catch (...) { return 1; }
 }
 
@@ -429,6 +431,7 @@ static int replay_position_impl(
         std::copy(out.begin(), out.end(), centred);
         return 0;
     } catch (const Cancelled&) { return 2; }
+    catch (const std::bad_alloc&) { return 3; }
     catch (...) { return 1; }
 }
 
@@ -479,6 +482,7 @@ extern "C" __declspec(dllexport) int reached_equity(
         }
         return 0;
     } catch (const Cancelled&) { return 2; }
+    catch (const std::bad_alloc&) { return 3; }
     catch (...) { return 1; }
 }
 

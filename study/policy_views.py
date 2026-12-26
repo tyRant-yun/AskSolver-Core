@@ -20,6 +20,7 @@ from .stream_reader import _opponents
 
 MIB = 1 << 20
 MAX_WORK_BYTES = 256*MIB
+MAX_AUTO_WORK_BYTES = 512*MIB
 MAX_VISIT_CELLS = 20_000_000
 MAX_STREAM_VISIT_CELLS = 24_000_000_000
 MAX_CACHE_BYTES = 8*MIB
@@ -31,20 +32,68 @@ EVALUATOR = "fixed-subtree-native/1"
 
 
 class ResourceBudgetExceeded(ValueError):
-    pass
+    def __init__(self, message, code="VALUE_RESOURCE_LIMIT"):
+        super().__init__(message)
+        self.code = code
+
+
+class HostSampleFailed(RuntimeError):
+    """No trustworthy physical/commit headroom measurement is available."""
 
 
 def _host_room():
     # Dynamic host reserve before each incremental scratch allocation.
     if os.name == "nt":
-        from .candidate import available
-        return available()
-    with open("/proc/meminfo", "r", encoding="ascii") as fp:
-        for line in fp:
-            if line.startswith("MemAvailable:"):
-                free = int(line.split()[1])*1024
-                return max(0, free-max(free//8,768*MIB))
-    raise ResourceBudgetExceeded("fixed-policy host memory cannot be sampled")
+        from .candidate import Failure, available
+        try:
+            return available()
+        except (Failure, OSError) as exc:
+            raise HostSampleFailed("fixed-policy host memory cannot be sampled") from exc
+    try:
+        with open("/proc/meminfo", "r", encoding="ascii") as fp:
+            for line in fp:
+                if line.startswith("MemAvailable:"):
+                    free = int(line.split()[1])*1024
+                    return max(0, free-max(free//8,768*MIB))
+    except (OSError, ValueError, IndexError) as exc:
+        raise HostSampleFailed("fixed-policy host memory cannot be sampled") from exc
+    raise HostSampleFailed("fixed-policy host memory cannot be sampled")
+
+
+@dataclass(frozen=True)
+class _Workspace:
+    # Only the hybrid owner may omit the total. The explicit CLI and
+    # standalone evaluators keep their original 256 MiB ceiling.
+    total: int | None
+    reserved: int = 0
+
+    @property
+    def limit(self):
+        return (MAX_AUTO_WORK_BYTES if self.total is None else self.total) - self.reserved
+
+    def admit(self, needed, message="fixed-policy evaluation exceeds resource budget",
+              code="VALUE_LIMIT_WORKSPACE"):
+        if needed > self.limit:
+            raise ResourceBudgetExceeded(message, code)
+        room = _host_room()
+        if self.total is None:
+            # One heavy scheduler per host, but other readers/processes may
+            # coexist. Only grow beyond the legacy allowance within half of
+            # current post-reserve headroom. Never allocate the ceiling.
+            room = min(room, max(MAX_WORK_BYTES, room // 2) - self.reserved)
+        if needed > room:
+            raise ResourceBudgetExceeded(message, "VALUE_LIMIT_HOST")
+
+    def less(self, occupied):
+        return _Workspace(self.total, self.reserved + occupied)
+
+
+def _workspace(limit):
+    if isinstance(limit, _Workspace):
+        return limit
+    if type(limit) is not int or not 0 < limit <= MAX_WORK_BYTES:
+        raise ValueError("invalid evaluation budget")
+    return _Workspace(limit)
 
 
 def _cancel(cancel):
@@ -56,9 +105,11 @@ def _admit(nodes, units, width, board_count, visits=1, limit=MAX_WORK_BYTES):
     # Conservative incremental estimated workspace, not an OS-enforced cap.
     # Dense policy, native scratch, materialized values, board rank rows and
     # Python + native descriptor overhead. Reject before allocation.
+    if (nodes * width + units) * visits > MAX_VISIT_CELLS:
+        raise ResourceBudgetExceeded("fixed-policy evaluation exceeds partition resource budget",
+                                     "VALUE_LIMIT_GROUP_CELLS")
     estimated = nodes * (256 + 8 * width) + 20 * units + 64 * board_count * width + 16*MIB
-    if (estimated > min(limit,_host_room()) or (nodes * width + units) * visits > MAX_VISIT_CELLS):
-        raise ResourceBudgetExceeded("fixed-policy evaluation exceeds prototype resource budget")
+    _workspace(limit).admit(estimated)
     return estimated
 
 
@@ -100,7 +151,7 @@ class FlopFrontiers:
         if self.stamp != archive_stamp(db) or group != self.completed+1:
             raise ValueError("changed or out-of-order policy frontier")
         if result.nbytes > self.limit:
-            raise ResourceBudgetExceeded("frontier cache exceeds budget")
+            raise ResourceBudgetExceeded("frontier cache exceeds budget", "VALUE_LIMIT_FRONTIER")
         if (not np.isfinite(result).all() or self.sums is not None and
             (result.shape!=self.sums.shape or result.dtype!=self.sums.dtype)):
             raise ValueError("invalid policy frontier")
@@ -125,20 +176,24 @@ def _flop(db, p, cancel, limit, frontiers=None, progress=None, cooperative=False
     frontier_bytes=len(t.frontier)*width*8
     retained=frontiers is not None and frontier_bytes<=frontiers.limit
     if cooperative and not retained:
-        raise ResourceBudgetExceeded("cooperative frontier exceeds retained cache budget")
+        raise ResourceBudgetExceeded("cooperative frontier exceeds retained cache budget", "VALUE_LIMIT_FRONTIER")
     if cooperative and (len(t.group)*width+t.units[1])*t.groups>MAX_STREAM_VISIT_CELLS:
-        raise ResourceBudgetExceeded("fixed-policy total work exceeds streaming limit")
+        raise ResourceBudgetExceeded("fixed-policy total work exceeds streaming limit", "VALUE_LIMIT_TOTAL_CELLS")
     if retained and frontiers.stamp!=archive_stamp(db):
         raise ValueError("policy frontier changed")
     cached=frontiers.completed if retained else 0
-    # Replay.weights, sums, optional cache and atomic per-bank scratch are
-    # separately bounded; keep the old conservative node/layout estimate.
-    extra=frontier_bytes*(5 if retained else 2)
-    estimated = (_admit(len(t.group), t.units[1], width, 49, 1 if cooperative else t.groups, limit)
-                 if cached<t.groups else 0)
-    root_bytes = _admit(len(t.trunk), t.units[0], width, 1177, 1, limit)
-    if estimated + root_bytes + extra > min(limit,_host_room()):
-        raise ResourceBudgetExceeded("fixed-policy evaluation exceeds aggregate resource budget")
+    # Each native call owns its rank rows until it returns. Keep the
+    # entire conservative trunk charge except those 1,177 rows during
+    # group replay, including both margins and atomic frontier scratch.
+    budget = _workspace(limit)
+    extra = frontier_bytes * (5 if retained else 2)
+    root_bytes = _admit(len(t.trunk), t.units[0], width, 1177, 1, budget)
+    root_ranks = 64 * 1177 * width
+    resident = root_bytes - root_ranks + extra
+    estimated = (_admit(len(t.group), t.units[1], width, 49, 1 if cooperative else t.groups, budget)
+                 if cached < t.groups else 0)
+    peak = resident + max(root_ranks, estimated)
+    budget.admit(peak, "fixed-policy evaluation exceeds aggregate resource budget")
     _cancel(cancel)
     root = Layout(t, trunk=True)
     top = _dense(db, 0, root, cancel)
@@ -151,6 +206,7 @@ def _flop(db, p, cancel, limit, frontiers=None, progress=None, cooperative=False
         layout = Layout(t)
         for group in range(cached+1, t.groups+1):
             _cancel(cancel)
+            budget.less(resident).admit(estimated)
             policy = _dense(db, group, layout, cancel)
             if retained:
                 # Replay can be cancelled during a bank; only merge private
@@ -165,16 +221,17 @@ def _flop(db, p, cancel, limit, frontiers=None, progress=None, cooperative=False
             del policy
             if progress:
                 progress(group,t.groups)
+        del layout
     _cancel(cancel)
+    budget.less(resident).admit(root_ranks)
     values,actions=replay.run(root,0,top,projection="selected",target=p.index,cancel=cancel)
-    return values[0],actions,estimated+root_bytes+extra
+    return values[0],actions,peak
 
 
 def _local(db, p, cancel, limit, frontier_values=None):
     g, t = db._game, db._tree
     width = sum(g.widths)
-    if min(limit,_host_room())<=16*MIB:
-        raise ResourceBudgetExceeded("fixed-policy evaluation exceeds prototype resource budget")
+    _workspace(limit).admit(16*MIB+1)
     # Iterative count before dense buffers, bounded by the already admitted tree.
     ids = []
     todo = [p.index]
@@ -189,7 +246,8 @@ def _local(db, p, cancel, limit, frontier_values=None):
         if n.kind != 'c' or frontier_values is None:
             todo.extend(child for _, child in reversed(n.edges))
         if len(ids) * width + slots > MAX_VISIT_CELLS:
-            raise ResourceBudgetExceeded("fixed-policy evaluation exceeds prototype resource budget")
+            raise ResourceBudgetExceeded("fixed-policy evaluation exceeds partition resource budget",
+                                         "VALUE_LIMIT_GROUP_CELLS")
     on_river = len(p.board) == 5
     estimated = _admit(len(ids), slots, width, 1 if on_river else 49, 1, limit)
     # Game has no instance DECK; preserve the worker's canonical card order.
@@ -242,6 +300,8 @@ def _local(db, p, cancel, limit, frontier_values=None):
                interrupt)
     if status==2:
         raise InterruptedError("fixed-policy local replay cancelled")
+    if status == 3:
+        raise MemoryError("fixed-policy local allocation failed")
     if status:
         raise ValueError("fixed-policy local replay failed")
     _cancel(cancel)
@@ -268,12 +328,13 @@ def _turn_stream(db,p,path,cancel,limit):
     width=sum(db._game.widths)
     # Retain only counterfactual frontier sums, not descendant value planes.
     roots=[]
-    room=min(limit,_host_room())
+    budget = _workspace(limit)
     for item in _frontier_paths(db,path):
-        if (len(roots)+1)*(width*16+512)+16*MIB>=room:
-            raise ResourceBudgetExceeded("turn frontier exceeds resource budget")
+        budget.admit((len(roots)+1)*(width*16+512)+16*MIB+1,
+                     "turn frontier exceeds resource budget", "VALUE_LIMIT_FRONTIER")
         roots.append(item)
     bound=len(roots)*(width*16+512)+16*MIB
+    scratch = budget.less(bound)
     sums={i:np.zeros(width,"<f8") for _,i in roots}
     river_cards=[c for c in DECK if c not in p.board]
     peak=bound
@@ -281,10 +342,10 @@ def _turn_stream(db,p,path,cancel,limit):
         for card in river_cards:
             _cancel(cancel)
             child=db._position(prefix+(card,))
-            _,_,estimate,centred=_local(db,child,cancel,limit-bound)
+            _,_,estimate,centred=_local(db,child,cancel,scratch)
             sums[i]+=centred
             peak=max(peak,bound+estimate)
-    v,a,estimate,centred=_local(db,p,cancel,limit-bound,sums)
+    v,a,estimate,centred=_local(db,p,cancel,scratch,sums)
     return v,a,max(peak,bound+estimate),centred
 
 
@@ -313,15 +374,16 @@ def _flop_stream(db,p,path,cancel,limit):
             node=db._node(todo.pop())
             work+=width+(len(node.edges)*g.widths[node.seat] if node.kind=="d" else 0)
             if work*t.groups>MAX_STREAM_VISIT_CELLS:
-                raise ResourceBudgetExceeded("fixed-policy total work exceeds streaming limit")
+                raise ResourceBudgetExceeded("fixed-policy total work exceeds streaming limit", "VALUE_LIMIT_TOTAL_CELLS")
             todo.extend(child for _,child in node.edges)
     root_bound=_admit(len(t.trunk),t.units[0],width,1177,1,limit)
     root=Layout(t,trunk=True)
     top=_dense(db,0,root,cancel)
     replay=Replay(g,t,top)
     resident=16*MIB+top.nbytes+3*replay.weights.nbytes+root.nodes.nbytes+root.edges.nbytes
-    if resident>=limit:
-        raise ResourceBudgetExceeded("flop frontier exceeds resource budget")
+    budget = _workspace(limit)
+    budget.admit(resident+1, "flop frontier exceeds resource budget", "VALUE_LIMIT_FRONTIER")
+    scratch = budget.less(resident)
     starts={i:j for j,(i,_,_) in enumerate(t.frontier)}
     peak=root_bound
     for prefix,i in requested:
@@ -331,7 +393,7 @@ def _flop_stream(db,p,path,cancel,limit):
             _cancel(cancel)
             child_path=prefix+(card,)
             child=db._position(child_path)
-            _,_,estimate,centred=_eval_local(db,child,child_path,cancel,limit-resident)
+            _,_,estimate,centred=_eval_local(db,child,child_path,cancel,scratch)
             replay.sums[starts[i]]+=centred
             peak=max(peak,resident+estimate)
     _cancel(cancel)
@@ -394,9 +456,8 @@ class PolicyMetrics:
     def __init__(self, db, *, limit=MAX_WORK_BYTES):
         if db.meta.get("analysisProfile") != PROFILE:
             raise ValueError("not a lazy policy archive")
-        if type(limit) is not int or not 0 < limit <= MAX_WORK_BYTES:
-            raise ValueError("invalid evaluation budget")
-        self.db, self.limit = db, limit
+        self.budget = _workspace(limit)
+        self.db, self.limit = db, self.budget.limit
         self.lock = RLock()
         self.cache = OrderedDict()
         self.used = 0
@@ -419,28 +480,28 @@ class PolicyMetrics:
             p = self.db._position(key[-1])
             start_cards=len(self.db._game.board)
             if start_cards==5:
-                v,a,est,_=_local(self.db,p,cancel,self.limit);route="local"
+                v,a,est,_=_local(self.db,p,cancel,self.budget);route="local"
             elif start_cards==4 and not p.group:
                 # A direct turn's group is a physical river bank. Its trunk
                 # chance has only a representative template edge, so evaluating
                 # as a flop or as one arbitrary river would be wrong.
-                v,a,est,_=_turn_stream(self.db,p,key[-1],cancel,self.limit);route="river-frontiers"
+                v,a,est,_=_turn_stream(self.db,p,key[-1],cancel,self.budget);route="river-frontiers"
             elif p.group:
                 try:
-                    v,a,est,_=_local(self.db,p,cancel,self.limit); route="local"
+                    v,a,est,_=_local(self.db,p,cancel,self.budget); route="local"
                 except ResourceBudgetExceeded:
                     if len(p.board)!=4:
                         raise
-                    v,a,est,_=_turn_stream(self.db,p,key[-1],cancel,self.limit); route="river-frontiers"
+                    v,a,est,_=_turn_stream(self.db,p,key[-1],cancel,self.budget); route="river-frontiers"
             else:
                 try:
-                    v,a,est=_flop(self.db,p,cancel,self.limit,self.frontiers,progress,cooperative); route="bulk-bank"
+                    v,a,est=_flop(self.db,p,cancel,self.budget,self.frontiers,progress,cooperative); route="bulk-bank"
                 except ResourceBudgetExceeded:
                     # Cooperative jobs may not silently fall back to a long
                     # restart-only whole-root path. Report its bounded limit.
                     if cooperative:
                         raise
-                    v,a,est=_flop_stream(self.db,p,key[-1],cancel,self.limit); route="turn-frontiers"
+                    v,a,est=_flop_stream(self.db,p,key[-1],cancel,self.budget); route="turn-frontiers"
             _cancel(cancel)
             if self.stamp != archive_stamp(self.db):
                 raise ValueError("policy archive changed")
