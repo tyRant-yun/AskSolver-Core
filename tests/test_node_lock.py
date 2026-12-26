@@ -83,7 +83,10 @@ class River(unittest.TestCase):
         q = request(db, [1], {"KhAc": {"fold": 1.}, "KcKd": {"fold": 1.}}, "equilibrium", 4096)
         r = run(db, q)
         self.assertTrue(r["bothMet"])
-        self.assertGreater(r["deltaBoundsBb"][0], .5)
+        # KhAc always calls QQ, so bluffing QQ loses even if KK folds.
+        # AA can take the checkdown. Value before is -9/11, after +1.
+        self.assertLessEqual(r["deltaBoundsBb"][0], 20/11)
+        self.assertGreaterEqual(r["deltaBoundsBb"][1], 20/11)
         self.assertAlmostEqual(r["locked"]["evBb"][0], 1., delta=.0004)
         self.assertGreater(r["locked"]["unlocked"]["halfNashConvBb"], .3)
         self.assertLessEqual(r["locked"]["restricted"]["halfNashConvPctPot"], .01)
@@ -193,4 +196,95 @@ class Turn(unittest.TestCase):
             preview(db, q)
         q["paired"]["extra"][1]["path"] = [0, 0, "Jh", 1]
         with self.assertRaises(ValueError):
+            preview(db, q)
+
+
+def synthetic_flop(folder):
+    """Public two-by-two fixture. Real physical writer, hand-set exact binary probabilities."""
+    from itertools import chain
+    from cuda.worker.game import DECK
+    from study import compact
+    import numpy as np
+
+    frame = b"""riverline-flop-capacity/1
+Th,Jh,Qh
+200
+100
+100
+7d7h:0.75,KcAd:0.5
+9hTd:1,QcAd:0.5
+0/5000/-/-/-
+0/5000/-/-/-
+0/5000/-/-/-
+"""
+    game, tree = compact.geometry(frame)
+    with (folder/"topology.tsv").open("w", encoding="ascii", newline="\n") as fp:
+        for node in chain(tree.trunk, tree.group):
+            fields = (["d", node.seat, node.amount, *(k for k, _ in node.edges)] if node.kind == "d" else
+                      ["f", node.seat, int(2*node.amount)] if node.kind == "f" else
+                      ["c", node.amount] if node.kind == "c" else ["s", int(2*node.amount)])
+            fp.write(" ".join(map(str, fields))+"\n")
+
+    def rows(seat, arity, turn=None, river=None):
+        if turn is None:
+            rates = [[.25, .75], [.75, .5]]
+        elif river is None:
+            rates = [[.75 if DECK[turn][1] == "h" else .25, .5], [.5, .25 if DECK[turn][1] == "h" else .75]]
+        else:
+            rates = [[.5, .25 if DECK[river][1] == "h" else .75], [.75 if DECK[river][1] == "h" else .25, .5]]
+        dead = sum(1 << c for c in (turn, river) if c is not None)
+        side = [p for hand, p in zip(game.masks[seat], rates[seat]) if not hand & dead]
+        return [1.] * len(side) if arity == 1 else [1-p for p in side] + side
+
+    top = [0.] * tree.units[0]
+    for node in tree.trunk:
+        if node.kind == "d":
+            part = rows(node.seat, len(node.edges))
+            top[node.offset:node.offset+len(part)] = part
+    with (folder/"policy.f32").open("wb") as fp:
+        fp.write(np.asarray(top, "<f4").tobytes())
+        for card in game.cards:
+            following = [None] + [c for c in game.cards if c != card]
+            for s, _, ordinal, arity in tree.layout_order():
+                fp.write(np.asarray(rows(s, arity, card, following[ordinal]), "<f4").tobytes())
+    archive = folder/"flop.rls"
+    receipt = policy_archive.save_policy(frame, folder, archive, {})
+    return archive, receipt["manifestSha256"]
+
+
+class Flop(unittest.TestCase):
+    def test_all_ordered_cards_and_nested_windows(self):
+        path = Path(self.enterContext(TemporaryDirectory()))
+        file, key = synthetic_flop(path)
+        db = self.enterContext(policy_archive.open_policy(file, key))
+        self.assertTrue(db.verify())
+        q = request(db, [1], {"9hTd": {"fold": .75}})
+        q["paired"]["observe"] = [[0, 0], [0, 0, "Kh"], [0, 0, "Kh", 0, 0],
+                                  [0, 0, "Kh", 0, 0, "Ah"], [0, 0, "7d", 0, 0, "Ad"],
+                                  [0, 0, "Kh", 0, 0, "2c"], [0, 0, "2c", 0, 0, "Kh"]]
+        r = run(db, q)
+        self.assertEqual(r["cost"]["nodes"], 19165)
+        # Three compatible deals, 45*44 ordered runouts per deal. Independent
+        # integer enumeration at quarter frequencies gives this fixed gain.
+        self.assertAlmostEqual(r["fixed"]["evBb"][0]-r["source"]["evBb"][0], 73/330, 12)
+        self.assertAlmostEqual(r["deltaBb"], .1275058275058275, 12)
+        self.assertEqual(r["nodes"][0]["baseline"]["frequencies"], [1., 0.])
+        self.assertEqual(r["nodes"][0]["locked"]["frequencies"], [0., 1.])
+        self.assertIsNone(r["nodes"][1]["baseline"]["frequencies"])
+        self.assertAlmostEqual(r["nodes"][1]["locked"]["onReference"][0], 5/7, 12)
+        self.assertAlmostEqual(r["nodes"][1]["locked"]["frequencies"][0], 9/13, 12)
+        self.assertAlmostEqual(r["nodes"][2]["source"]["deals"]["Kh"], 1/45, 12)
+        self.assertAlmostEqual(r["nodes"][4]["source"]["deals"]["Ah"], 1/44, 12)
+        self.assertIsNone(r["nodes"][4]["locked"]["deals"]["Ah"])
+        self.assertEqual(r["nodes"][6]["source"]["reach"], 0.)
+        self.assertIsNone(r["nodes"][6]["source"]["frequencies"])
+        self.assertNotEqual(r["nodes"][7]["source"]["reach"], r["nodes"][8]["source"]["reach"])
+        # Reusing the exact incoming weights at a nested root must preserve its source EV.
+        for index, root in [(3, [0, 0, "Kh"]), (5, [0, 0, "Kh", 0, 0, "Ah"])]:
+            sub = request(db, root + [1], q["rule"]["rows"])
+            sub["root"] = root
+            child = run(db, sub)
+            self.assertAlmostEqual(child["source"]["evBb"][0], r["nodes"][index]["source"]["evBb"][0], 12)
+        q.update(mode="equilibrium", rounds=4096)
+        with self.assertRaisesRegex(ValueError, "budget"):
             preview(db, q)

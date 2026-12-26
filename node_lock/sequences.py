@@ -39,6 +39,7 @@ class Seat:
     def seal(self):
         if self.next_id != self.size:
             raise ValueError("wrong action count")
+        self.active = np.bincount(self.row, self.reference)[self.row] > 0.
         self.order = []
         for layer in self.layers:
             ids = np.concatenate(layer)
@@ -62,6 +63,7 @@ class Legal:
         self.table = table
         self.fixed = table.fixed.copy() if constrained else np.zeros(table.size)
         self.free = table.free.copy() if constrained else np.ones(table.size, dtype=bool)
+        self.free &= table.active
         self.free[0], self.fixed[0] = False, 1.
         self.row = table.row
         self.mass = np.maximum(0., 1. - np.bincount(self.row, self.fixed))

@@ -142,7 +142,13 @@ def compare(db, selection, cancel):
     hero = 1-header["actor"]
     reference = game.reference
     fixed = reference.copy()
-    fixed[1-hero] = game.constrained[1-hero].mix(reference[1-hero])
+    fixed[1-hero] = reference[1-hero].copy()
+    # Exact untouched rows: never round them by normalizing a second time.
+    for target in header["constraints"]:
+        ids = game.points[tuple(target["path"])].actions
+        for row in target["rows"]:
+            hand = game.hands[1-hero].index(row["combo"])
+            fixed[1-hero][ids[hand]] = row["fixed"]
     build_ms = 1000*(perf_counter()-started)
     source = audit(game, reference, game.open)
     fixed_ev = float(game.values(game.realize(fixed)).sum())

@@ -87,14 +87,14 @@ class Window:
                 require(paid[0] == paid[1] and raw.pot + sum(paid) == n.amount,
                         "deal without matched payment")
                 deck = [c for c in raw.cards if not dead & (1 << c)]
-                require(len(board) == 4 and len(deck) == 48 and
-                        len(n.edges) == (len(deck) if group else 1), "incomplete physical river")
+                require(len(board) in (3, 4) and len(deck) == 52 - len(board) and
+                        len(n.edges) == (len(deck) if group else 1), "incomplete physical deal")
                 for ordinal, card in enumerate(deck):
                     next_group = group or ordinal + 1
                     child = n.edges[ordinal if group else 0][1]
                     name = DECK[card]
                     walk(key+(name,), child, next_group, board+(name,), dead | 1 << card,
-                         paid, parents, depths, deals*44)
+                         paid, parents, depths, deals*(len(deck)-4))
             else:
                 require(n.kind in ("f", "s") and paid[0] == paid[1] and
                         2*n.amount == raw.pot + sum(paid), "unmatched terminal payment")
