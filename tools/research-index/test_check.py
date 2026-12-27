@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from check import CATALOG, PUBLICATIONS, ROOT, check_catalog
+from check import ARCHIVE, CATALOG, PUBLICATIONS, ROOT, check_catalog
 
 
 class CatalogTests(unittest.TestCase):
@@ -14,16 +14,53 @@ class CatalogTests(unittest.TestCase):
         scratch.mkdir(parents=True, exist_ok=True)
         self.root = Path(self.enterContext(TemporaryDirectory(dir=scratch)))
         self.catalog = json.loads((ROOT / CATALOG).read_text(encoding="utf-8"))
+        archive = json.loads((ROOT / ARCHIVE).read_text(encoding="utf-8"))
+        self.archive = archive
+        manifest = self.root / ARCHIVE
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text(json.dumps(archive), encoding="utf-8")
         self.entries = self.catalog["experiments"]
         self.stages = self.catalog["research_stages"]
         for entry in self.entries + self.stages:
             paths = [entry["report"], *entry["data"], *entry.get("figures", [])]
             paths.extend(entry[key] for key in ("runner", "plotter") if key in entry)
             for name in paths:
+                if name in archive["files"]:
+                    continue
                 path = self.root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('{"example": true}' if path.suffix == ".json" else "fixture",
                                 encoding="utf-8")
+
+        for name in archive["retainedFixtures"]:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes((ROOT / name).read_bytes())
+
+    def test_archive_reference_wrong_commit(self):
+        entry = next(e for e in self.entries if e.get("archiveCommit"))
+        entry["archiveCommit"] = "0" * 40
+        with self.assertRaisesRegex(ValueError, "archive reference"):
+            self.check()
+
+    def test_omitted_archive_source(self):
+        entry = next(e for e in self.entries if e.get("archiveCommit"))
+        entry.pop("archiveCommit")
+        with self.assertRaisesRegex(ValueError, "archive reference"):
+            self.check()
+
+    def test_archive_manifest_cannot_be_replaced_with_empty_index(self):
+        archive = self.archive
+        archive["files"] = {}
+        (self.root / ARCHIVE).write_text(json.dumps(archive), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "inventory mismatch"):
+            self.check()
+
+    def test_archive_retained_fixture_is_not_optional(self):
+        path = self.root / next(iter(self.archive["retainedFixtures"]))
+        path.write_text("changed", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "retained fixture changed"):
+            self.check()
 
     def check(self):
         (self.root / CATALOG).write_text(json.dumps(self.catalog), encoding="utf-8")
@@ -46,7 +83,7 @@ class CatalogTests(unittest.TestCase):
                 self.check()
 
     def test_evidence_must_be_present_and_readable(self):
-        path = self.root / self.stages[0]["data"][0]
+        path = self.root / next(e for e in self.stages if e["id"] == "W5")["data"][0]
         for content in ("", "{", "{}", "null"):
             with self.subTest(content=content), self.assertRaises(ValueError):
                 path.write_text(content, encoding="utf-8")

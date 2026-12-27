@@ -9,9 +9,14 @@
       "stage": "hu-flop-pair",
       "report": "benchmarks/flop_save/README.md",
       "runner": "benchmarks/flop_save/fixture.py",
-      "data": ["benchmarks/flop_save/results.json"],
+      "data": [
+        "benchmarks/flop_save/results.json"
+      ],
       "reproduction": "public_input_generator_and_local_engine_protocol",
-      "related": ["GPU-DIRECT-FULL", "STUDY-S3"]
+      "related": [
+        "GPU-DIRECT-FULL",
+        "STUDY-S3"
+      ]
     },
     {
       "id": "STUDY-S3",
@@ -19,7 +24,9 @@
       "stage": "storage",
       "report": "study/S3-RESULTS.md",
       "runner": "study/audit_s3.py",
-      "data": ["study/s3-results.json"],
+      "data": [
+        "study/s3-results.json"
+      ],
       "reproduction": "public_fixture_and_private_pinned_policy_replay"
     },
     {
@@ -28,7 +35,9 @@
       "stage": "storage",
       "report": "study/S3.md",
       "runner": "cuda/worker/worker.py",
-      "data": ["study/gpu-direct-results.json"],
+      "data": [
+        "study/gpu-direct-results.json"
+      ],
       "reproduction": "public_small_cuda_fixture_and_private_full_tree_timing"
     },
     {
@@ -63,7 +72,9 @@
         "benchmarks/flop_pair/results/figures/cost-quality.svg"
       ],
       "plotter": "benchmarks/flop_pair/charts.py",
-      "related": ["SRP-CAP"],
+      "related": [
+        "SRP-CAP"
+      ],
       "reproduction": "public_offline_decision_cost_and_residency_replay_private_hu_source_for_resolve"
     },
     {
@@ -72,8 +83,13 @@
       "stage": "gpu-art8",
       "report": "benchmarks/art8/README.md",
       "runner": "benchmarks/art8/bench.py",
-      "data": ["benchmarks/art8/baseline.csv", "benchmarks/art8/results.json", "benchmarks/art8/diagnostics.json"],
-      "reproduction": "pinned_external_pack_and_offline_replay_checks"
+      "data": [
+        "benchmarks/art8/baseline.csv",
+        "benchmarks/art8/results.json",
+        "benchmarks/art8/diagnostics.json"
+      ],
+      "reproduction": "pinned_external_pack_and_offline_replay_checks",
+      "archiveCommit": "0da8eb11242232ed79079d72a76e907e81355245"
     },
     {
       "id": "ART8-G2",
@@ -81,9 +97,15 @@
       "stage": "gpu-art8",
       "report": "benchmarks/art8/G2.md",
       "runner": "benchmarks/art8/bench.py",
-      "data": ["benchmarks/art8/g2.json", "benchmarks/art8/g2_profile.json"],
-      "related": ["ART8-G1"],
-      "reproduction": "3BP1_BIG2_only"
+      "data": [
+        "benchmarks/art8/g2.json",
+        "benchmarks/art8/g2_profile.json"
+      ],
+      "related": [
+        "ART8-G1"
+      ],
+      "reproduction": "3BP1_BIG2_only",
+      "archiveCommit": "0da8eb11242232ed79079d72a76e907e81355245"
     },
     {
       "id": "ART8-G3",
@@ -91,9 +113,15 @@
       "stage": "gpu-art8",
       "report": "benchmarks/art8/G3.md",
       "runner": "benchmarks/art8/bench.py",
-      "data": ["benchmarks/art8/g3.json", "benchmarks/art8/g3_profile.json"],
-      "related": ["ART8-G2"],
-      "reproduction": "3BP1_BIG2_only"
+      "data": [
+        "benchmarks/art8/g3.json",
+        "benchmarks/art8/g3_profile.json"
+      ],
+      "related": [
+        "ART8-G2"
+      ],
+      "reproduction": "3BP1_BIG2_only",
+      "archiveCommit": "0da8eb11242232ed79079d72a76e907e81355245"
     },
     {
       "id": "ART8-G4",
@@ -101,11 +129,20 @@
       "stage": "gpu-art8",
       "report": "benchmarks/art8/G4.md",
       "runner": "benchmarks/art8/bench.py",
-      "data": ["benchmarks/art8/g4.json", "benchmarks/art8/g4_profile.json"],
-      "figures": ["benchmarks/art8/g4.svg"],
+      "data": [
+        "benchmarks/art8/g4.json",
+        "benchmarks/art8/g4_profile.json"
+      ],
+      "figures": [
+        "benchmarks/art8/g4.svg"
+      ],
       "plotter": "benchmarks/art8/plot_g4.py",
-      "related": ["ART8-G1", "ART8-G3"],
-      "reproduction": "pinned_external_pack_and_offline_replay_checks"
+      "related": [
+        "ART8-G1",
+        "ART8-G3"
+      ],
+      "reproduction": "pinned_external_pack_and_offline_replay_checks",
+      "archiveCommit": "0da8eb11242232ed79079d72a76e907e81355245"
     },
     {
       "id": "ART8-G5",
@@ -113,9 +150,15 @@
       "stage": "gpu-art8",
       "report": "benchmarks/art8/G5.md",
       "runner": "benchmarks/art8/bench.py",
-      "data": ["benchmarks/art8/g5.json", "benchmarks/art8/g5_profile.json"],
-      "related": ["ART8-G4"],
-      "reproduction": "3BP1_BIG2_SRP1_only"
+      "data": [
+        "benchmarks/art8/g5.json",
+        "benchmarks/art8/g5_profile.json"
+      ],
+      "related": [
+        "ART8-G4"
+      ],
+      "reproduction": "3BP1_BIG2_SRP1_only",
+      "archiveCommit": "0da8eb11242232ed79079d72a76e907e81355245"
     },
     {
       "id": "ART8-G6",
@@ -123,9 +166,15 @@
       "stage": "gpu-art8",
       "report": "benchmarks/art8/G6.md",
       "runner": "benchmarks/art8/g6_timing.py",
-      "data": ["benchmarks/art8/g6.json", "benchmarks/art8/g6_profile.json"],
-      "related": ["ART8-G5"],
-      "reproduction": "3BP1_BIG2_SRP1_only"
+      "data": [
+        "benchmarks/art8/g6.json",
+        "benchmarks/art8/g6_profile.json"
+      ],
+      "related": [
+        "ART8-G5"
+      ],
+      "reproduction": "3BP1_BIG2_SRP1_only",
+      "archiveCommit": "0da8eb11242232ed79079d72a76e907e81355245"
     },
     {
       "id": "WT-01",
@@ -232,44 +281,64 @@
       "id": "W1",
       "status": "fixed_work_measurement",
       "report": "benchmarks/tts/W2.md",
-      "data": ["benchmarks/tts/results/w2.json"],
-      "scope": "Fused showdown with V-01 differential checks and a fixed 32-round ABBA comparison. The reported elapsed time includes archive and reopen audit."
+      "data": [
+        "benchmarks/tts/results/w2.json"
+      ],
+      "scope": "Fused showdown with V-01 differential checks and a fixed 32-round ABBA comparison. The reported elapsed time includes archive and reopen audit.",
+      "archiveCommit": "0da8eb11242232ed79079d72a76e907e81355245"
     },
     {
       "id": "W2",
       "status": "fixed_work_measurement",
       "report": "benchmarks/tts/W2.md",
-      "data": ["benchmarks/tts/results/w2.json"],
-      "scope": "Second-flop fixed 32-round comparisons and separate CUPTI attribution. Candidate width is limited by the observed wide-case regressions."
+      "data": [
+        "benchmarks/tts/results/w2.json"
+      ],
+      "scope": "Second-flop fixed 32-round comparisons and separate CUPTI attribution. Candidate width is limited by the observed wide-case regressions.",
+      "archiveCommit": "0da8eb11242232ed79079d72a76e907e81355245"
     },
     {
       "id": "W3",
       "status": "first_query_with_capped_attempt",
       "report": "benchmarks/tts/README.md",
-      "data": ["benchmarks/tts/results/measurements.json"],
-      "figures": ["benchmarks/tts/results/convergence.svg"],
-      "scope": "First query after reopen with independent FP64 verification on one development flop. The 0.03% deep run reached the round cap above its target."
+      "data": [
+        "benchmarks/tts/results/measurements.json"
+      ],
+      "figures": [
+        "benchmarks/tts/results/convergence.svg"
+      ],
+      "scope": "First query after reopen with independent FP64 verification on one development flop. The 0.03% deep run reached the round cap above its target.",
+      "archiveCommit": "0da8eb11242232ed79079d72a76e907e81355245"
     },
     {
       "id": "W4",
       "status": "paired_first_query",
       "report": "benchmarks/tts/w4/README.md",
-      "data": ["benchmarks/tts/w4/results/measurements.json"],
-      "figures": ["benchmarks/tts/w4/results/elapsed.svg"],
-      "scope": "ABBA first-query timings after the 0.1% quality gate on two development flops. Neither reached 30 seconds. Propagation timings did not establish a speedup."
+      "data": [
+        "benchmarks/tts/w4/results/measurements.json"
+      ],
+      "figures": [
+        "benchmarks/tts/w4/results/elapsed.svg"
+      ],
+      "scope": "ABBA first-query timings after the 0.1% quality gate on two development flops. Neither reached 30 seconds. Propagation timings did not establish a speedup.",
+      "archiveCommit": "0da8eb11242232ed79079d72a76e907e81355245"
     },
     {
       "id": "W5",
       "status": "convergence_diagnostic",
       "report": "research/README.md",
-      "data": ["research/results/w5.json"],
+      "data": [
+        "research/results/w5.json"
+      ],
       "scope": "Dense checkpoint replay on one development flop. Both configurations rebounded at round 203. Extra audits change the timing boundary."
     },
     {
       "id": "W6",
       "status": "candidate_screening",
       "report": "research/README.md",
-      "data": ["research/results/w6.json"],
+      "data": [
+        "research/results/w6.json"
+      ],
       "scope": "Branch diagnostics, a two-flop dynamic discount screen, and a two-round graph replay screen. The graph candidate missed its performance criterion. Defaults stayed unchanged."
     }
   ]

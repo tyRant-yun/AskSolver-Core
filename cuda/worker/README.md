@@ -15,7 +15,7 @@ python -B cuda/worker/test_worker.py
 python -B cuda/worker/test_reader_session.py
 ~~~
 
-公开的宽范围硬件复现见 [W3](../../benchmarks/tts/README.md#从源码复现)和 [W4](../../benchmarks/tts/w4/README.md#从源码重测)。这些实验以独立启动器显式加载候选。查询接口见 [协议](PROTOCOL.md)。
+公开的宽范围硬件复现见 [W3](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/README.md#从源码复现)和 [W4](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/w4/README.md#从源码重测)。这些实验以独立启动器显式加载候选。查询接口见 [协议](PROTOCOL.md)。
 
 ## 运行时模块
 

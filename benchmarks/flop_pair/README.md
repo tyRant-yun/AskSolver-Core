@@ -143,7 +143,7 @@ python -B "$p/prefix.py" export target/p1-t target/p1-six $ref --short target/p1
 
 ## 独立的设备诊断
 
-[device_worker.py](device_worker.py) 在单独的子进程里启用 [CUDA 事件](../profiling/timing.py)、[核活动](../profiling/activity.cpp) 或 [DRAM 硬件采样](../profiling/bandwidth.cpp)。三次都按 8♥7♦2♣ 的固定两档和 6,144 MiB 上限冷启动，保留原始输入摘要、完整常驻记录和全部 50 个策略分组摘要。诊断不参与路线计时和最终验收。可用下面的命令重跑，另留 8 GiB 工作空间。CUPTI 需要驱动允许相应计数器访问。缺少权限时该诊断会明确失败。
+[device_worker.py](device_worker.py) 在单独的子进程里启用 [CUDA 事件](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/profiling/timing.py)、[核活动](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/profiling/activity.cpp) 或 [DRAM 硬件采样](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/profiling/bandwidth.cpp)。三次都按 8♥7♦2♣ 的固定两档和 6,144 MiB 上限冷启动，保留原始输入摘要、完整常驻记录和全部 50 个策略分组摘要。诊断不参与路线计时和最终验收。可用下面的命令重跑，另留 8 GiB 工作空间。CUPTI 需要驱动允许相应计数器访问。缺少权限时该诊断会明确失败。
 
 ```powershell
 python -B -m pip install --only-binary=:all: --no-compile --no-deps --target target/profile-tools nvidia-cuda-cupti-cu12==12.9.79

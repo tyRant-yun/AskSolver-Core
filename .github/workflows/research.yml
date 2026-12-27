@@ -35,7 +35,7 @@ jobs:
               "tools": ("tools/repository/", "tools/research-index/"),
               "index": ("tools/research-index/", "docs/", "research/", "benchmarks/", "README"),
               "tts": ("configs/", "benchmarks/framework/", "benchmarks/tts/"),
-              "art": ("benchmarks/art8/", "benchmarks/framework/", "configs/"),
+              "archive": ("docs/research/archive-0da8eb11.json", "tools/research-index/"),
               "research": ("research/", "benchmarks/tts/", "configs/"),
               "figure": ("benchmarks/generate_audit_pairs", "benchmarks/results/", "benchmarks/figures/wide-turn-audit-pairs.svg"),
               "range": ("tools/range-studio/",),
@@ -54,14 +54,11 @@ jobs:
       - if: steps.plan.outputs.tts == 'true'
         run: |
           python3 -B benchmarks/framework/test_tts_config.py
-          python3 -B benchmarks/tts/verify.py
-          python3 -B benchmarks/tts/test_verify.py
-          python3 -B benchmarks/tts/w4/verify.py
-          python3 -B benchmarks/tts/w4/test_w4.py
-      - if: steps.plan.outputs.art == 'true'
+      - name: Authenticate archived experiment bytes against the immutable source
+        if: steps.plan.outputs.archive == 'true'
         run: |
-          python3 -B benchmarks/art8/verify.py
-          for generation in 2 3 4 5 6; do python3 -B "benchmarks/art8/compare_g$generation.py"; done
+          git fetch --no-tags --depth=1 https://github.com/tyRant-yun/AskSolver-Core.git 0da8eb11242232ed79079d72a76e907e81355245
+          python3 -B tools/research-index/check.py --verify-archive
       - if: steps.plan.outputs.research == 'true'
         run: |
           python3 -B research/verify.py

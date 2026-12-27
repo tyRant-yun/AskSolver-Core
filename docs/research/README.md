@@ -4,6 +4,10 @@
 
 [Engineering guide / 工程导航](../README.md) · [Benchmark atlas](../../benchmarks/README.md) · [中文图集](../../benchmarks/README.zh-CN.md) · [JSON catalog](catalog.json)
 
+## Archived experiment generations / 历史实验归档
+
+[Archive decisions and exact recovery / 归档决策与恢复](archive-0da8eb11.md) · [SHA-256 inventory / 完整摘要清单](archive-0da8eb11.json). Old reports and scripts remain at their immutable source commit; current dependencies and correctness fixtures are retained.
+
 ## Study S3
 
 [Format / 格式](../../study/S3.md) · [Storage, query and precision results / 验收记录](../../study/S3-RESULTS.md)
@@ -21,8 +25,8 @@
 
 | Stage / 阶段 | Evidence / 证据 | Scope / 边界 |
 | --- | --- | --- |
-| W4 | [Report and reproduction](../../benchmarks/tts/w4/README.md) · [Paired data](../../benchmarks/tts/w4/results/measurements.json) | Two development flops, verified time through first root query, same-tree half NashConv ≤ 0.1% of root pot. / 两张开发牌，确认同树半 NashConv ≤ 根底池 0.1% 并重开首查。 |
-| W1–W3 | [Stage record](../../benchmarks/tts/STAGE.md) | Fixed-work kernel diagnostics, then quality-triggered checkpoints. W3 deep run capped above its 0.03% target. / 固定工作量内核诊断及精度检查点，W3 深度档在 0.03% 目标之上封顶。 |
+| W4 | [Report and reproduction](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/w4/README.md) · [Paired data](../../benchmarks/tts/w4/results/measurements.json) | Two development flops, verified time through first root query, same-tree half NashConv ≤ 0.1% of root pot. / 两张开发牌，确认同树半 NashConv ≤ 根底池 0.1% 并重开首查。 |
+| W1–W3 | [Stage record](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/STAGE.md) | Fixed-work kernel diagnostics, then quality-triggered checkpoints. W3 deep run capped above its 0.03% target. / 固定工作量内核诊断及精度检查点，W3 深度档在 0.03% 目标之上封顶。 |
 | W5–W6 | [Follow-up research](../../research/README.md) | New studies with their own evidence and scope. / 后续研究各自记录证据与边界。 |
 
 ## P1 · HU flop pricing / 单次加注底池的翻牌金额
@@ -33,11 +37,11 @@ Two-price search after a BB check, matched work and wall limits, a streamed comm
 
 ## ART8 · Raked GPU solves / 含抽水 GPU 求解
 
-[G6](../../benchmarks/art8/G6.md) measures mixed-precision river training, memory trade-offs and paired timings on three development inputs. / G6 用三组开发牌对照 TexasSolver GPU，并检查显存布局与训练精度对速度的影响。
+[G6](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/G6.md) measures mixed-precision river training, memory trade-offs and paired timings on three development inputs. / G6 用三组开发牌对照 TexasSolver GPU，并检查显存布局与训练精度对速度的影响。
 
-[G5](../../benchmarks/art8/G5.md) compares reach propagation and regret discounting on 3BP1, BIG2 and SRP1 and reviews other GPU solvers on the G4 inputs. / G5 在三组开发牌上区分到达传播与收敛变化，另用 G4 完整成绩对照其他 GPU 求解器。
+[G5](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/G5.md) compares reach propagation and regret discounting on 3BP1, BIG2 and SRP1 and reviews other GPU solvers on the G4 inputs. / G5 在三组开发牌上区分到达传播与收敛变化，另用 G4 完整成绩对照其他 GPU 求解器。
 
-[G4](../../benchmarks/art8/G4.md) · [G1](../../benchmarks/art8/README.md) · [G1 中文](../../benchmarks/art8/README.zh-CN.md) · [G2](../../benchmarks/art8/G2.md) · [G3](../../benchmarks/art8/G3.md). G1 and G4 cover all eight external inputs. G2 and G3 evaluate 3BP1 and BIG2 only. The solve clock stops at the first qualifying checkpoint, before offline replay and export. / G1 与 G4 覆盖八组外部配置，G2 与 G3 只测 3BP1、BIG2。计时截至首次检查达标，独立复算与导出另计。
+[G4](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/G4.md) · [G1](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/README.md) · [G1 中文](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/README.zh-CN.md) · [G2](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/G2.md) · [G3](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/G3.md). G1 and G4 cover all eight external inputs. G2 and G3 evaluate 3BP1 and BIG2 only. The solve clock stops at the first qualifying checkpoint, before offline replay and export. / G1 与 G4 覆盖八组外部配置，G2 与 G3 只测 3BP1、BIG2。计时截至首次检查达标，独立复算与导出另计。
 
 ## Earlier and proposed work / 历史与拟议工作
 

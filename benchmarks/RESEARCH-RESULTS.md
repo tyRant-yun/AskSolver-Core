@@ -1,6 +1,6 @@
 # Historical evidence / 历史证据
 
-[Current W4 benchmark / 现行 W4 基准](tts/w4/README.md) · [Benchmark atlas](README.md) · [中文图集](README.zh-CN.md)
+[Current W4 benchmark / 现行 W4 基准](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/w4/README.md) · [Benchmark atlas](README.md) · [中文图集](README.zh-CN.md)
 
 ## CUDA history / CUDA 沿革
 
