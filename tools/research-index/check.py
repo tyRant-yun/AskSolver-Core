@@ -14,9 +14,16 @@ CATALOG = Path("docs/research/catalog.json")
 ARCHIVE = Path("docs/research/archive-0da8eb11.json")
 ARCHIVE_COMMIT = "0da8eb11242232ed79079d72a76e907e81355245"
 ARCHIVE_TREE = "df1f4c5f0401cabf35a0f82c9a4239a5d8fb5d01"
-ARCHIVE_PREFIXES = ("benchmarks/art8/", "benchmarks/tts/")
+ARCHIVE_PREFIXES = ("benchmarks/art8/", "benchmarks/tts/", "benchmarks/flop_pair/")
 RETAINED = {"benchmarks/tts/w4/results/measurements.json",
             "benchmarks/tts/w4/results/8h7d2c.json"}
+RETAINED.update({
+    'benchmarks/flop_pair/results-index.json',
+    'benchmarks/flop_pair/results/device/previous/rejected-receipt.json',
+    'benchmarks/flop_pair/results/device/previous/rejected-timeline.json',
+    'benchmarks/flop_pair/results/tables/routes.csv',
+    'benchmarks/flop_pair/settings-v1.json',
+})
 HISTORICAL_STATUSES = {
     "capacity_census_and_guarded_legacy_attempt",
     "measured_exploratory",
@@ -56,7 +63,7 @@ def archive_manifest(root, verify_git=False):
     require(archive.get("schema") == 1 and archive.get("sourceCommit") == ARCHIVE_COMMIT
             and archive.get("sourceTree") == ARCHIVE_TREE, "archive source identity mismatch")
     files = archive.get("files")
-    require(isinstance(files, dict) and len(files) == 92, "archive inventory mismatch")
+    require(isinstance(files, dict) and len(files) == 334, "archive inventory mismatch")
     retained = archive.get("retainedFixtures")
     require(isinstance(retained, dict) and set(retained) == RETAINED, "archive fixture set changed")
     for path, digest in retained.items():

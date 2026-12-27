@@ -53,7 +53,7 @@ Dynamic averaging reached the target 16 rounds earlier on this flop and took the
 
 The [ART8 external benchmark](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/README.md) measures time to reach a quality target on eight raked games, including capacity failures. Its isolated CUDA variants share the public worker's training loop. W4 remains the end-to-end query benchmark.
 
-[P1 · Two flop bet sizes](benchmarks/flop_pair/README.md) compares fixed, preplanned and feedback-driven pairs after the big blind checks. It uses wide physical HU ranges, fresh three-street training and a common best-response evaluation on a development and a held-out board. The measured inputs are private. The decision trail and residency samples can be checked offline.
+[P1 · Two flop bet sizes](docs/research/p1-flop-pricing.md) compares fixed, preplanned and feedback-driven pairs after the big blind checks. It uses wide physical HU ranges, fresh three-street training and a common best-response evaluation on a development and a held-out board. The measured inputs are private. The decision trail and residency samples can be checked offline.
 
 ## Reproduce
 

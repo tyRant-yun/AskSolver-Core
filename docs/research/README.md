@@ -31,7 +31,7 @@
 
 ## P1 · HU flop pricing / 单次加注底池的翻牌金额
 
-[P1 report / 实验报告](../../benchmarks/flop_pair/REPORT.zh-CN.md) · [Reproduction / 复核与重跑](../../benchmarks/flop_pair/README.md) · [Evidence / 证据](../../benchmarks/flop_pair/results/tables/routes.csv)
+[P1 report / 实验报告](https://github.com/tyRant-yun/AskSolver-Core/blob/4e81cc22e38f1442bb6451672c721ef1353efdb5/benchmarks/flop_pair/REPORT.zh-CN.md) · [Reproduction / 复核与重跑](p1-flop-pricing.md) · [Evidence / 证据](../../benchmarks/flop_pair/results/tables/routes.csv)
 
 Two-price search after a BB check, matched work and wall limits, a streamed common best response and separate retraining of rejected pairs. / 固定大盲过牌后的首注节点。对照同等工作量与时间上限的两种寻价方法，在联合树流式复验最佳回应，另对未入选的组合从零重训。
 

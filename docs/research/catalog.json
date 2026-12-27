@@ -75,7 +75,8 @@
       "related": [
         "SRP-CAP"
       ],
-      "reproduction": "public_offline_decision_cost_and_residency_replay_private_hu_source_for_resolve"
+      "reproduction": "public_offline_decision_cost_and_residency_replay_private_hu_source_for_resolve",
+      "archiveCommit": "0da8eb11242232ed79079d72a76e907e81355245"
     },
     {
       "id": "ART8-G1",
