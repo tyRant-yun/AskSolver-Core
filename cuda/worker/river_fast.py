@@ -160,22 +160,33 @@ ld.global.u64 %d9,[%d20];""")):
 def routes(t, nodes, start, pad, frontier, seat):
     """Redirect unweighted copies within one complete frontier batch.
 
-    Opponent deals always materialize blockers. Own reach is read only
-    through a live hand mapper. Earlier deal masks are redundant there.
+    A deal changes the live lanes, not their weights. Fused distribution
+    zeroes blocked children via the inverse map. Folds test both public
+    masks and G6's rank and blocker lists contain only live opponents.
+    The same-hand correction is read only for a live hero. Thus either
+    seat can read the last weighted row, including a flop trunk prefix.
     """
     own = {t.trunk[i].edges[0][1] + pad: i for i, _, _ in frontier}
-    opp = {}
+    opp = own.copy()
     needed = set()
+    depth, ready = {}, {}
     for i, node in enumerate(nodes, start):
         if node.kind not in "dc":
             continue
         mine = node.kind == "d" and node.seat == seat
         if mine:
             needed.add(own[i])
+        # Only earlier choices by this seat produce its reach. Dispatch
+        # independent parents together even across public decision depths.
+        if node.kind == "d":
+            src = own[i] if mine else opp.get(i, i)
+            depth[i] = ready.get(src, 0)
         for _, child in node.edges:
             j = child + pad
+            if node.kind == "d":
+                ready[j] = depth[i] + 1
             own[j] = j if mine else own[i]
-            if mine:
+            if mine or node.kind == "c":
                 opp[j] = opp.get(i, i)
     own_dst = {}
     if hasattr(t, "writers"):
@@ -183,10 +194,12 @@ def routes(t, nodes, start, pad, frontier, seat):
         # traversal order, preserving the independent trunk reach prefixes.
         live = {i: start+j for j, i in enumerate(
             i for i in range(start, start+len(nodes)) if i not in opp)}
-        opp = {i: live[opp.get(i, i)] for i in range(start, start+len(nodes))}
+        for i in range(start, start+len(nodes)):
+            src = opp.get(i, i)
+            opp[i] = live[src] if src >= start else src
         own_dst = {i: start+j for j, i in enumerate(sorted(i for i in needed if i >= start))}
         own = {i: own_dst.get(src, src) for i, src in own.items()}
-    return own, opp, needed, own_dst
+    return own, opp, needed, own_dst, depth
 
 
 def parent_row(rows, src, children, slot, width, needed=None, dest=None):

@@ -1,7 +1,8 @@
 """Research candidate: exact physical policy archive -> bounded river NodeLock.
 
 Reuse the existing CPU constrained solver and reference report contracts. Do
-not materialize or persist legacy valued S1. GPU and other streets blocked.
+not materialize or persist legacy valued S1. A physical CPU or GPU source
+is evaluated by the CPU in this single river window.
 """
 from hashlib import sha256
 import json
@@ -31,17 +32,81 @@ def _close(a,b):
     return isclose(a,b,rel_tol=2e-5,abs_tol=2e-6)
 
 
+def check_budget(stage, unit, required, limit, *, partial=False):
+    """Only bounded numeric evidence crosses the CLI, never paths or raw errors."""
+    if required > limit:
+        raise policy_views.ResourceBudgetExceeded("lock " + stage + " budget exceeded",
+            stage=stage, unit=unit, required=required, limit=max(0,limit),
+            **({"partial":True} if partial else {}))
+
+
+class ReaderReservation:
+    """Reserve authenticated index, shared tree and bounded policy-reader caches.
+
+    The strategy reader does not create per-deal value or payoff planes.
+    Retain the existing 256 MiB floor (runtime, layout/chunk caches, position
+    LRU, decoder scratch), 16x index headroom and 1 KiB per *resident* node.
+    A direct river has no shared continuation and receives no node discount.
+    """
+    def __init__(self, source_nodes, memory_bytes, cancel=None):
+        _check(type(source_nodes) is int and 0<source_nodes<=2**31 and
+               type(memory_bytes) is int and 0<memory_bytes<2**53, "invalid lock budgets")
+        self.cancel = cancel
+        self.source_nodes = source_nodes
+        self.host = policy_views._host_room()
+        self.room = min(memory_bytes,self.host)
+        self.bytes = 0
+        self.base = 0
+        self.templates = 0
+
+    def index(self, fp):
+        # Use the very same open file descriptor as directory authentication.
+        size = fp.seek(0,2)
+        _check(size>=56,"invalid reference size")
+        fp.seek(-16,2)
+        index = int.from_bytes(fp.read(8),"little")
+        _check(fp.read(8)==b"RLSTUDY3" and 0<index<=min(64*MIB,size-56),"invalid reference extent")
+        self.base = 256*MIB + index*16
+        check_budget("reader-index","bytes",self.base,self.room)
+
+    def source(self, count):
+        _check(type(count) is int and count==self.source_nodes,"reference node budget identity mismatch")
+
+    def template(self, nodes):
+        # Guard BEFORE appending a node. Even an invalid geometry cannot first
+        # materialize a claimed small tree and only then face the memory gate.
+        _check(nodes<=self.source_nodes, "reference node count exceeded")
+        if nodes % 4096 == 0:
+            policy_views._cancel(self.cancel)
+        self.templates = nodes
+        self.bytes = self.base + nodes*1024
+        if self.bytes > self.room:
+            check_budget("reader-template","bytes",self.bytes,self.room,partial=True)
+
+    def remaining(self, db):
+        tree = db._tree
+        _check(self.templates==len(tree.trunk)+len(tree.group) and
+               self.source_nodes==len(tree.trunk)+tree.groups*len(tree.group),
+               "inconsistent source and template nodes")
+        check_budget("reader-template","bytes",self.bytes+1,self.room)
+        return self.room-self.bytes
+
+
 def _cost(n,widths,depth,rounds,memory):
     pairs=widths[0]*widths[1];cells=n*pairs;rows=n*sum(widths)
     estimate=2*MIB+cells*16+(depth+4)*pairs*64+rows*1024+n*4096
-    _check(type(memory) is int and 0<memory<=2<<30 and estimate<=min(memory,1<<30) and
-           n<=MAX_NODES and cells<=MAX_PAIR_CELLS and depth<=96 and cells*rounds<=4_000_000_000 and
-           n*rounds<=1_000_000,"river lock window exceeds work or memory budget")
+    _check(type(memory) is int and 0<=memory<2**53,"invalid lock budget")
+    check_budget("window-nodes","nodes",n,MAX_NODES)
+    check_budget("window-depth","depth",depth,96)
+    check_budget("window-pairs","pairs",cells,MAX_PAIR_CELLS)
+    check_budget("window","bytes",estimate,memory)
+    check_budget("pair-rounds","work",cells*rounds,4_000_000_000)
+    check_budget("node-rounds","work",n*rounds,1_000_000)
     return dict(nodes=n,pairCells=cells,estimatedBytes=estimate,
                 estimatedArchiveBytes=4*MIB+n*2048+rows*512,rounds=rounds)
 
 
-def reference_window(db,q,*,memory_bytes):
+def reference_window(db,q,*,memory_bytes,cancel=None):
     """Reconstruct actual river decisions and both conditioned ranges from
     authenticated physical chunks. No training or old EV/EQ planes.
     """
@@ -68,18 +133,26 @@ def reference_window(db,q,*,memory_bytes):
     pot=(raw.pot+2*offset)/100
     _check(pot>0,"invalid river matched pot")
     # Traverse only selected physical river subtree; bound before payoff allocation.
-    todo=[(rootkey,0)]; count=depth=0
+    todo=[(start.index,0)]; count=depth=decisions=slots=0
     while todo:
-        key,d=todo.pop();count+=1;depth=max(depth,d)
-        _cost(count,widths,depth,rounds,memory_bytes)
-        pos=db._position(key);n=db._node(pos.index)
+        index,d=todo.pop();count+=1;depth=max(depth,d)
+        if count % 512 == 0: policy_views._cancel(cancel)
+        check_budget("window-nodes","nodes",count,MAX_NODES,partial=True)
+        check_budget("window-depth","depth",d,96,partial=True)
+        n=db._node(index)
         _check(n.kind in ("d","s","f"),"river window unexpectedly contains chance")
-        if n.kind=="d":todo.extend((key+(i,),d+1) for i in range(len(n.edges)))
+        if n.kind=="d":
+            decisions+=1
+            slots+=len(n.edges)*widths[n.seat]
+            todo.extend((child,d+1) for _,child in n.edges)
     cost=_cost(count,widths,depth,rounds,memory_bytes)
+    # Same bound as policy_window.save_window: no terminal strategy rows.
+    cost["estimatedArchiveBytes"]=4*MIB+count*2048+8*slots+1024*decisions
     hands=tuple(tuple(s) for s in raw.hands);board=tuple(initial["board"])
     weights=tuple(np.asarray(w,dtype=float).copy() for w in start.reach)
     comparison=showdown(board,hands);policy={}
     def build(key,folder=None):
+        policy_views._cancel(cancel)
         pos=db._position(key);n=db._node(pos.index)
         _check(pos.board==board,"river window board changed")
         result=Node(board,tuple((v-offset)/100 for v in pos.paid))
@@ -154,7 +227,7 @@ def handle(db,q,*,memory_bytes,output=None,budget=Budget(),cancel=None):
     def checked():
         if cancel is not None and cancel():raise InterruptedError("river lock cancelled")
     checked()
-    game,reference,report,cost=reference_window(db,q,memory_bytes=memory_bytes)
+    game,reference,report,cost=reference_window(db,q,memory_bytes=memory_bytes,cancel=cancel)
     request,affected,mass=_request(report,q["rule"])
     path=tuple(report["path"]);actor=report["actor"]
     frozen=[list(path[:i]) for i in range(len(path)) if (request["kind"]=="aggregate" or q["mode"]=="response")
@@ -169,7 +242,7 @@ def handle(db,q,*,memory_bytes,output=None,budget=Budget(),cancel=None):
     if q["action"]=="preview":return result
     _check(output is not None and Path(output).is_absolute() and not Path(output).exists(),"new absolute derived archive required")
     checked()
-    locked,diagnostics=solve(game,reference,[request],rounds=cost["rounds"],mode=q["mode"])
+    locked,diagnostics=solve(game,reference,[request],rounds=cost["rounds"],mode=q["mode"],cancel=cancel)
     checked()
     # Recheck exact row constraints at actual solver output, not just returned diagnostics.
     if request["kind"] in ("manual","plan"):

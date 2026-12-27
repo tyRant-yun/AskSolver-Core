@@ -18,7 +18,7 @@ from uuid import uuid4
 
 from .policy_views import (
     PolicyMetrics, ResourceBudgetExceeded, HostSampleFailed, _Workspace, archive_stamp, metric_query,
-    MAX_WORK_BYTES, MAX_CACHE_BYTES, MAX_FRONTIER_CACHE_BYTES, MAX_EQUITY_CACHE_BYTES, MIB,
+    MAX_WIRE_BYTES, MAX_CACHE_BYTES, MAX_EQUITY_CACHE_BYTES, MIB,
 )
 from .policy_equity import PolicyEquity, equity_query
 
@@ -26,7 +26,7 @@ MAX_RESULT_BYTES=8*MIB
 MAX_RESULT_ENTRIES=24
 MAX_ACTIVE_JOBS=16
 MAX_SUBSCRIPTIONS=128
-METRICS=("equity","ev","action-ev","values")
+METRICS=("equity","ev","action-ev","values","attribution")
 
 
 @dataclass
@@ -49,6 +49,7 @@ class _Job:
     subscriptions: set=field(default_factory=set)
     status: str="queued"
     error: str | None=None
+    limit_detail: dict | None=None
     banks: int=0
     total_banks: int=0
     attempts: int=0
@@ -73,16 +74,21 @@ class _Computed:
 
 class PolicyHybrid:
     def __init__(self,db,*,work_bytes=None,result_bytes=MAX_RESULT_BYTES):
-        if work_bytes is not None and (type(work_bytes) is not int or not 0<work_bytes<=MAX_WORK_BYTES):
+        if work_bytes is not None and (type(work_bytes) is not int or not 0<work_bytes<=MAX_WIRE_BYTES):
             raise ValueError("invalid hybrid workspace budget")
         if type(result_bytes) is not int or not 0<result_bytes<=MAX_RESULT_BYTES:
             raise ValueError("invalid hybrid result budget")
         # Reserve all possible retained caches up front. Native admission also
         # checks the OS physical + commit headroom before incremental scratch.
-        reserve=MAX_CACHE_BYTES+MAX_FRONTIER_CACHE_BYTES+MAX_EQUITY_CACHE_BYTES+result_bytes
+        reserve=MAX_CACHE_BYTES+MAX_EQUITY_CACHE_BYTES+result_bytes
+        prefix=len(db._tree.frontier)*sum(db._game.widths)*8
+        # An unaffordable retained prefix must not disable EQ and local reads.
+        if work_bytes is None or work_bytes >= reserve+prefix+16*MIB:
+            reserve+=prefix
         budget = _Workspace(work_bytes, reserve)
         if budget.limit<=0:
-            raise ResourceBudgetExceeded("hybrid retained caches exceed workspace budget", "VALUE_LIMIT_WORKSPACE")
+            raise ResourceBudgetExceeded("hybrid retained caches exceed workspace budget", "VALUE_LIMIT_WORKSPACE",
+                                         stage="workspace",unit="bytes",required=reserve+1,limit=work_bytes)
         self.db,self.stamp=db,archive_stamp(db)
         self.metrics=PolicyMetrics(db,limit=budget)
         self.equity=PolicyEquity(db,limit=budget)
@@ -148,7 +154,7 @@ class PolicyHybrid:
         if type(consumer) is not str or not 0<len(consumer)<=80 or priority not in ("foreground","background"):
             raise ValueError("invalid hybrid consumer or priority")
         path=self.db._key(path)
-        lane="equity" if metric=="equity" else "values"
+        lane=f"attribution{seat}" if metric=="attribution" else "equity" if metric=="equity" else "values"
         key=(path,lane)
         with self.cv:
             self._assert_open()
@@ -252,7 +258,8 @@ class PolicyHybrid:
                     requested=sub.metric,readiness=readiness,
                     evaluatorSha256=(self.equity.evaluator if job.lane=="equity" else self.metrics.evaluator),
                     bankProgress={"completed":job.banks,"total":job.total_banks},
-                    attempts=job.attempts,preemptions=job.preemptions,shared=sub.reused)
+                    attempts=job.attempts,preemptions=job.preemptions,shared=sub.reused,
+                    **({"limitDetail": job.limit_detail.copy()} if status=="resource-limit" and job.limit_detail else {}))
 
     def state(self,token):
         with self.cv:
@@ -310,6 +317,14 @@ class PolicyHybrid:
 
     def _evaluate(self,job):
         cancel=lambda:self._interrupt(job)
+        if job.lane in ("attribution0","attribution1"):
+            from .analysis import policy_attribution
+            seat=int(job.lane[-1])
+            result=policy_attribution(self.db,self.metrics,job.path,seat,cancel)
+            pair=[b"null",b"null"]
+            pair[seat]=json.dumps(result,separators=(",",":"),allow_nan=False).encode()
+            # This subscription carries no equity or per-action EV table.
+            return tuple(pair),({},{})
         if job.lane=="equity":
             raw,hit=self.equity.read(job.path,cancel)
             fixed=_Computed(self.equity,job.path,raw,hit)
@@ -317,8 +332,10 @@ class PolicyHybrid:
         else:
             if all(type(s) is int for s in job.path) and len(self.db._game.board)==3:
                 self._progress(job,self.metrics.frontiers.completed,self.db._tree.groups)
+            with self.cv:
+                focused = bool(job.path and self._priority(job)[0] == 1)
             raw,hit=self.metrics.read(job.path,cancel,
-                       progress=lambda d,n:self._progress(job,d,n),cooperative=True)
+                       progress=lambda d,n:self._progress(job,d,n),cooperative=True,focused=focused)
             fixed=_Computed(self.metrics,job.path,raw,hit)
             query=metric_query
         pair=[]
@@ -340,7 +357,8 @@ class PolicyHybrid:
     def _publish(self,job,pair,fields):
         size=sum(map(len,pair))
         if size>self.result_limit:
-            raise ResourceBudgetExceeded("hybrid response exceeds byte budget", "VALUE_LIMIT_RESULT")
+            raise ResourceBudgetExceeded("hybrid response exceeds byte budget", "VALUE_LIMIT_RESULT",
+                                         stage="result", unit="bytes", required=size, limit=self.result_limit)
         if archive_stamp(self.db)!=self.stamp:
             raise ValueError("hybrid source archive changed")
         while self.results and (self.used+size>self.result_limit or len(self.results)>=MAX_RESULT_ENTRIES):
@@ -390,6 +408,7 @@ class PolicyHybrid:
                 with self.cv:
                     job.status="resource-limit"
                     job.error=exc.code if isinstance(exc, ResourceBudgetExceeded) else "VALUE_ALLOCATION_FAILED"
+                    job.limit_detail=exc.detail if isinstance(exc, ResourceBudgetExceeded) else None
             except Exception as exc:
                 with self.cv:
                     job.status="failed"

@@ -147,6 +147,44 @@ fn four_actions_preserve_reach_and_discount_history() {
     );
 }
 #[test]
+fn reversed_deals_share_ranks_but_project_from_their_own_turn() {
+    let h = fixture();
+    let m = game(30);
+    for iso in [false, true] {
+        let b = Board::root(&m.board(), &h, iso);
+        let mut shared = 0;
+        for t in &b.deals {
+            for r in &t.deals {
+                if let Some(reverse) = b
+                    .deals
+                    .iter()
+                    .find(|u| u.card == r.card)
+                    .and_then(|u| u.deals.iter().find(|v| v.card == t.card))
+                {
+                    assert!(Arc::ptr_eq(&r.hands, &reverse.hands));
+                    shared += 1;
+                }
+                for p in 0..2 {
+                    let expected = t.hands[p]
+                        .iter()
+                        .filter(|v| !v.cards.contains(&r.card))
+                        .count();
+                    assert_eq!(r.hands[p].len(), expected);
+                    assert_eq!(r.parent[p].len(), expected);
+                    for (entry, &j) in r.hands[p].iter().zip(&r.parent[p]) {
+                        assert_eq!(entry.cards, t.hands[p][j as usize].cards);
+                    }
+                }
+            }
+        }
+        assert!(shared > 0);
+        if !iso {
+            assert_eq!(shared, 49 * 48);
+        }
+    }
+}
+
+#[test]
 fn showdown_sweep_matches_physical_pairs() {
     let h = fixture();
     let m = game(30);
@@ -242,6 +280,46 @@ fn byte_banks_replay_and_preserve_signed_endpoints() {
             assert_eq!(pair, (e, b));
         }
         previous = Some((e, b));
+    }
+}
+
+#[test]
+fn evaluation_keeps_the_frozen_state_and_the_next_update() {
+    // Asymmetric widths. Dealing either ace empties the first seat. The
+    // second range includes an identical hand and a low-mass opponent.
+    let m = game(180);
+    let a = [hand("AsAd", 0.3)];
+    let b = [
+        hand("AsAd", 0.5),
+        hand("AcQh", 0.00001),
+        hand("7c7d", 1.),
+        hand("7c7s", 0.125),
+    ];
+    for kind in [Precision::Packed8, Precision::Packed16, Precision::Float32] {
+        let build = |threads| {
+            let layout = Layout::build(&m, [&a, &b], threads, true).unwrap();
+            let limit = layout.resident_bytes(kind) + layout.replay_bytes();
+            layout.allocate_precision(kind, limit).unwrap()
+        };
+        let mut checked = build(3);
+        let mut uninterrupted = build(1);
+        for _ in 0..3 {
+            let before = checked.evaluate();
+            assert_eq!(before, checked.evaluate());
+            checked.step();
+            uninterrupted.step();
+        }
+        let mut a = Vec::new();
+        let mut b = Vec::new();
+        checked.write_average_native_v1(&mut a).unwrap();
+        uninterrupted.write_average_native_v1(&mut b).unwrap();
+        assert_eq!(a, b);
+        let (ev, br) = checked.evaluate();
+        let (ev64, br64) = checked.audit_physical().unwrap();
+        for seat in 0..2 {
+            assert!((ev[seat] - ev64[seat]).abs() < 0.002);
+            assert!((br[seat] - br64[seat]).abs() < 0.002);
+        }
     }
 }
 

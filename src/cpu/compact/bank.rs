@@ -1,15 +1,15 @@
 //! One scale per decision and per quantity. No global quantization state.
-pub(super) trait Cell: Copy + Default + Send + Sync {
+pub(super) trait Cell: Copy + Default + Send + Sync + 'static {
     const ONE: Self;
-    fn write_code(self, w: &mut impl std::io::Write) -> std::io::Result<()>;
+    fn write_code(self, dst: &mut [u8]);
     fn read<const REGRET: bool>(self) -> f32;
     fn store<const REGRET: bool>(dst: &mut [Self], src: &[f32]) -> f32;
 }
 impl Cell for f32 {
     const ONE: Self = 1.0;
     #[inline]
-    fn write_code(self, w: &mut impl std::io::Write) -> std::io::Result<()> {
-        w.write_all(&self.to_le_bytes())
+    fn write_code(self, dst: &mut [u8]) {
+        dst.copy_from_slice(&self.to_le_bytes());
     }
     #[inline(always)]
     fn read<const R: bool>(self) -> f32 {
@@ -25,8 +25,8 @@ macro_rules! packed {
         impl Cell for $word {
             const ONE: Self = 1;
             #[inline]
-            fn write_code(self, w: &mut impl std::io::Write) -> std::io::Result<()> {
-                w.write_all(&self.to_le_bytes())
+            fn write_code(self, dst: &mut [u8]) {
+                dst.copy_from_slice(&self.to_le_bytes());
             }
             #[inline(always)]
             fn read<const R: bool>(self) -> f32 {
@@ -73,6 +73,7 @@ fn zeroed<T: Copy + Default>(n: usize) -> Result<Vec<T>, String> {
     v.resize(n, T::default());
     Ok(v)
 }
+#[derive(Default)]
 pub(super) struct Bank<T> {
     pub regret: Vec<T>,
     pub average: Vec<T>,

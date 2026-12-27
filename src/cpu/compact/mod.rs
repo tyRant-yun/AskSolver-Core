@@ -5,6 +5,7 @@ mod export;
 pub use export::topology;
 mod bank;
 mod plan;
+mod pool;
 mod terminal;
 #[cfg(test)]
 mod tests;
@@ -17,7 +18,7 @@ use crate::{
 };
 use bank::{Bank, Cell, Discount};
 use plan::{Board, Count, Op};
-use std::sync::Mutex;
+use std::sync::Arc;
 use walk::{Pass, Stage};
 
 /// Keep the compact census topology bound separate from resident memory.
@@ -53,10 +54,19 @@ type Hand = (Combo, f64);
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
     Train,
-    Fixed,
-    Best,
+    Evaluate,
+}
+impl Mode {
+    fn lanes(self) -> usize {
+        if self == Self::Train {
+            1
+        } else {
+            2
+        }
+    }
 }
 
+#[derive(Default)]
 struct Job<T> {
     branch: usize,
     deal: usize,
@@ -70,7 +80,8 @@ struct Worker {
 struct Kernel<T> {
     flop: Bank<T>,
     jobs: Vec<Job<T>>,
-    workers: Vec<Worker>,
+    worker: Worker,
+    pool: Option<pool::Pool<T>>,
     flop_scratch: Vec<f32>,
     seeds: Vec<[Vec<f32>; 2]>,
     reach: [Vec<f32>; 2],
@@ -101,7 +112,7 @@ impl Start<'_> {
 }
 pub struct Layout<'m> {
     model: Start<'m>,
-    plan: Plan,
+    plan: Arc<Plan>,
     root: Count,
     sizes: Vec<Count>,
     workspace: usize,
@@ -219,35 +230,28 @@ impl<'m> Layout<'m> {
                 sizes.push(c);
             }
         }
-        let slots = board.width().iter().sum::<usize>();
-        let deal_slots = board
-            .deals
-            .iter()
-            .map(|t| {
-                t.width().iter().sum::<usize>()
-                    + t.deals
-                        .iter()
-                        .map(|r| r.width().iter().sum::<usize>())
-                        .sum::<usize>()
-            })
-            .sum::<usize>();
-        // Conservative allowance for board maps, working vectors and scoped stacks.
+        let [left, right] = board.width();
+        let slots = left + right;
+        // One job can return both EV and BR for either seat. Its two
+        // vectors can be wider than one reach vector from each seat.
+        let result_slots = sizes.len() * 2 * left.max(right);
+        // Conservative allowance for board maps, working vectors and worker stacks.
         let plan_bytes = (48 << 20)
-            + deal_slots * 28
+            + board.map_bytes()
             + threads * ((2 << 20) + 4 * (workspace + slots))
-            + 4 * (root.scratch + (sizes.len() + turns.len() + 8) * slots)
+            + 4 * (root.scratch + result_slots + (turns.len() + 8) * slots)
             // Job metadata plus page rounding for the three bank buffers.
             + sizes.len() * (512 + 3 * 4096)
             + ops * 96;
         Ok(Self {
             model,
-            plan: Plan {
+            plan: Arc::new(Plan {
                 root: op,
                 turns,
                 board,
                 weights,
                 mass,
-            },
+            }),
             root,
             sizes,
             workspace,
@@ -303,12 +307,12 @@ enum Storage {
 pub struct Solver<'m> {
     replay_admitted: bool,
     model: Start<'m>,
-    plan: Plan,
+    plan: Arc<Plan>,
     storage: Storage,
     rounds: usize,
 }
 impl Solver<'_> {
-    fn pass(&mut self, seat: usize, mode: Mode) -> f64 {
+    fn pass(&mut self, seat: usize, mode: Mode) -> [f64; 2] {
         let d = Discount::at(self.rounds);
         match &mut self.storage {
             Storage::Byte(k) => k.pass(&self.plan, seat, mode, d),
@@ -323,10 +327,8 @@ impl Solver<'_> {
         self.rounds += 1;
     }
     pub fn evaluate(&mut self) -> ([f64; 2], [f64; 2]) {
-        (
-            [0, 1].map(|s| self.pass(s, Mode::Fixed)),
-            [0, 1].map(|s| self.pass(s, Mode::Best)),
-        )
+        let [[ev0, br0], [ev1, br1]] = [0, 1].map(|s| self.pass(s, Mode::Evaluate));
+        ([ev0, ev1], [br0, br1])
     }
 }
 
@@ -335,6 +337,10 @@ impl<T: Cell> Kernel<T> {
         let width = l.plan.board.width();
         let size = width[0].max(width[1]);
         let pair = || width.map(|n| vec![0.; n]);
+        let worker = || Worker {
+            pair: pair(),
+            scratch: vec![0.; l.workspace],
+        };
         let nt = l.plan.board.deals.len();
         Ok(Self {
             flop: Bank::new(l.root)?,
@@ -347,16 +353,16 @@ impl<T: Cell> Kernel<T> {
                         branch: i / nt,
                         deal: i % nt,
                         bank: Bank::new(count)?,
-                        result: vec![0.; size],
+                        result: vec![0.; 2 * size],
                     })
                 })
                 .collect::<Result<_, String>>()?,
-            workers: (0..l.threads)
-                .map(|_| Worker {
-                    pair: pair(),
-                    scratch: vec![0.; l.workspace],
-                })
-                .collect(),
+            worker: worker(),
+            pool: if l.threads > 1 && !l.sizes.is_empty() {
+                Some(pool::Pool::new(&l.plan, (1..l.threads).map(|_| worker()))?)
+            } else {
+                None
+            },
             flop_scratch: vec![0.; l.root.scratch],
             seeds: l.plan.turns.iter().map(|_| pair()).collect(),
             reach: l
@@ -365,13 +371,13 @@ impl<T: Cell> Kernel<T> {
                 .each_ref()
                 .map(|r| r.iter().map(|w| *w as f32).collect()),
             ones: vec![1.; size],
-            out: vec![0.; size],
+            out: vec![0.; 2 * size],
         })
     }
-    fn pass(&mut self, plan: &Plan, hero: usize, mode: Mode, discount: Discount) -> f64 {
+    fn pass(&mut self, plan: &Plan, hero: usize, mode: Mode, discount: Discount) -> [f64; 2] {
         let mut reach = self.reach.each_ref().map(Vec::as_slice);
         reach[hero] = &self.ones[..reach[hero].len()];
-        let out = &mut self.out[..reach[hero].len()];
+        let out = &mut self.out[..mode.lanes() * reach[hero].len()];
         let flop = &plan.root;
         let board = &plan.board;
         let mut cursor = self.flop.cursor();
@@ -383,49 +389,23 @@ impl<T: Cell> Kernel<T> {
         }
         .visit(flop, board, &mut cursor, reach, out, &mut self.flop_scratch);
         cursor.check();
-        let seeds = &self.seeds;
-        let run = |w: &mut Worker, j: &mut Job<T>| {
-            let turn = &board.deals[j.deal];
-            let [a, b] = &mut w.pair;
-            let [h0, h1] = turn.width();
-            turn.project(0, &seeds[j.branch][0], a);
-            turn.project(1, &seeds[j.branch][1], b);
-            let mut cursor = j.bank.cursor();
-            Pass {
-                hero,
-                mode,
-                discount,
-                stage: Stage::Turns,
-            }
-            .visit(
-                &plan.turns[j.branch],
-                turn,
-                &mut cursor,
-                [&a[..h0], &b[..h1]],
-                &mut j.result[..turn.hands[hero].len()],
-                &mut w.scratch,
-            );
-            cursor.check();
+        let task = pool::Task {
+            hero,
+            mode,
+            discount,
         };
-        if self.jobs.is_empty() {
-            // A river has no chance fanout.
-        } else if self.workers.len() == 1 {
-            for j in &mut self.jobs {
-                run(&mut self.workers[0], j);
-            }
+        if let Some(pool) = &mut self.pool {
+            pool.run(
+                plan,
+                task,
+                &mut self.worker,
+                &mut self.jobs,
+                &mut self.seeds,
+            );
         } else {
-            let queue = Mutex::new(self.jobs.iter_mut());
-            std::thread::scope(|s| {
-                for w in &mut self.workers {
-                    let queue = &queue;
-                    s.spawn(move || loop {
-                        let Some(j) = queue.lock().unwrap().next() else {
-                            break;
-                        };
-                        run(w, j);
-                    });
-                }
-            });
+            for j in &mut self.jobs {
+                task.visit(plan, &self.seeds, &mut self.worker, j);
+            }
         }
         let mut cursor = self.flop.cursor();
         Pass {
@@ -436,11 +416,18 @@ impl<T: Cell> Kernel<T> {
         }
         .visit(flop, board, &mut cursor, reach, out, &mut self.flop_scratch);
         cursor.check();
-        plan.weights[hero]
-            .iter()
-            .zip(out)
-            .map(|(w, v)| w * (*v as f64))
-            .sum::<f64>()
-            / plan.mass
+        if mode == Mode::Train {
+            return [0.; 2];
+        }
+        let value = |row: &[f32]| {
+            plan.weights[hero]
+                .iter()
+                .zip(row)
+                .map(|(w, v)| w * (*v as f64))
+                .sum::<f64>()
+                / plan.mass
+        };
+        let (ev, br) = out.split_at(reach[hero].len());
+        [value(ev), value(br)]
     }
 }

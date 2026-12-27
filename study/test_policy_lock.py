@@ -69,7 +69,7 @@ class RiverPolicyLock(TestCase):
             relative=path[len(root):];actor=win.summary(relative)["actor"]
             row=next(x for x in reports._rows(win,relative,actor) if x["combo"] in q["rule"]["rows"])
             self.assertEqual(dict(zip(win.summary(relative)["actions"],row["strategy"])),next(iter(q["rule"]["rows"].values())))
-            with mock.patch("study.policy_window.evaluate",side_effect=AssertionError("strategy requested values")), \
+            with mock.patch.object(win,"metric_report",side_effect=AssertionError("strategy requested values")), \
                  mock.patch("study.policy_window.showdown",side_effect=AssertionError("strategy computed payoff")), \
                  mock.patch("study.policy_lock.solve",side_effect=AssertionError("reader trained")):
                 self.assertEqual(win.summary(relative)["ev"],[None,None])
@@ -97,6 +97,38 @@ class RiverPolicyLock(TestCase):
                 self.assertFalse(replies[1]["evaluation"]["cacheHit"]);self.assertTrue(replies[2]["evaluation"]["cacheHit"])
         self.assertFalse(list(folder.glob("*.rlp")))
         print("policy-lock",mode,root,path,"nodes",r["nodes"],"bytes",r["archiveBytes"],"unlockedHalfPct",r["quality"]["unlocked"]["halfNashConvPctPot"],flush=True)
+
+    def test_slab_workspace_failures_and_recovery(self):
+        from . import policy_views
+        folder=Path(self.enterContext(TemporaryDirectory()))
+        archive,digest=self.cpu(folder,5)
+        output=folder/"window.rls"
+        with policy_archive.open_policy(archive,digest) as db:
+            plan=self.q(db,[],[],"response")
+            plan["action"]="solve"
+            result=policy_lock.handle(db,plan,memory_bytes=256<<20,output=output)
+        req=b'{"op":"metric-range","path":[],"seat":0}\n'
+        with policy_window.PolicyWindow(output,result["manifestSha256"]) as win:
+            def first(**options):
+                wire=BytesIO()
+                policy_window_view.serve(win,"metrics",BytesIO(req),wire,**options)
+                return json.loads(wire.getvalue().splitlines()[1])
+            low=first(budget=1)
+            self.assertEqual(low["reason"],"VALUE_LIMIT_WORKSPACE")
+            self.assertEqual(low["limitDetail"]["stage"],"river")
+            need=low["limitDetail"]["required"]
+            with mock.patch("study.policy_views._host_room",return_value=need-1):
+                self.assertEqual(first()["reason"],"VALUE_LIMIT_HOST")
+            with mock.patch("study.policy_views._host_room",side_effect=policy_views.HostSampleFailed()):
+                self.assertEqual(first()["reason"],"VALUE_HOST_SAMPLE_FAILED")
+            with mock.patch("study.policy_window.showdown",side_effect=MemoryError("synthetic")):
+                self.assertEqual(first()["reason"],"VALUE_ALLOCATION_FAILED")
+            self.assertTrue(all(n.payoff is None for n in win.nodes.values()))
+            a=first(budget=need)
+            b=first(budget=512<<20)
+            self.assertTrue(policy_lock._close(a["node"]["ev"],b["node"]["ev"]))
+            self.assertTrue(win.verify())
+            self.assertEqual(a["node"]["valueStatus"],"ready")
 
     def test_current_river_facing_root_and_current_turn_to_river(self):
         for n,mode in ((5,"response"),(4,"equilibrium")):

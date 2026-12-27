@@ -8,7 +8,7 @@ import argparse
 import sys
 
 from .policy_archive import open_policy
-from .policy_views import PolicyMetrics, strategy_query, metric_query, archive_stamp, MAX_WORK_BYTES
+from .policy_views import PolicyMetrics, strategy_query, metric_query, archive_stamp, MAX_WIRE_BYTES, metric_failure
 from .policy_equity import PolicyEquity, equity_query
 from .view import _MAX_LINE, _decode, _encode, _error, _send, _validate
 
@@ -21,8 +21,6 @@ def serve(db, mode, source, sink, budget=None):
     if mode=="hybrid":
         from .policy_hybrid import serve_hybrid
         return serve_hybrid(db,source,sink,budget)
-    if budget is None:
-        budget = MAX_WORK_BYTES
     stamp = archive_stamp(db)
     metrics = None
     equity = None
@@ -40,7 +38,8 @@ def serve(db, mode, source, sink, budget=None):
                 raise ValueError("policy archive changed")
             op, path, seat = req["op"], req.get("path", []), req.get("seat", 0)
             if op == "meta":
-                out = dict(db.meta, readerProtocol="chance-menu/1")
+                out = dict(db.meta, readerProtocol="chance-menu/1",
+                           policyAttributionProtocol="fixed-policy-attribution/1")
                 # A policy-only reader never provides stored-value capabilities.
                 out.pop("valueReaderProtocol", None)
             elif op == "verify":
@@ -59,7 +58,7 @@ def serve(db, mode, source, sink, budget=None):
                 raise ValueError("policy archive changed")
             result = _encode(out)
         except Exception as e:
-            result = _encode(_error(e))
+            result = _encode(metric_failure(e) or _error(e))
         _send(sink, result)
 
 
@@ -68,9 +67,9 @@ def main(argv=None):
     parser.add_argument("archive")
     parser.add_argument("digest")
     parser.add_argument("mode", choices=("strategy", "metrics", "equity", "hybrid"))
-    parser.add_argument("--budget-bytes",type=int,help="Fixed cap up to 256 MiB (hybrid defaults to automatic admission)")
+    parser.add_argument("--budget-bytes",type=int,help="Explicit workspace cap in bytes, defaults to host admission")
     args = parser.parse_args(argv)
-    if args.budget_bytes is not None and not 0<args.budget_bytes<=MAX_WORK_BYTES:
+    if args.budget_bytes is not None and not 0<args.budget_bytes<=MAX_WIRE_BYTES:
         parser.error("invalid fixed-policy memory budget")
     try:
         with open_policy(args.archive, args.digest) as db:
@@ -78,7 +77,7 @@ def main(argv=None):
     except BrokenPipeError:
         return 1
     except Exception as e:
-        _send(sys.stdout.buffer, _encode(_error(e)))
+        _send(sys.stdout.buffer, _encode(metric_failure(e) or _error(e)))
         return 1
     return 0
 

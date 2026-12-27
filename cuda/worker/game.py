@@ -206,13 +206,15 @@ class Node:
 
 
 class Tree:
-    def __init__(self, game):
+    def __init__(self, game, *, template_guard=None):
         widths = game.widths
         self.widths = widths
         self.trunk, self.group, self.frontier = [], [], []
         self.units = [0, 0]
 
         def add(kind, seat, depth, card, amount, section):
+            if template_guard is not None:
+                template_guard(len(self.trunk) + len(self.group) + 1)
             check(
                 len(self.group) < 250000 and len(self.trunk) < 10000,
                 "public template limit",

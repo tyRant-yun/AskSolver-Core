@@ -17,7 +17,7 @@ from cuda.worker.game import DECK
 
 from . import reports
 from .policy_views import (
-    MAX_EQUITY_CACHE_BYTES, MAX_WORK_BYTES, MIB,
+    MAX_EQUITY_CACHE_BYTES, MIB,
     _cancel, _check_projection_source, _workspace, archive_stamp, evaluator_identity,
 )
 from .stream_eval import _library, _cancel_callback
@@ -36,7 +36,7 @@ def _boards(p, game):
 
 class PolicyEquity:
     """One archive; cached vector is shared between seats, bounded by bytes."""
-    def __init__(self, db, *, limit=MAX_WORK_BYTES, cache_bytes=MAX_EQUITY_CACHE_BYTES):
+    def __init__(self, db, *, limit=None, cache_bytes=MAX_EQUITY_CACHE_BYTES):
         self.budget = _workspace(limit)
         if type(cache_bytes) is not int or not 0 <= cache_bytes <= MAX_EQUITY_CACHE_BYTES:
             raise ValueError("invalid equity cache budget")
@@ -70,7 +70,7 @@ class PolicyEquity:
             fold = db._node(p.index).kind == "f"
             # Folds skip ranking but still need the FP32 and FP64 output vectors.
             estimate = width*(4+8) if fold else 64*nboard*width+64*width+16*MIB
-            self.budget.admit(estimate, "reached equity exceeds resource budget")
+            self.budget.admit(estimate, "reached equity exceeds resource budget", stage="equity")
             values=np.zeros(width,"<f4")
             masses=np.zeros(width,"<f8")
             if not fold:

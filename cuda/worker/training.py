@@ -4,6 +4,7 @@ import ctypes as C
 import math
 import struct
 from array import array
+from contextlib import ExitStack
 from itertools import combinations
 from time import perf_counter as now
 
@@ -20,6 +21,34 @@ def ints(values):
 
 
 SHOWDOWN_BATCH = 1024
+
+
+def _packed_banks(driver, sizes):
+    """Group whole banks by lifetime, without changing per-bank word padding.
+
+    WDDM can round every multi-MiB allocation up by almost 2 MiB. Keep
+    regret and average in separate slabs so export can drop all regrets.
+    A large single bank stays intact; no kernel ever spans two allocations.
+    Only the bases returned by zeros() are registered for cuMemFree.
+    """
+    limit = (256 << 20) // 4
+    check(sizes and all(n > 0 for n in sizes), "invalid policy bank size")
+    views, bases = [], []
+    start = 0
+    while start < len(sizes):
+        end = start + 1
+        total = sizes[start]
+        while end < len(sizes) and total + sizes[end] <= limit:
+            total += sizes[end]
+            end += 1
+        base = driver.zeros(total)
+        bases.append(base)
+        offset = 0
+        for words in sizes[start:end]:
+            views.append(ptr(base, offset))
+            offset += 4 * words
+        start = end
+    return views, bases
 
 
 class Engine:
@@ -172,13 +201,23 @@ class Solver:
         self.delay = 0
         self.train_s = 0.0
         self.stream = None
+        self._audit_streams = {}
+        self._audit_cleanup = ExitStack()
+        self._repeat_audit = False
         self.peak = 0
         self.reg, self.avg = [], []
         self.opp, self.own = [], []
         self.ctr = d.zeros(1)
 
-        self.reg.append(d.zeros(tree.units[0]))
-        self.avg.append(d.zeros(tree.units[0]))
+        packed = getattr(tree, "e6m9", False)
+        if packed:
+            from e6m9 import words
+            sizes = [tree.units[0], *(words(n) for n, *_ in tree.infos)]
+            self.reg, _ = _packed_banks(d, sizes)
+            self.avg, self._average_bases = _packed_banks(d, sizes)
+        else:
+            self.reg.append(d.zeros(tree.units[0]))
+            self.avg.append(d.zeros(tree.units[0]))
         self.lookup = [((), ())]
         self.writer_maps = {(s, k+1): e.upload(x.tobytes())
                             for (k, s), x in getattr(tree, "writers", {}).items()}
@@ -190,11 +229,7 @@ class Solver:
                 inverse = [data[0] for data in gpu]
                 for s, (_, lookup, sync, offsets) in enumerate(gpu):
                     self.river_maps[s, k+1] = e.upload(lookup.tobytes())
-            if getattr(tree, "e6m9", False):
-                from e6m9 import words
-                self.reg.append(d.zeros(words(n)))
-                self.avg.append(d.zeros(words(n)))
-            else:
+            if not packed:
                 self.reg.append(d.zeros(max(n, 1)))
                 self.avg.append(d.zeros(max(n, 1)))
             self.lookup.append(
@@ -264,8 +299,12 @@ class Solver:
         self.peak = e.sample()
         self.stream = ScheduledStream()
         self.chunk = 1
-        self.stream.capture(self.train, self.chunk)
-        self.peak = max(self.peak, e.sample())
+        try:
+            self.stream.capture(self.train, self.chunk)
+            self.peak = max(self.peak, e.sample())
+        except BaseException:
+            self.stream.close()
+            raise
         self.init = now() - self.start
 
     def part(self, s, g, nodes, c, offset=0, frontier=None):
@@ -294,7 +333,7 @@ class Solver:
             from river_fast import routes, parent_row
             if key not in cache:
                 cache["routes", key] = routes(t, nodes, start, pad, frontier, s)
-            own_src, opp_src, needed, own_dst = cache["routes", key]
+            own_src, opp_src, needed, own_dst, reach_depth = cache["routes", key]
         if key not in cache:
             levels = {}
             edges, up, kids = [], [], []
@@ -306,7 +345,8 @@ class Solver:
                 )
                 if n.kind == "c":
                     collect.extend([i, *[k + pad for r, k in n.edges], 0])
-                    deal.extend((i, k + pad, r) for r, k in n.edges)
+                    if not fused:
+                        deal.extend((i, k + pad, r) for r, k in n.edges)
                     continue
                 arity = len(n.edges)
                 mine = n.seat == s
@@ -315,6 +355,9 @@ class Solver:
                 arity |= slot << 8
                 if fused:
                     children = [j + pad for _, j in n.edges]
+                    # Only the forward traversal uses the seat's dependency
+                    # depth. Values still reduce in reverse public order.
+                    fw, ow, _, _, _ = levels.setdefault(reach_depth[i], ([], [], [], [], []))
                     if mine:
                         parent_row(ow, own_src[i], children, slot, a, needed, own_dst)
                     else:
@@ -373,19 +416,17 @@ class Solver:
         def chance(rows):
             if not rows:
                 return
-            if fused:
-                rows = [(i, opp_src.get(j, j), card) for i, j, card in rows]
             desc = e.upload(ints(x for triple in rows for x in triple))
             jobs(
                 fw, e.forward_cards, b, len(rows), desc, 3, lambda q: (opp, v, q, U(b))
             )
-            if fused:
-                return
             jobs(
                 ow, e.forward_cards, a, len(rows), desc, 3, lambda q: (own, h, q, U(a))
             )
 
-        if g and t.trunk:
+        # G6 fused consumers resolve blockers at use. Their sources
+        # already point to the preceding weighted action (see routes).
+        if g and t.trunk and not fused:
             chance([(i, t.trunk[i].edges[0][1] + pad, c) for i, _, _ in frontier])
         for f, o, r, ch, re, ne, nr, nc in layers:
             rev = []
@@ -395,7 +436,8 @@ class Solver:
             else:
                 jobs(fw, pro, b, ne, f, 5, lambda q: (opp, q, reg, U(b), U(1), *them))
                 jobs(ow, pro, a, ne, o, 5, lambda q: (own, q, reg, U(a), U(1), *me))
-            chance([(opp_src.get(i, i) if fused else i, j, cards[k]) for i, j, k in ch])
+            if ch:
+                chance([(i, j, cards[k]) for i, j, k in ch])
             jobs(
                 rev,
                 red,
@@ -520,6 +562,61 @@ class Solver:
                 record[phase + "LocalPeak"] = max(x[0] for x in rows)
         return record
 
+    def _audit_jobs(self, s, best):
+        """Read the current average banks. Only the addresses are invariant."""
+        e, d = self.e, self.d
+        a, b = e.widths[s], e.widths[1 - s]
+
+        def prepare(jobs, g):
+            for job in jobs:
+                fn, _, count, args, _ = job
+                if fn is e.propagate or fn is e.packed_propagate:
+                    if g:
+                        fn = e.packed_avg_propagate
+                    job = d.invocation(fn, b, count, args[0], args[1], self.avg[g], *args[3:])
+                elif fn is e.reduce_level or fn is e.packed_reduce_level:
+                    if g:
+                        fn = e.packed_avg_reduce_level
+                    if best:
+                        job = d.invocation(e.audit_br, a, count, self.val, args[2], args[3], U(a))
+                    else:
+                        job = d.invocation(fn, a, count, *args[:4], self.avg[g], *args[5:])
+                yield job
+
+        top, *groups = self.frozen[s]
+        yield from prepare(top[0], 0)
+        for forward, rev, g in groups:
+            e.monitor.check()
+            yield from prepare(forward, g)
+            yield from prepare(rev, g)
+        yield from prepare(top[1], 0)
+
+    def _audit_pass(self, s, best):
+        # A single final checkpoint never pays for four additional graphs.
+        # Keep each readback as a synchronization boundary, as in training.
+        if not self._repeat_audit:
+            for job in self._audit_jobs(s, best):
+                self.d.launch(job)
+            return
+        key = s, best
+        self.e.monitor.check()
+        if key not in self._audit_streams:
+            jobs = list(self._audit_jobs(s, best))
+            stream = ScheduledStream()
+            self._audit_cleanup.callback(stream.close)
+            stream.capture(jobs, 1)
+            self._audit_streams[key] = stream
+        self._audit_streams[key].submit((), 1, 1)
+        self.e.monitor.check()
+
+    def _can_reuse_audits(self):
+        # CUDA owns the graph allocations, outside the quoted device banks.
+        # Reserve extra headroom *after* the worker's runtime and desktop
+        # margins. Near the limit or for unusually deep graphs, launch as before.
+        return (type(self) is Solver and getattr(self.tree, "e6m9", False)
+                and self.d.budget - self.tree.estimate >= 256 * MIB
+                and len(self.train) <= 8192)
+
     def evaluate(self):
         e, d = self.e, self.d
         start = now()
@@ -527,50 +624,15 @@ class Solver:
         for best in (False, True):
             root = []
             for s in (0, 1):
-                a, b = e.widths[s], e.widths[1 - s]
-
-                def run(jobs, g):
-                    for job in jobs:
-                        fn, _, count, args, _ = job
-                        if fn is e.propagate or fn is e.packed_propagate:
-                            if g:
-                                fn = e.packed_avg_propagate
-                            job = d.invocation(
-                                fn, b, count, args[0], args[1], self.avg[g], *args[3:]
-                            )
-                        elif fn is e.reduce_level or fn is e.packed_reduce_level:
-                            if g:
-                                fn = e.packed_avg_reduce_level
-                            if best:
-                                job = d.invocation(
-                                    e.audit_br,
-                                    a,
-                                    count,
-                                    self.val,
-                                    args[2],
-                                    args[3],
-                                    U(a),
-                                )
-                            else:
-                                job = d.invocation(
-                                    fn, a, count, *args[:4], self.avg[g], *args[5:]
-                                )
-                        d.launch(job)
-
-                top, *groups = self.frozen[s]
-                run(top[0], 0)
-                for forward, rev, g in groups:
-                    e.monitor.check()
-                    run(forward, g)
-                    run(rev, g)
-                run(top[1], 0)
-                z = e.pull(self.val, a)
+                self._audit_pass(s, best)
+                z = e.pull(self.val, e.widths[s])
                 root.append(
                     math.fsum(x * y for x, y in zip(z, self.w[s])) / self.joint / 100
                 )
             out.append(root)
         (ev, ip), (br, ib) = out
         check(abs(ev + ip) < 0.0005 and min(br - ev, ib - ip) > -0.0005, f"EV/BR {out}")
+        self._repeat_audit = self._can_reuse_audits()
         self.peak = max(self.peak, e.sample())
         return dict(
             nodes=self.tree.nodes,
@@ -598,11 +660,14 @@ class Solver:
         d, e = self.d, self.e
         check(self.tree.e6m9 and self.stream is not None, "packed training required")
         stream, self.stream = self.stream, None
-        stream.close()
+        try:
+            self._audit_cleanup.close()
+        finally:
+            stream.close()
         d.sync()
-        keep = {ptr.value for ptr in self.avg}
+        keep = {p.value for p in self._average_bases}
         sizes = [self.tree.units[0], *(words(n) for n, *_ in self.tree.infos)]
-        check(len(keep) == len(sizes), "missing policy bank")
+        check(len({p.value for p in self.avg}) == len(sizes), "missing policy bank")
         owned = e.static["owned"] + 4*sum(sizes)
         # Update the residency floor before freeing, so concurrent PDH
         # samples continue enforcing the entire remaining allocation.
@@ -616,6 +681,11 @@ class Solver:
         e.sample()
 
     def close(self):
-        if self.stream:
-            self.stream.close()
-        self.e.free()
+        try:
+            self._audit_cleanup.close()
+        finally:
+            try:
+                if self.stream:
+                    self.stream.close()
+            finally:
+                self.e.free()

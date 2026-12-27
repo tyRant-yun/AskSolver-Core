@@ -22,7 +22,7 @@ class Point:
 
 
 class Window:
-    def __init__(self, db, header, targets, locations, cancel):
+    def __init__(self, db, header, targets, locations, cancel, *, discover=None):
         raw = db._game
         root = tuple(header["referenceRoot"])
         initial = db._position(root)
@@ -52,6 +52,10 @@ class Window:
                 policy_views._cancel(cancel)
             n = db._node(index)
             point = None
+            if discover is not None and n.kind == "d":
+                info = discover(key, n, board, paid)
+                if info is not None:
+                    locations[key] = info
             if key in locations:
                 info = locations[key]
                 require(info["board"] == list(board) and info["paidCbb"] == list(paid), "position mismatch")
@@ -122,6 +126,9 @@ class Window:
         walk(root, initial.index, initial.group, initial.board, initial.dead, initial.paid,
              tuple(np.zeros(w, dtype=np.intp) for w in raw.widths), (0, 0), 1)
         require(visited == cost["nodes"] and self.points.keys() == locations.keys(), "incomplete window")
+        if discover is not None:
+            # Reuse the physical rank matrices only while compiling hand roles.
+            self.ranks = ranks
         self.nodes = [self.points[k] for k in locations]
         self.end_ids = [a[:offset] for a in self.end_ids]
         self.pairs = [a[:offset] for a in self.pairs]

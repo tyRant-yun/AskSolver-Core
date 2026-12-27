@@ -111,7 +111,8 @@ impl Op {
                     child.measure(out, street, depth + scratch(kids.len(), 1));
                 }
             }
-            // The two reach vectors and one value vector fit in 3 widths.
+            // Training uses two reaches and one value. Evaluation needs
+            // only opponent reach plus the two value vectors (EV and BR).
             Self::River(op) => op.measure(out, 1, depth + 3),
             _ => {}
         }
@@ -169,7 +170,8 @@ pub(super) struct Entry {
     pub upper: u16,
 }
 pub(super) struct Board {
-    pub hands: [Vec<Entry>; 2],
+    pub hands: Arc<[Vec<Entry>; 2]>,
+    reused: bool,
     pub parent: [Vec<u16>; 2],
     pub aliases: Vec<[Vec<u16>; 2]>,
     pub represented: Vec<u8>,
@@ -177,6 +179,17 @@ pub(super) struct Board {
     pub card: u8,
 }
 impl Board {
+    pub fn map_bytes(&self) -> usize {
+        // Keep the allowance for parent and suit maps on both histories.
+        // Only deduct the actual Entry rows shared by the second history.
+        let per_hand = if self.reused {
+            28 - std::mem::size_of::<Entry>()
+        } else {
+            28
+        };
+        let entries = self.width().iter().sum::<usize>();
+        96 + per_hand * entries + self.deals.iter().map(Board::map_bytes).sum::<usize>()
+    }
     pub fn width(&self) -> [usize; 2] {
         self.hands.each_ref().map(Vec::len)
     }
@@ -187,9 +200,14 @@ impl Board {
             [[false; 4]; 4]
         };
         let cards = ranges.each_ref().map(|r| r.iter().map(|v| v.0).collect());
-        Self::make(flop, &cards, &maps)
+        Self::make(flop, &cards, &maps, &[])
     }
-    fn make(board: &[u8], parent: &[Vec<Combo>; 2], maps: &[[bool; 4]; 4]) -> Self {
+    fn make(
+        board: &[u8],
+        parent: &[Vec<Combo>; 2],
+        maps: &[[bool; 4]; 4],
+        earlier: &[Board],
+    ) -> Self {
         let card = *board.last().unwrap();
         let mut indices: [Vec<(u32, u16)>; 2] = parent.each_ref().map(|row| {
             let mut order: Vec<_> = row
@@ -227,14 +245,25 @@ impl Board {
         });
         let hands = std::array::from_fn(|p| {
             let other = &indices[1 - p];
+            let (mut lower, mut upper) = (0, 0);
             indices[p]
                 .iter()
                 .zip(&cards[p])
-                .map(|(&(r, _), &h)| Entry {
-                    cards: h,
-                    same: lookup[1 - p][key(h)],
-                    lower: other.partition_point(|v| v.0 < r) as u16,
-                    upper: other.partition_point(|v| v.0 <= r) as u16,
+                .map(|(&(r, _), &h)| {
+                    // Both sides are already in nondecreasing rank order.
+                    while lower < other.len() && other[lower].0 < r {
+                        lower += 1;
+                    }
+                    upper = upper.max(lower);
+                    while upper < other.len() && other[upper].0 <= r {
+                        upper += 1;
+                    }
+                    Entry {
+                        cards: h,
+                        same: lookup[1 - p][key(h)],
+                        lower: lower as u16,
+                        upper: upper as u16,
+                    }
                 })
                 .collect()
         });
@@ -264,15 +293,44 @@ impl Board {
                             })
                             .collect()
                     }));
+                } else if let Some(reverse) = earlier
+                    .iter()
+                    .find(|t| t.card == c)
+                    .and_then(|t| t.deals.iter().find(|r| r.card == card))
+                {
+                    // (turn, river) and (river, turn) have the same live
+                    // root order even within ties. Share only the immutable
+                    // showdown index, never either action history or reach.
+                    debug_assert_eq!(board.len(), 4);
+                    let parent = std::array::from_fn(|p| {
+                        reverse.hands[p]
+                            .iter()
+                            .map(|h| {
+                                let j = lookup[p][key(h.cards)];
+                                assert_ne!(j, u16::MAX);
+                                j
+                            })
+                            .collect()
+                    });
+                    deals.push(Self {
+                        hands: Arc::clone(&reverse.hands),
+                        reused: true,
+                        parent,
+                        aliases: vec![],
+                        represented: vec![c],
+                        deals: vec![],
+                        card: c,
+                    });
                 } else {
                     let mut next = board.to_vec();
                     next.push(c);
-                    deals.push(Self::make(&next, &cards, maps));
+                    deals.push(Self::make(&next, &cards, maps, &deals));
                 }
             }
         }
         Self {
-            hands,
+            hands: Arc::new(hands),
+            reused: false,
             parent: indices.each_mut().map(|r| r.iter().map(|v| v.1).collect()),
             aliases: vec![],
             represented: vec![card],

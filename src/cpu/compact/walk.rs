@@ -2,7 +2,7 @@ use super::*;
 use bank::{policy, update, Cursor, Discount};
 
 // A half-pass first distributes reaches from the frozen flop. Each job
-// owns its tables and writes one value vector. Only then update the flop.
+// owns its tables and writes its values. Only then update the flop.
 pub(super) enum Stage<'a, T> {
     Seed(&'a mut [[Vec<f32>; 2]]),
     Turns,
@@ -14,6 +14,51 @@ pub(super) struct Pass<'a, T> {
     pub discount: Discount,
     pub stage: Stage<'a, T>,
 }
+
+// In an evaluation pass each action holds [EV hands | BR hands]. Both
+// use the same opponent reach, terminals and chance weights. Only a
+// choice by the responding seat differs. Its reach is never a BR weight.
+fn scatter<const TRAIN: bool>(child: &Board, seat: usize, from: &[f32], to: &mut [f32]) {
+    let width = child.hands[seat].len();
+    if TRAIN {
+        child.scatter(seat, &from[..width], to);
+    } else {
+        let (ev, br) = to.split_at_mut(to.len() / 2);
+        child.scatter(seat, &from[..width], ev);
+        child.scatter(seat, &from[width..2 * width], br);
+    }
+}
+
+fn evaluate_choice(out: &mut [f32], values: &[f32], probs: &[f32]) {
+    let width = out.len() / 2;
+    let (fixed, best) = out.split_at_mut(width);
+    // Keep the training evaluator's binary expression and multi-action
+    // accumulation order, including the initial zero for the latter.
+    if probs.len() == 2 * width {
+        let (left, right) = values.split_at(2 * width);
+        let (a, b) = probs.split_at(width);
+        for i in 0..width {
+            fixed[i] = left[i] * a[i] + right[i] * b[i];
+            best[i] = left[width + i].max(right[width + i]);
+        }
+        return;
+    }
+    fixed.fill(0.);
+    best.copy_from_slice(&values[width..2 * width]);
+    for (row, prob) in values
+        .chunks_exact(2 * width)
+        .zip(probs.chunks_exact(width))
+    {
+        let (ev, br) = row.split_at(width);
+        for ((v, &x), &s) in fixed.iter_mut().zip(ev).zip(prob) {
+            *v += s * x;
+        }
+        for (v, &x) in best.iter_mut().zip(br) {
+            *v = v.max(x);
+        }
+    }
+}
+
 impl<T: Cell> Pass<'_, T> {
     pub fn visit(
         &mut self,
@@ -41,15 +86,33 @@ impl<T: Cell> Pass<'_, T> {
     ) {
         let p = self.hero;
         let q = 1 - p;
+        let width = board.hands[p].len();
+        debug_assert_eq!(out.len(), if TRAIN { width } else { 2 * width });
         match op {
-            Op::Fold(f, v) => terminal::fold(
-                &board.hands[p],
-                &board.hands[q],
-                reach[q],
-                if *f == p { -*v } else { *v },
-                out,
-            ),
-            Op::Show(v) => terminal::show(&board.hands[p], &board.hands[q], reach[q], *v, out),
+            Op::Fold(f, v) => {
+                terminal::fold(
+                    &board.hands[p],
+                    &board.hands[q],
+                    reach[q],
+                    if *f == p { -*v } else { *v },
+                    &mut out[..width],
+                );
+                if !TRAIN {
+                    out.copy_within(..width, width);
+                }
+            }
+            Op::Show(v) => {
+                terminal::show(
+                    &board.hands[p],
+                    &board.hands[q],
+                    reach[q],
+                    *v,
+                    &mut out[..width],
+                );
+                if !TRAIN {
+                    out.copy_within(..width, width);
+                }
+            }
             Op::Turn(i) => match &mut self.stage {
                 Stage::Seed(inputs) => {
                     for seat in 0..2 {
@@ -61,7 +124,7 @@ impl<T: Cell> Pass<'_, T> {
                     out.fill(0.);
                     for job in &jobs[i * *width..(i + 1) * *width] {
                         let turn = &board.deals[job.deal];
-                        turn.scatter(p, &job.result[..turn.hands[p].len()], out);
+                        scatter::<TRAIN>(turn, p, &job.result, out);
                     }
                     for v in out {
                         *v /= if board.deals[0].deals.is_empty() {
@@ -74,17 +137,26 @@ impl<T: Cell> Pass<'_, T> {
                 Stage::Turns => unreachable!(),
             },
             Op::River(child) => {
-                let (a, rest) = scratch.split_at_mut(reach[0].len());
-                let (b, rest) = rest.split_at_mut(reach[1].len());
+                let (opp, rest) = scratch.split_at_mut(reach[q].len());
+                let (own, rest) = rest.split_at_mut(if TRAIN { width } else { 0 });
                 let (values, rest) = rest.split_at_mut(out.len());
                 out.fill(0.);
                 for r in &board.deals {
-                    let [left, right] = r.width();
-                    r.project(0, reach[0], a);
-                    r.project(1, reach[1], b);
-                    let dst = &mut values[..r.hands[p].len()];
-                    self.walk::<TRAIN>(child, r, bank, [&a[..left], &b[..right]], dst, rest);
-                    r.scatter(p, dst, out);
+                    let n = r.hands[p].len();
+                    let mut sub = reach;
+                    r.project(q, reach[q], opp);
+                    sub[q] = &opp[..r.hands[q].len()];
+                    if TRAIN {
+                        r.project(p, reach[p], own);
+                        sub[p] = &own[..n];
+                    } else {
+                        // Only the width is used; the hero never weights a
+                        // fixed-policy or best-response continuation.
+                        sub[p] = &reach[p][..n];
+                    }
+                    let dst = &mut values[..if TRAIN { n } else { 2 * n }];
+                    self.walk::<TRAIN>(child, r, bank, sub, dst, rest);
+                    scatter::<TRAIN>(r, p, dst, out);
                 }
                 for v in out {
                     *v /= 44.;
@@ -99,7 +171,6 @@ impl<T: Cell> Pass<'_, T> {
                 let (probs, rest) = scratch.split_at_mut(n * h);
                 let (next, rest) = rest.split_at_mut(h);
                 let (values, rest) = rest.split_at_mut(n * k);
-                let best = !TRAIN && self.mode == Mode::Best && p == seat;
                 if TRAIN && scales[0] == 0. {
                     // A zero scale denotes a completely empty regret block.
                     let f = 1. / n as f32;
@@ -114,7 +185,7 @@ impl<T: Cell> Pass<'_, T> {
                     }
                 } else if TRAIN {
                     policy::<_, true>(r, n, probs, next, (seat != p).then_some(reach[seat]));
-                } else if !best {
+                } else {
                     policy::<_, false>(a, n, probs, next, (seat != p).then_some(reach[seat]));
                 }
                 let mut start = 0;
@@ -129,14 +200,30 @@ impl<T: Cell> Pass<'_, T> {
                             reach[q],
                             -*lose,
                             *pay,
-                            fold,
-                            call,
+                            &mut fold[..width],
+                            &mut call[..width],
                         );
                     } else {
                         let (ps, tail) = probs.split_at_mut(h);
                         let cs = &mut tail[..h];
-                        terminal::fold(&board.hands[p], &board.hands[q], ps, *lose, fold);
-                        terminal::show(&board.hands[p], &board.hands[q], cs, *pay, call);
+                        terminal::fold(
+                            &board.hands[p],
+                            &board.hands[q],
+                            ps,
+                            *lose,
+                            &mut fold[..width],
+                        );
+                        terminal::show(
+                            &board.hands[p],
+                            &board.hands[q],
+                            cs,
+                            *pay,
+                            &mut call[..width],
+                        );
+                    }
+                    if !TRAIN {
+                        fold.copy_within(..width, width);
+                        call.copy_within(..width, width);
                     }
                     start = 2;
                 }
@@ -144,7 +231,7 @@ impl<T: Cell> Pass<'_, T> {
                     let mut sub = reach;
                     if p != seat {
                         sub[seat] = &probs[i * h..(i + 1) * h];
-                    } else if !best && (!matches!(child, Op::Fold(..) | Op::Show(_))) {
+                    } else if TRAIN && !matches!(child, Op::Fold(..) | Op::Show(_)) {
                         let row = &probs[i * h..(i + 1) * h];
                         for ((v, &w), &s) in next.iter_mut().zip(reach[seat]).zip(row) {
                             *v = w * s;
@@ -163,13 +250,8 @@ impl<T: Cell> Pass<'_, T> {
                 if matches!(self.stage, Stage::Seed(_)) || k == 0 {
                     return;
                 }
-                if best {
-                    out.copy_from_slice(&values[..k]);
-                    for row in values[k..].chunks_exact(k) {
-                        for (v, &x) in out.iter_mut().zip(row) {
-                            *v = v.max(x);
-                        }
-                    }
+                if !TRAIN && seat == p {
+                    evaluate_choice(out, values, probs);
                 } else if seat == p {
                     if n == 2 {
                         let (left, right) = values.split_at(k);
