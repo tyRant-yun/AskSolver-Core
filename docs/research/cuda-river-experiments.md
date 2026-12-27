@@ -1,6 +1,6 @@
 # Historical CUDA river terminal and update experiments
 
-[Current CUDA entry point](../../cuda/README.md) · [W1–W4 stage record](../../benchmarks/tts/STAGE.md)
+[Current CUDA entry point](../../cuda/README.md) · [W1–W4 stage record](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/STAGE.md)
 
 **Scope.** These early correctness experiments exercise river terminals and resident FP32 updates on fixed synthetic inputs. The [GPU execution plan](https://github.com/tyRant-yun/riverline-solver/blob/6641b6186a31a0c5e12037615836cd4935eb2230/docs/research/GPU-FIRST-EXECUTION.md) records the subsequent proposal; the [benchmark atlas](../../benchmarks/README.md) separately catalogs timed historical experiments.
 

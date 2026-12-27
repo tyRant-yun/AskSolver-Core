@@ -1,10 +1,10 @@
 # Solver experiments · 求解器研究
 
-[English](#english) · [简体中文](#简体中文) · [W1–W4](../benchmarks/tts/STAGE.md) · [Catalog / 实验索引](../docs/research/catalog.json)
+[English](#english) · [简体中文](#简体中文) · [W1–W4](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/STAGE.md) · [Catalog / 实验索引](../docs/research/catalog.json)
 
 ## English
 
-The [W4 paper](../benchmarks/tts/w4/paper.zh-CN.md) reports repeated times to first query. W5 investigates a reversal in strategy quality. W6 examines a branch, a weighting rule and graph replay. These are exploratory measurements on the same synthetic development inputs. All percentages for half NashConv use the 20 bb root pot. Time to solution (TTS) includes the independent FP64 audit, reopening the archive and returning the first root query.
+The [W4 paper](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/w4/paper.zh-CN.md) reports repeated times to first query. W5 investigates a reversal in strategy quality. W6 examines a branch, a weighting rule and graph replay. These are exploratory measurements on the same synthetic development inputs. All percentages for half NashConv use the 20 bb root pot. Time to solution (TTS) includes the independent FP64 audit, reopening the archive and returning the first root query.
 
 **W5 — When does the reversal start?** On Q♠9♠4♥ both settings deteriorated at round 203. The [dense traces](results/w5.json) cover every round from 188 through 229 in addition to the original checks. The 31 shared checkpoints match W4 in both seats' expected values and best responses. Both final policy digests also match. Forty extra checks per run change the elapsed time. Use W4 for the published speed comparison.
 
@@ -14,7 +14,7 @@ The [W4 paper](../benchmarks/tts/w4/paper.zh-CN.md) reports repeated times to fi
 
 ## 简体中文
 
-[W4 论文](../benchmarks/tts/w4/paper.zh-CN.md)给出重复计时。W5 追查策略偏差反弹，W6 分别研究下注分支、平均策略权重与图回放。均沿用两张合成开发牌的设定，半 NashConv 以 20 bb 根底池为分母。达标首查耗时包含独立 FP64 复验、存档重开和首次根查询。
+[W4 论文](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/w4/paper.zh-CN.md)给出重复计时。W5 追查策略偏差反弹，W6 分别研究下注分支、平均策略权重与图回放。均沿用两张合成开发牌的设定，半 NashConv 以 20 bb 根底池为分母。达标首查耗时包含独立 FP64 复验、存档重开和首次根查询。
 
 **W5 · 反弹从哪一轮开始？** Q♠9♠4♥ 的两组偏差都从第 203 轮开始回升。[轨迹](results/w5.json)在原有检查点外，逐轮覆盖第 188–229 轮。与 W4 共有的 31 个检查点上，两席期望收益及最佳回应值相同，两份最终策略摘要也相同。每组增加 40 次检查，正式速度对照沿用 W4。
 
@@ -36,8 +36,10 @@ The [W4 paper](../benchmarks/tts/w4/paper.zh-CN.md) reports repeated times to fi
 
 ## Offline checks · 离线复核
 
+Retired W1–W4 runners are recoverable from the [fixed historical source](../docs/research/archive-0da8eb11.md). The original result fixtures consumed by W5/W6 remain live. / 历史复跑请使用固定源码。
+
 ```sh
-python -B benchmarks/tts/w4/verify.py
+python -B tools/research-index/check.py --verify-archive
 python -B research/verify.py
 python -B research/test_verify.py
 ```

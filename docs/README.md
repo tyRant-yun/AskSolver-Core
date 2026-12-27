@@ -17,7 +17,7 @@
 | Inspect CPU or GPU paths / 查找 CPU 或 GPU 路径 | [CPU map](../src/cpu/README.md) · [CUDA map](../cuda/README.md) | Public tree, reach propagation, terminal evaluation and audit. / 公共树、到达权重、终局和验算。 |
 | Validate an archive and first query / 验证存档和首查 | [CPU export](../src/cpu/EXPORT.md) · [Worker protocol](../cuda/worker/PROTOCOL.md) | Match the archive to its inputs and verify the result after reopening. / 核对存档与输入，再验证重开查询。 |
 | Query paired seats / 两席配对查询 | [Paired view](../benchmarks/sizing/paired_policy.py) · [GPU comparison](../benchmarks/sizing/test_sizing.py) | Read each seat’s policy on shared histories and check against separate legal trees. / 在共同行动历史上读取各席策略，与分别构建的合法树对照。 |
-| Measure capacity and latency / 测量容量与延迟 | [Acceptance](research/acceptance.md) · [Benchmark method](../benchmarks/PROTOCOL.md) · [W4](../benchmarks/tts/w4/README.md) | Record estimated and observed memory, quality, save and first query separately. / 分列估算和实测内存、精度、落盘和首查。 |
+| Measure capacity and latency / 测量容量与延迟 | [Acceptance](research/acceptance.md) · [Benchmark method](../benchmarks/PROTOCOL.md) · [W4](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/w4/README.md) | Record estimated and observed memory, quality, save and first query separately. / 分列估算和实测内存、精度、落盘和首查。 |
 
 ## Source and maintenance / 来源与维护
 

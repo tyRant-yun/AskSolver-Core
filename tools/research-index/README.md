@@ -15,8 +15,8 @@ their own run provenance and reproduction scope. Stage status distinguishes
 fixed-work measurements, first-query measurements with their limits, diagnostics,
 and candidate screening.
 
-The checker verifies index structure, file references, and status boundaries.
-The experiment-specific checks listed in the [W1–W4 stage report](../../benchmarks/tts/STAGE.md)
+The checker verifies index structure, file references, and status boundaries. Archived entries explicitly bind `archiveCommit` to the fixed [archive inventory](../../docs/research/archive-0da8eb11.json), rather than pretending retired paths still exist on main. Use `--verify-archive` to recompute every archived blob from the original Git tree; the original retained fixtures are checked locally on every index check. See [recovery instructions](../../docs/research/archive-0da8eb11.md).
+The experiment-specific checks listed in the [W1–W4 stage report](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/STAGE.md)
 validate the measurements.
 
 ## Historical asset review

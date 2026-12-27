@@ -18,7 +18,7 @@ AskSolver Core 是 [AskSolver](https://github.com/tyRant-yun/AskSolver) 的原�
 | --- | --- |
 | Rust CPU | 河牌和转牌至河牌的参考与训练路径、有界三街训练，以及可独立重放的策略导出。[CPU 源码地图](src/cpu/README.md) · [实验性内存驻留训练器](src/cpu/COMPACT.md) |
 | Windows x64 CUDA worker | 在单张 NVIDIA GPU 上以显存常驻 FP32 表训练受支持的完整三街树。规则为双方有效后手相同、无抽水、无锁定，v2 输入每街最多四次普通加注，v1 保持一次上限。读取器无需 GPU 即可验证和查询存档。[CUDA 导航](cuda/README.md) |
-| 独立复验 | Python 河牌验算从 CPU 导出重建博弈。W4 在 CPU 上以 FP64 重放冻结的 CUDA 策略。两者均计算策略收益和最佳回应，先聚合相容对手手牌，再选择动作。[河牌验算](tests/oracle/RIVER-CROSSCHECK.md) · [W4 方法](benchmarks/tts/w4/paper.zh-CN.md) |
+| 独立复验 | Python 河牌验算从 CPU 导出重建博弈。W4 在 CPU 上以 FP64 重放冻结的 CUDA 策略。两者均计算策略收益和最佳回应，先聚合相容对手手牌，再选择动作。[河牌验算](tests/oracle/RIVER-CROSSCHECK.md) · [W4 方法](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/w4/paper.zh-CN.md) |
 
 AskSolver 提供研究用可执行程序和 worker 协议。桌面接入和生产验收另有记录。[验收范围](docs/research/acceptance.md)
 
@@ -41,9 +41,9 @@ W4 在 RTX 4070 SUPER 上测量截至达标首个根查询的总耗时。每张�
 | Q♠ 9♠ 4♥ | 121.36 | 106.09 | 12.58% | 464 |
 | 8♥ 7♦ 2♣ | 75.74 | 66.39 | 12.35% | 256 |
 
-![W4 达标首查配对耗时](benchmarks/tts/w4/results/elapsed.svg)
+![W4 达标首查配对耗时](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/w4/results/elapsed.svg)
 
-只有 8♥ 7♦ 2♣ 进入 90 秒，两张牌都未进入 30 秒。GPU 进程本地显存峰值约 4,369 MiB。到达权重传播候选通过逐位差分，计时批次受外部负载干扰，速度影响仍待确定。W3 深度档在 768 轮封顶，半 NashConv 为根底池的 0.039178%，未达到 0.03% 目标。W4 的实测范围为同一 GPU 上的两张开发牌。公开合成输入和脱敏测量支持离线复核及重新做硬件试验。历史私有范围和原始策略档留在本地。[W4 证据与重测](benchmarks/tts/w4/README.md) · [基准图集](benchmarks/README.zh-CN.md)
+只有 8♥ 7♦ 2♣ 进入 90 秒，两张牌都未进入 30 秒。GPU 进程本地显存峰值约 4,369 MiB。到达权重传播候选通过逐位差分，计时批次受外部负载干扰，速度影响仍待确定。W3 深度档在 768 轮封顶，半 NashConv 为根底池的 0.039178%，未达到 0.03% 目标。W4 的实测范围为同一 GPU 上的两张开发牌。公开合成输入和脱敏测量支持离线复核及重新做硬件试验。历史私有范围和原始策略档留在本地。[W4 证据与重测](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/w4/README.md) · [基准图集](benchmarks/README.zh-CN.md)
 
 ### 从性能数字追到算法
 
@@ -51,7 +51,7 @@ W4 在 RTX 4070 SUPER 上测量截至达标首个根查询的总耗时。每张�
 
 动态折扣在这张牌上提前 16 轮达标，在另一张牌上轮数相同。每组仅一次。两轮图回放减少了 CUDA 提交次数，未稳定提速。这些候选仍处于实验阶段。
 
-[ART8 外部基准](benchmarks/art8/README.zh-CN.md)衡量八组含抽水牌局的求解达标时间，保留显存不足等失败记录。实验内核复用公开 worker 的训练循环。端到端首查仍以 W4 为准。
+[ART8 外部基准](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/README.zh-CN.md)衡量八组含抽水牌局的求解达标时间，保留显存不足等失败记录。实验内核复用公开 worker 的训练循环。端到端首查仍以 W4 为准。
 
 [P1 · 翻牌首注双金额](benchmarks/flop_pair/README.md)对照大盲过牌后的固定两档、预排搜索和反馈搜索。开发牌和留出牌分别使用真实 HU 宽范围，逐对从零训练三街策略，再在同一动作空间复算最佳回应。输入保留在本机，搜索轨迹和常驻采样可离线复核。
 
@@ -87,8 +87,7 @@ python -B cuda/worker/worker.py query $archive '[]' --manifest $receipt.manifest
 
 ```powershell
 python -B benchmarks/verify.py
-python -B benchmarks/tts/w4/verify.py
-python -B benchmarks/tts/w4/test_w4.py
+python -B tools/research-index/check.py --verify-archive
 python -B research/verify.py
 ```
 

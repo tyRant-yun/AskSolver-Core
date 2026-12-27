@@ -12,7 +12,7 @@
 
 ## W1–W4 · Published baseline / 发布基线
 
-[PR #18](https://github.com/tyRant-yun/riverline-solver/pull/18) · [Frozen source / 固定源码](https://github.com/tyRant-yun/riverline-solver/tree/6641b6186a31a0c5e12037615836cd4935eb2230) · [Measurements / 实测](benchmarks/tts/STAGE.md)
+[PR #18](https://github.com/tyRant-yun/riverline-solver/pull/18) · [Frozen source / 固定源码](https://github.com/tyRant-yun/riverline-solver/tree/6641b6186a31a0c5e12037615836cd4935eb2230) · [Measurements / 实测](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/STAGE.md)
 
 Use the frozen source for historical launcher fingerprints. Use the [catalog](docs/research/catalog.json) to find earlier experiments, inputs and limits.
 

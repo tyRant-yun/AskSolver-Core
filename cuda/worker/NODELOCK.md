@@ -49,7 +49,7 @@ python -B cuda/worker/worker.py query $newRlp '[]' --manifest $receipt.manifestS
 
 `python -B cuda/worker/test_lock_worker.py` 在主机检查规则拒绝和 packed 地址。已构建 DLL 并装有 Study 的 NumPy 时，设置 `$env:RUN_CUDA='1'` 后同一命令在实卡上训练两份小局，重开存档并用 Study CPU FP64 独立重放 EV 与两类最佳回应，阈值为 0.00005 bb。它核对输出策略的收益，不要求不同更新规则逐轮一致。
 
-PTX 使用与[已有核](../../benchmarks/profiling/emit.py)相同的 NVRTC 12.9.86 和参数离线生成，运行时无需 NVRTC。验证编译产物时将对应 DLL 置于该脚本的 `LIB` 路径，在仓库根运行以下命令。
+PTX 使用与[已有核](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/profiling/emit.py)相同的 NVRTC 12.9.86 和参数离线生成，运行时无需 NVRTC。验证编译产物时将对应 DLL 置于该脚本的 `LIB` 路径，在仓库根运行以下命令。
 
 ```powershell
 python -B -c "from benchmarks.profiling.emit import KERNELS,LIB,compile_source; p=KERNELS.parent/'nodelock.cu'; assert compile_source(p.read_text(encoding='ascii'),LIB).encode('ascii')==p.with_suffix('.ptx').read_bytes()"

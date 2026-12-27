@@ -18,7 +18,7 @@ On 2♣ 7♦ J♥ 9♠ 4♣, the pot is 2 bb and both players have 1 bb behind. 
 | --- | --- |
 | Rust CPU | River and turn-to-river reference and training paths, bounded three-street training, and policy export for independent replay. [CPU source map](src/cpu/README.md) · [Experimental resident trainer](src/cpu/COMPACT.md) |
 | Windows x64 CUDA worker | Trains a supported three-street tree on one NVIDIA GPU with resident FP32 tables. The profile has equal effective stacks, no rake or node locks, and up to four ordinary raises per street with v2 inputs (one with v1). The reader validates and queries the archive without a GPU. [CUDA guide](cuda/README.md) |
-| Independent verification | The Python river oracle reconstructs the game from the CPU export. W4 replays the frozen CUDA policy on the CPU in FP64. Both compute profile values and best responses, aggregating compatible opponent hands before choosing an action. [River oracle](tests/oracle/RIVER-CROSSCHECK.md) · [W4 method](benchmarks/tts/w4/paper.zh-CN.md) |
+| Independent verification | The Python river oracle reconstructs the game from the CPU export. W4 replays the frozen CUDA policy on the CPU in FP64. Both compute profile values and best responses, aggregating compatible opponent hands before choosing an action. [River oracle](tests/oracle/RIVER-CROSSCHECK.md) · [W4 method](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/w4/paper.zh-CN.md) |
 
 AskSolver provides research executables and a worker protocol. Desktop integration and production acceptance are tracked separately. [Acceptance scope](docs/research/acceptance.md)
 
@@ -41,9 +41,9 @@ W4 measured elapsed time through a verified first root query on an RTX 4070 SUPE
 | Q♠ 9♠ 4♥ | 121.36 | 106.09 | 12.58% | 464 |
 | 8♥ 7♦ 2♣ | 75.74 | 66.39 | 12.35% | 256 |
 
-![W4 paired elapsed time through a verified first query](benchmarks/tts/w4/results/elapsed.svg)
+![W4 paired elapsed time through a verified first query](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/w4/results/elapsed.svg)
 
-Only 8♥ 7♦ 2♣ met 90 seconds. Both flops missed 30 seconds. Peak local GPU process memory was about 4,369 MiB. The reach propagation candidate passed bitwise comparisons, and the timing batch was disturbed by external load, leaving its speed effect unresolved. W3’s deep run capped at 768 rounds with 0.039178% against a 0.03% target. W4 measures two development flops on one GPU. Public synthetic inputs and sanitized measurements support offline checks and a fresh hardware run. Historical private ranges and raw archives stay local. [W4 evidence and rerun](benchmarks/tts/w4/README.md) · [Benchmark atlas](benchmarks/README.md)
+Only 8♥ 7♦ 2♣ met 90 seconds. Both flops missed 30 seconds. Peak local GPU process memory was about 4,369 MiB. The reach propagation candidate passed bitwise comparisons, and the timing batch was disturbed by external load, leaving its speed effect unresolved. W3’s deep run capped at 768 rounds with 0.039178% against a 0.03% target. W4 measures two development flops on one GPU. Public synthetic inputs and sanitized measurements support offline checks and a fresh hardware run. Historical private ranges and raw archives stay local. [W4 evidence and rerun](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/tts/w4/README.md) · [Benchmark atlas](benchmarks/README.md)
 
 ### From timing to strategy
 
@@ -51,7 +51,7 @@ Only 8♥ 7♦ 2♣ met 90 seconds. Both flops missed 30 seconds. Peak local GPU
 
 Dynamic averaging reached the target 16 rounds earlier on this flop and took the same number of rounds on the other. Each setting ran once. Two-round graph replay reduced CUDA submissions without a consistent speedup. Both remain experimental.
 
-The [ART8 external benchmark](benchmarks/art8/README.md) measures time to reach a quality target on eight raked games, including capacity failures. Its isolated CUDA variants share the public worker's training loop. W4 remains the end-to-end query benchmark.
+The [ART8 external benchmark](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/README.md) measures time to reach a quality target on eight raked games, including capacity failures. Its isolated CUDA variants share the public worker's training loop. W4 remains the end-to-end query benchmark.
 
 [P1 · Two flop bet sizes](benchmarks/flop_pair/README.md) compares fixed, preplanned and feedback-driven pairs after the big blind checks. It uses wide physical HU ranges, fresh three-street training and a common best-response evaluation on a development and a held-out board. The measured inputs are private. The decision trail and residency samples can be checked offline.
 
@@ -83,12 +83,11 @@ python -B cuda/worker/worker.py query $archive '[]' --manifest $receipt.manifest
 
 ### Offline evidence checks
 
-Python’s standard library suffices for the synthetic oracle checks and the published W4 measurement checks.
+Python’s standard library suffices for current oracle and evidence checks. The retired W4 runners can be recovered from the [fixed historical source](docs/research/archive-0da8eb11.md); the archive check authenticates all retired source bytes.
 
 ```powershell
 python -B benchmarks/verify.py
-python -B benchmarks/tts/w4/verify.py
-python -B benchmarks/tts/w4/test_w4.py
+python -B tools/research-index/check.py --verify-archive
 python -B research/verify.py
 ```
 

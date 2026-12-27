@@ -17,7 +17,7 @@ The starting point is [PR 15](https://github.com/tyRant-yun/riverline-solver/pul
 
 ## Experimental sources
 
-The fused showdown implementations are in `showdown.cu`, `showdown_w2.cu` and `showdown_w3.cu`. [The NVRTC build](../../benchmarks/profiling/emit.py) records the compiler and source procedure. The W4 propagation PTX was compiled from `propagate_w4.cu` with NVRTC 12.9.86. Its SHA-256 (616c823c28732d14c04ab2a82c32917fee183bfc0b22996147d34b4ba138cbda) matches the public differential record. The shipped PTX also supports the host-only graph test.
+The fused showdown implementations are in `showdown.cu`, `showdown_w2.cu` and `showdown_w3.cu`. [The NVRTC build](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/profiling/emit.py) records the compiler and source procedure. The W4 propagation PTX was compiled from `propagate_w4.cu` with NVRTC 12.9.86. Its SHA-256 (616c823c28732d14c04ab2a82c32917fee183bfc0b22996147d34b4ba138cbda) matches the public differential record. The shipped PTX also supports the host-only graph test.
 
 NumPy and the NVIDIA driver, NVRTC and CUPTI packages are external dependencies distributed under their respective licenses. Their binaries and headers are obtained separately. Source files adapted from this repository retain the provenance above.
 
@@ -25,12 +25,12 @@ The separate [GPU NodeLock entry point](NODELOCK.md) loads [nodelock.ptx](nodelo
 
 ## Optional DCFR storage
 
-[Turn sharing](resident_layout.py) derives from [ART8 orbits](../../benchmarks/art8/iso.py).
-[Packed state](e6m9.py) derives from [ART8 E6M9](../../benchmarks/art8/state.py) with
+[Turn sharing](resident_layout.py) derives from [ART8 orbits](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/iso.py).
+[Packed state](e6m9.py) derives from [ART8 E6M9](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/state.py) with
 the production quadratic discount and pinned input digest. Neither imports benchmark code.
 [Turn PTX](kernels/turn_iso.ptx) is the ASCII output of
-[compile_source](../../benchmarks/profiling/emit.py) on
-[iso.cu](../../benchmarks/art8/iso.cu) with NVRTC 12.9.86 and the default options.
+[compile_source](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/profiling/emit.py) on
+[iso.cu](https://github.com/tyRant-yun/AskSolver-Core/blob/0da8eb11242232ed79079d72a76e907e81355245/benchmarks/art8/iso.cu) with NVRTC 12.9.86 and the default options.
 
 ## Optional resident acceleration
 
