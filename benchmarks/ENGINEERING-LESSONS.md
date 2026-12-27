@@ -4,6 +4,36 @@
 
 These are research measurements from the postflop CPU development branch, not results for the Windows workbench or proof of parity with Postflop Solver. Until the experimental code and the appropriate inputs are published separately, the public CSV and figure are reproducible; the exact solver runs are not necessarily replayable from this checkout.
 
+## Share final hand rankings and preserve each betting history
+
+Dealing either of two board cards first gives the same showdown rankings. The turn blockers and betting histories can differ. Compact shares immutable five-card-board rankings. Each history projects from its own turn range and keeps separate regret and average banks. Count the ranking allocation once and charge both projections and all references. The test `reversed_deals_share_ranks_but_project_from_their_own_turn` covers reversed deals and hand order.
+
+Each quality check traverses the tree once per seat and carries both average-policy value and best response. At a decision, aggregate compatible opponent reach before choosing the best action for each private hand. The two values can share terminals and opponent reach. Allow room for both columns when seat widths differ. Use `evaluation_keeps_the_frozen_state_and_the_next_update` to compare frozen bytes and the following update, and `direct_frozen_profiles_match_pair_oracles` to check both values independently. Reused workers still reduce results in physical deal order to preserve the order of floating-point sums.
+
+At fixed checkpoint cadence, changing the averaging exponent can help some quantized games reach their target sooner and slow others. Fix the held-out boards, prices and acceptance criteria in advance. Separate paired successes from iteration limits and compare per-hand mixing at equal iteration counts. For pot percentage, divide half the sum of both best-response gains by the starting pot and multiply by 100. Include reach alongside large changes on rare hands. A few earlier successes alone cannot justify a new default.
+
+## Distinguish device residency, frozen bytes and first query
+
+For a resident GPU solve, native bank size, driver allocations and peak local memory reported by the operating system answer different questions. Group arrays by lifetime and release each allocation through its original base address. At freeze time, keep only the allocations needed for the average policy. Graph capture can itself raise peak usage on small trees. Keep direct execution available near the budget. Use `cuda/worker/test_training_memory.py` to check release order, memory headroom and reach dependencies.
+
+Record preflight, actual training peaks, checkpoints, device teardown, archive writing, reopening and the first query for each seat separately. Authenticate every source bank during encoding. After recovery, independently decode the complete archive and verify the policy stream. A successful root query can leave a damaged middle block untouched. Preserve the frozen source until the required checks finish. Report end-to-end wall time alongside parallel task timings and count overlapping intervals only once.
+
+## Admit a river lock against the resident public tree
+
+A synthetic flop archive expanded to 2,429,928 public nodes but had just 49,608 resident tree nodes. Charging 1 KiB per expansion on top of 256 MiB and 16 times the index length exceeded the previous 2 GiB ceiling before either worker could examine the requested river.
+
+Verify the directory on the same open file. Authenticate the expanded count for identity. Check each template allocation against the shared grant before growing the tree. With 326 and 621 hands the reader reservation was 324,835,296 bytes. A nine-node window added 130,709,600 bytes for the single solve or 302,334,432 for a paired experiment. Recheck before execution. The two processes peaked near 130 and 144 MB of committed memory in 80 rounds. The estimates allow additional scratch space.
+
+The old report bound also charged both seats for every action. Account for acting and non-acting rows separately, switch to lossless tuple transport for larger results, and verify the actual byte count. Work, depth and protocol limits remain independent. Run `tests.test_policy_lock_admission` for preview, execution, interrupted work, insufficient grants and source integrity.
+
+## A fixed-policy replay stalled before its first turn
+
+In the cooperative reader one native call previously owned all the branches for a physical turn. With 10,606 nodes, 640 and 720 hands and 6,687,120 action slots a public synthetic bank needs 21,111,280 visits. That exceeds the 20,000,000 per-call limit while the total remains below the streaming ceiling. The earlier 560/640-hand fixture for the same tree needed only 18,627,600. Zero committed turns alone reveals nothing about host memory.
+
+The scheduler now splits an oversized bank at complete flop action prefixes, then at river boundaries if needed. Each bank keeps private counterfactual sums. Only a complete bank with a verified source and a live waiter can advance the ordered FP64 prefix. Total work, retained frontiers, workspace and host headroom remain bounded. A failed visit check can report an exact count or an explicit lower bound.
+
+[Hybrid tests](../study/test_policy_hybrid.py) cover the exact boundary, one cell over, nested streaming, an indivisible trunk and interruption within a bank. They compare both seats and the frontier independently of training or convergence.
+
 ## Engineering question
 
 Wide-range solving revisits large state arrays each round, while an independent audit traverses its own terminal evaluations. Timing the two together makes it difficult to distinguish better convergence from cheaper execution. The experiments below separate those costs and retain rejected choices as evidence.

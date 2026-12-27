@@ -83,7 +83,7 @@ class StreamStudy:
                 self._game = study_game(deepcopy(self.meta["spec"]))
             except (KeyError, TypeError) as exc:
                 raise ValueError("invalid study game") from exc
-            self._tree = study_tree(self._game)
+            self._tree = study_tree(self._game, template_guard=getattr(self._blocks, 'template_guard', None))
             if backend:
                 self._blocks.bind(self._game, self._tree)
             masks, weights = self._game.masks, self._game.weights

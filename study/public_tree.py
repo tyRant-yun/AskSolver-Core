@@ -102,7 +102,7 @@ def study_game(spec):
 
 class Remaining:
     """One current-street tree plus a card-independent continuation template."""
-    def __init__(self, g):
+    def __init__(self, g, *, template_guard=None):
         self.widths = g.widths
         self.trunk, self.group, self.frontier = [], [], []
         self.units = [0, 0]
@@ -111,6 +111,8 @@ class Remaining:
         def add(part, kind, seat, amount):
             seq = self.group if part else self.trunk
             i = len(self.group) + len(self.trunk)
+            if template_guard is not None:
+                template_guard(i+1)
             game.check(i < 2_500_000, "template resource limit")
             seq.append(game.Node(kind, seat, 0, -1, amount))
             return i, seq[-1]
@@ -150,5 +152,6 @@ class Remaining:
         game.check(max(self.units) < 2**31, "offset overflow")
 
 
-def study_tree(g):
-    return game.Tree(g) if len(g.board) == 3 else Remaining(g)
+def study_tree(g, *, template_guard=None):
+    build = game.Tree if len(g.board) == 3 else Remaining
+    return build(g) if template_guard is None else build(g, template_guard=template_guard)

@@ -14,7 +14,6 @@ import numpy as np
 from . import codec, reports as report_api
 from .capacity import Budget, MIB, directory, publish
 from .cards import showdown
-from .evaluate import reports as evaluate
 from .model import Game,Node,at
 from .store import _check
 
@@ -311,42 +310,113 @@ class PolicyWindow:
         result=self._strategy(path);rows=result.pop("rows")[seat]
         return dict(result,seat=seat,start=start,total=len(rows),rows=rows[start:start+100])
 
-    def metric_report(self,path,*,limit=256*MIB):
-        """Compute selected subtree only, fixed policy; no CFR or persisted values."""
-        key=self._key(path);root=self.nodes[key];w=self._reach(key)
-        selected=[p for p in self.paths if p[:len(key)]==key]
-        pairs=len(self.game.hands[0])*len(self.game.hands[1]);rows=sum(map(len,self.game.hands))
-        estimate=16*MIB+len(selected)*(pairs*16+rows*1024+4096)
-        from .policy_views import _host_room
-        _check(type(limit) is int and 0<limit<=256*MIB and estimate<=min(limit,_host_room()),
-               "explicit river fixed-policy resource budget exceeded")
-        payoff_cmp=None
-        for p in selected:
-            if p not in self.terminal:continue
-            terminal,fold=self.terminal[p];n=self.nodes[p];half=(self.game.pot+sum(n.paid))/2
-            if terminal=="fold":n.payoff=np.full(tuple(map(len,self.game.hands)), -half if fold==0 else half)
-            else:
-                if payoff_cmp is None:payoff_cmp=showdown(root.board,self.game.hands)
-                n.payoff=payoff_cmp*half
-        policy={p[len(key):]:self._read(p) for p in selected if p in self.index}
-        source=dict(self.game.source)
-        if self.terminal.get(key, (None,None))[0]=="fold":source["terminal"]="fold"
-        g=Game(root,self.game.pot,self.game.hands,tuple(w),source)
-        result=None
-        try:
-            for result in evaluate(g,policy):pass
-        finally:
-            for p in selected:
-                if p in self.terminal:self.nodes[p].payoff=None
-        base=self._strategy(key)
-        _check(result is not None and result["path"]==[] and result["actor"]==base["actor"] and result["actions"]==base["actions"],
-               "fixed river window metric identity mismatch")
-        result.update(gameId=self.meta["gameId"],path=list(key),absoluteReach=base["absoluteReach"],valueStatus="ready")
+    def metric_report(self, path, *, limit=None):
+        """Project the selected subtree in whole OOP row bands, at FP64 precision.
+
+        Only matrices on the current DFS stack are live. Children omit all past
+        reach. Each selected action is projected *before* multiplying by its
+        parent's frequency, preserving zero-frequency action EVs.
+        """
+        from .policy_views import _workspace, ResourceBudgetExceeded
+        key = self._key(path)
+        root = self.nodes[key]
+        budget = _workspace(limit)
+        left, right = self.game.hands
+        rows = len(left)+len(right)
+        layers = {}
+        for p in self.paths:
+            if p[:len(key)] == key:
+                layers[len(p)] = max(layers.get(len(p), 0), self.index[p][2] if p in self.index else 0)
+        # One policy block per live ancestor, decompression, projected root rows,
+        # cached policies, and per-band rank, eligibility, DFS and product scratch.
+        fixed = (16*MIB + rows*1024 + 3*sum(layers.values()) + 8*layers[len(key)])
+        per_row = (len(layers)+8)*len(right)*8
+        minimum = fixed + per_row
+        message = "explicit river fixed-policy resource budget exceeded"
+        budget.admit(minimum, message, stage="river")
+        reach = self._reach(key)
+        opp, joint, mass = self._joint(reach)
+        actor = root.actor
+        fold = self.terminal.get(key, (None, None))[0] == "fold"
+        ev = [np.zeros(len(side)) for side in self.game.hands]
+        equity = [np.zeros_like(x) for x in ev]
+        action = None if actor is None else np.zeros((len(ev[actor]), len(root.actions)))
+
+        def band(start, stop):
+            section = slice(start, stop)
+            eligible = self.legal[section]
+            rank = None if fold else showdown(root.board, (left[section], right))
+            if not fold:
+                np.multiply(rank, eligible, out=rank)
+            def add(m, target, seat):
+                if seat == 0:
+                    target[section] += np.einsum("ij,j->i", m, reach[1])
+                else:
+                    target -= np.einsum("ij,i->j", m, reach[0][section])
+
+            # Explicit recursion argument keeps a completed band out of a
+            # reference cycle, even when many one-row bands are necessary.
+            def visit(walk, p):
+                node = self.nodes[p]
+                if p in self.terminal:
+                    kind, loser = self.terminal[p]
+                    half = (self.game.pot+sum(node.paid))/2
+                    if kind == "fold":
+                        return eligible*(-half if loser == 0 else half)
+                    return rank*half
+                mix = self._read(p)
+                accum = np.zeros(eligible.shape)
+                for j in range(len(node.actions)):
+                    child = walk(walk, p+(j,))
+                    if p == key:
+                        add(child, action[:, j], actor)
+                    child *= mix[section, j, None] if node.actor == 0 else mix[:, j]
+                    accum += child
+                    del child
+                return accum
+
+            values = visit(visit, key)
+            for seat in (0, 1):
+                add(values, ev[seat], seat)
+                if not fold:
+                    add(rank, equity[seat], seat)
+
+        start = 0
+        while start < len(left):
+            count = len(left)-start
+            try:
+                budget.admit(fixed+count*per_row, message, stage="river")
+            except ResourceBudgetExceeded as exc:
+                count = (exc.detail["limit"]-fixed)//per_row
+                if count < 1:
+                    raise ResourceBudgetExceeded(message, exc.code, **dict(exc.detail, required=minimum)) from exc
+            band(start, start+count)
+            start += count
+        result = self._strategy(key)
+        for s in (0, 1):
+            denom = opp[s]
+            base = self.game.pot/2+root.paid[s]
+            valid = denom > 0
+            ev[s][valid] = ev[s][valid]/denom[valid]+base
+            equity[s][valid] = (1.+equity[s][valid]/denom[valid])*.5
+            if s == actor:
+                action[valid] = action[valid]/denom[valid, None]+base
+            for i, row in enumerate(result["rows"][s]):
+                if joint[s][i] > 0:
+                    row["ev"] = float(ev[s][i])
+                    row["eq"] = None if fold else float(equity[s][i])
+                    if s == actor:
+                        row["actionEv"] = action[i].tolist()
+            if mass:
+                result["ev"][s] = float(joint[s] @ ev[s]/mass)
+                if not fold:
+                    result["eq"][s] = float(joint[s] @ equity[s]/mass)
+        result["valueStatus"] = "ready"
         return result
 
 
 class MetricPage:
-    def __init__(self,db,path,*,limit=256*MIB):
+    def __init__(self,db,path,*,limit=None):
         self.meta=db.meta;self.data=db.metric_report(path,limit=limit)
     def summary(self,path):
         _check(list(path)==self.data["path"],"metric position mismatch")

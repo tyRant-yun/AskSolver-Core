@@ -20,6 +20,104 @@ class PolicyWorker(TestCase):
             return (cmd,h.input,h.native_path,*flags,"--rounds","4","--target-half-pct","1","--cancel",h.cancel,*extra)
         return (cmd,h.input,*flags,*extra)
 
+    def test_dynamic_workspace_cannot_bypass_per_study_or_volume_limits(self):
+        from .capacity import MIB
+        with TemporaryDirectory() as temp:
+            h=Harness(temp);h.native_path=h.root/"result.rls"
+            large=(81<<30)+233
+            code,probe,_=self.run_worker(h,"storage-capabilities","--source-commit","a"*40)
+            self.assertEqual(code,0,probe)
+            self.assertEqual(probe["libraryBudget"],"workspace-bytes/1")
+            self.assertFalse(probe["cudaInitialized"])
+            for rejected in ("0","-5",str(1<<53),"1"):
+                code,out,_=self.run_worker(h,*self.args(h,"solve","--library-bytes",rejected))
+                self.assertNotEqual(code,0)
+                self.assertFalse(h.native_path.exists())
+                self.assertFalse(h.pulls)
+            actual=policy.save_native_policy
+            def checked(*args,**kwargs):
+                self.assertEqual(kwargs["budget"].library_bytes,large)
+                self.assertEqual(kwargs["budget"].study_bytes,256*MIB)
+                return actual(*args,**kwargs)
+            with mock.patch.object(policy,"save_native_policy",side_effect=checked):
+                code,out,_=self.run_worker(h,*self.args(h,"solve","--study-limit-mib","256","--library-bytes",str(large)))
+            self.assertEqual(code,0,out)
+            self.assertTrue(h.native_path.exists())
+
+    def test_disjoint_scratch_admission_preserves_the_frozen_average_map(self):
+        # The harness fakes only the device. The worker CLI, encoder, checksum,
+        # layout reconstruction and recovery readback are the real implementations.
+        with TemporaryDirectory() as temp:
+            h = Harness(temp)
+            h.native_path = h.root / "result.rls"
+
+            def run(cmd, cap):
+                return self.run_worker(h, *self.args(h, cmd, "--cap", str(cap)))[:2]
+
+            code, shared = run("plan", worker.RUNTIME)
+            self.assertEqual(code, 0, shared)
+            self.assertIn("frontierBatches", shared["trainingLayout"])
+            self.assertNotIn("scratchReuse", shared["layoutSelection"])
+            # Break an exact weighted suit orbit without changing any actions.
+            spec = json.loads(h.input.read_text())
+            spec["ranges"][0]["AdKd"] = .600000001
+            h.input.write_text(json.dumps(spec))
+            code, original = run("plan", 3 << 30)
+            self.assertEqual(code, 0, original)
+            initial = original["estimatedGpuBufferBytes"] + original["runtimeMarginBytes"]
+            code, same = run("plan", initial)
+            self.assertEqual(code, 0, same)
+            self.assertNotIn("scratchReuse", same["layoutSelection"])
+            code, plan = run("plan", initial - 1)
+            self.assertEqual(code, 0, plan)
+            self.assertFalse(h.events)
+            needed = plan["estimatedGpuBufferBytes"] + plan["runtimeMarginBytes"]
+            self.assertLess(needed, initial)
+            self.assertEqual(initial - needed, original["scratchBytes"] - plan["scratchBytes"])
+            self.assertNotIn("frontierBatches", plan["trainingLayout"])
+            detail = plan["layoutSelection"]["scratchReuse"]
+            self.assertGreater(detail["batches"], 1)
+            self.assertEqual(detail["bytesSaved"], initial - needed)
+            for key in ("trainingLayout", "mappingSha256", "nativePlan", "studyPlan",
+                        "publicNodes", "fp32TableBytes", "reserveBytes", "runtimeMarginBytes"):
+                self.assertEqual(plan[key], original[key], key)
+
+            for cmd in ("preflight", "solve"):
+                code, out = run(cmd, needed - 1)
+                self.assertNotEqual(code, 0)
+                self.assertEqual(out["code"], "gpu-out-of-memory", out)
+                self.assertEqual(out["availableBytes"], needed - 1)
+            self.assertNotIn("train", h.events)
+            self.assertFalse(h.native_path.exists())
+            modules = h.modules()
+            real = modules["training"].Solver
+            captures = []
+
+            def inspect(engine, execution, weights):
+                captures.append((execution.estimate, execution.workspace, len(execution.batches)))
+                return real(engine, execution, weights)
+
+            modules["training"].Solver = inspect
+            with mock.patch.object(h, "modules", return_value=modules):
+                for cmd in ("preflight", "solve"):
+                    code, out = run(cmd, needed)
+                    self.assertEqual(code, 0, out)
+                    for key in ("layoutSelection", "trainingLayout", "mappingSha256",
+                                "scratchBytes", "estimatedGpuBufferBytes"):
+                        self.assertEqual(out[key], plan[key], key)
+            self.assertEqual(captures, [(plan["estimatedGpuBufferBytes"], plan["scratchBytes"],
+                                         detail["batches"])])
+            study = out["study"]
+            with policy_archive.open_policy(h.native_path, study["manifestSha256"]) as db:
+                self.assertTrue(db.verify())
+            # The retained source is independent of the transient scratch layout.
+            again = h.root / "recovered.rls"
+            code, reply, _ = self.run_worker(h, "resume-policy-study", study["retainedLeasePath"],
+                                              again, "--lease-sha256", study["leaseSha256"])
+            self.assertEqual(code, 0, reply)
+            self.assertEqual(reply["study"]["physicalPolicySha256"], study["physicalPolicySha256"])
+            self.assertEqual(h.events.count("train"), 1)
+
     def test_capability_plan_and_actual_policy_save(self):
         with TemporaryDirectory() as temp:
             h=Harness(temp);h.native_path=h.root/"result.rls"
@@ -87,7 +185,17 @@ class PolicyWorker(TestCase):
             code,out,_=self.run_worker(h,"resume-policy-study",lease,h.native_path,"--lease-sha256",pin)
             self.assertNotEqual(code,0);self.assertIn("checksum",out["message"])
             self.assertFalse(h.native_path.exists());src.write_bytes(orig)
-            code,out,_=self.run_worker(h,"resume-policy-study",lease,h.native_path,"--lease-sha256",pin)
+            recovery=("resume-policy-study",lease,h.native_path,"--lease-sha256",pin)
+            code,out,_=self.run_worker(h,*recovery,"--library-bytes",str(src.stat().st_size))
+            self.assertNotEqual(code,0)
+            self.assertFalse(h.native_path.exists())
+            self.assertTrue(src.exists() and lease.exists())
+            actual=policy.resume_native_policy
+            def recovered(*args,**kwargs):
+                self.assertEqual(kwargs["budget"].library_bytes,(90<<30)+55)
+                return actual(*args,**kwargs)
+            with mock.patch.object(policy,"resume_native_policy",side_effect=recovered):
+                code,out,_=self.run_worker(h,*recovery,"--library-bytes",str((90<<30)+55))
             self.assertEqual(code,0,out)
             study=out["study"];self.assertTrue(study["recoveredFrozenSource"])
             self.assertTrue(study["archiveByteVerified"])

@@ -110,3 +110,124 @@ def contributions(db, path, seat, combo, *, limit=50000, progress=None, cancel=N
     return dict(visited=visited, totalEv=fsum(amounts.values()), nodeEv=root["ev"],
                 parts=[dict(action=a, outcome=k, ev=v, probability=weights[a, k])
                        for (a, k), v in amounts.items()])
+
+
+class _TerminalProjection:
+    """One non-reusable pair of FP64 planes, shared only by exact subpartitions."""
+    def __init__(self, db, pos, start, seat, extra, limit):
+        import numpy as np
+        self.db, self.pos, self.start, self.seat = db, pos, start, seat
+        self.width = db._game.widths[seat]
+        self.count = len(db._node(pos.index).edges)
+        self.buckets = np.zeros((2, self.width, 6), dtype="<f8")
+        self.parts = np.zeros((2, self.width, self.count, 3), dtype="<f8")
+        self.extra, self.limit = extra, limit
+        self.visited = self.units = 0
+
+    def charge(self, nodes, units):
+        from . import policy_views as views
+        self.visited += nodes
+        self.units += units
+        if self.limit is not None and self.visited > self.limit:
+            raise views.ResourceBudgetExceeded("attribution node budget exceeded", "VALUE_LIMIT_ATTRIBUTION_NODES",
+                                               stage="attribution", unit="nodes", required=self.limit+1,
+                                               limit=self.limit, partial=True)
+        widths = self.db._game.widths
+        if self.visited*sum(widths)+self.units > views.MAX_STREAM_VISIT_CELLS:
+            raise views._cell_limit(self.visited, self.units, widths, 1, "attribution", partial=True)
+
+    def after(self, tag, actor, edge, move):
+        first, bucket, acted = tag
+        if actor == self.seat:
+            if move > 0:
+                bucket = 5
+            elif move == -1:
+                bucket = max(bucket, 4)
+        return (edge if first is None else first, bucket, acted or (move != -2 and actor != self.seat))
+
+    def initial(self, prefix):
+        # For a river partition, replay only public action identities before
+        # its deal. The actual card can never change which earlier action led here.
+        tag = (None, 3, False)
+        index = self.pos.index
+        for edge in prefix[len(self.start):]:
+            n = self.db._node(index)
+            move, index = n.edges[edge]
+            tag = self.after(tag, n.seat, edge, move)
+        return tag
+
+    def label(self, node, tag):
+        first, bucket, acted = tag
+        if node.kind == "f":
+            bucket = 0 if node.seat == self.seat else 2 if acted else 1
+        if first is None:
+            raise ValueError("terminal without first decision")
+        return 6*first+bucket
+
+    def arguments(self):
+        initial = self.db._game.pot/2+self.pos.paid[self.seat]
+        return (self.seat, self.count, len(self.pos.board), initial, self.buckets.ctypes.data,
+                self.parts.ctypes.data)
+
+
+def policy_attribution(db, cache, path, seat, cancel=None, *, limit=None):
+    """One bounded terminal walk per reached actor, covering all hands.
+
+    The public tree is physical. Reach excludes the public deal probability.
+    A turn that ends by a fold must never divide by 44. On a dealt river
+    all four private cards are dead, even for a single-hand projection.
+    """
+    from .policy_views import _cancel, _check_projection_source, metric_query
+    if limit is not None and (type(limit) is not int or limit < 0):
+        raise ValueError("invalid attribution limit")
+
+    _cancel(cancel)
+    _check_projection_source(db, cache)
+    start = db._key(path)
+    pos = db._position(start)
+    node, g = db._node(pos.index), db._game
+    if (type(seat) is not int or seat not in (0, 1) or len(pos.board) not in (4, 5)
+            or node.kind != "d" or node.seat != seat):
+        raise ValueError("expected a turn or river decision for the actor")
+    width, count = g.widths[seat], len(node.edges)
+    # Bound the result graph and scratch *before* allocating per-hand parts.
+    # These accumulators are live during the selected native projection.
+    extra = (4096 + 2048 * count) * width
+    cache.budget.admit(extra, stage="attribution")
+    trace = _TerminalProjection(db, pos, start, seat, extra, limit)
+    root = metric_query(db, cache, start, seat, cancel, attribution=trace)
+    rows = root["rows"]
+    total = fsum(row["jointMass"] for row in rows)
+    if total <= 0 or [r["combo"] for r in rows] != list(g.hands[seat]):
+        raise ValueError("unreachable decision or mismatched physical rows")
+    buckets, parts = trace.buckets, trace.parts
+    result = []
+    for i, row in enumerate(rows):
+        _cancel(cancel)
+        base = row["jointMass"]
+        weight = fsum(buckets[0, i])
+        if abs(weight-base) > 1e-7*base:
+            raise ValueError("terminal reach mismatch")
+        if not base:
+            continue
+        probabilities, contributions = (buckets[:, i]/weight).tolist()
+        value = fsum(contributions)
+        if not isfinite(value) or abs(value-row["ev"]) > .001 + 1e-5*abs(row["ev"]):
+            raise ValueError("attribution value mismatch")
+        outcomes = []
+        for action, frequency in enumerate(row["strategy"]):
+            action_mass, action_evs = (parts[:, i, action]/weight).tolist()
+            if abs(fsum(action_mass)-frequency) > 1e-7:
+                raise ValueError("first action reach mismatch")
+            ref = frequency*row["actionEv"][action]
+            if abs(fsum(action_evs)-ref) > .001*frequency + 1e-5*abs(ref):
+                raise ValueError("first action value mismatch")
+            for label, prob, ev in zip(("fold","opponentFold","showdown"), action_mass, action_evs):
+                if prob:
+                    outcomes.append(dict(action=action, outcome=label, probability=prob, ev=ev))
+        result.append(dict(combo=row["combo"], reach=base/total, probabilities=probabilities,
+                           contributions=contributions, totalEv=value, nodeEv=row["ev"], parts=outcomes))
+    _check_projection_source(db, cache)
+    return dict(node=root["node"], seat=seat, rows=result, visitedNodes=trace.visited,
+                evaluation=dict(method="fixed-policy-attribution/1", archiveSha256=cache.source,
+                                evaluatorSha256=cache.evaluator))

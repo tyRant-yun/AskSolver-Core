@@ -96,7 +96,7 @@ class Lifecycle(unittest.TestCase):
             mocks.enter_context(patch.object(monitor, "memory", return_value=dict(commit=1<<40, available=1<<40)))
             mocks.enter_context(patch.dict(sys.modules, dict(driver=SimpleNamespace(BudgetedDriver=lambda: gpu),
                                   training=SimpleNamespace(Engine=lambda *a, **kw: engine, Solver=make_solver))))
-            mocks.enter_context(patch.object(direct_full, "plan", return_value=[SimpleNamespace(study_bytes=None), None, "b"*64]))
+            mocks.enter_context(patch.object(direct_full, "plan", return_value=[direct_full.Budget(), None, "b"*64]))
             mocks.enter_context(patch.object(direct_full, "write", side_effect=write))
             mocks.enter_context(patch.object(export_fast, "write", side_effect=fake_policy))
             # Native accumulator validation is independent of the lifecycle.

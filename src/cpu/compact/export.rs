@@ -68,19 +68,27 @@ type Map = [Vec<usize>; 2];
 fn projection(board: &Board, ts: (u8, u8), rs: (u8, u8)) -> Map {
     // Inverse of audit::Index's forward permutation. Switch river first.
     std::array::from_fn(|p| {
-        let mut rows = board.hands[p]
-            .iter()
-            .enumerate()
-            .map(|(i, h)| {
-                let mut pair = h
-                    .cards
-                    .map(|c| plan::switch(plan::switch(c, rs.0, rs.1), ts.0, ts.1));
-                pair.sort_unstable();
-                (pair, i)
-            })
-            .collect::<Vec<_>>();
-        rows.sort_unstable();
-        rows.into_iter().map(|(_, i)| i).collect()
+        // Enumerating the live second cards in ascending bit order gives
+        // the physical lexicographic order without sorting every river.
+        let mut index = [[0u16; 52]; 52];
+        let mut live = [0u64; 52];
+        for (i, h) in board.hands[p].iter().enumerate() {
+            let [a, b] = h
+                .cards
+                .map(|c| plan::switch(plan::switch(c, rs.0, rs.1), ts.0, ts.1) as usize);
+            let (x, y) = (a.min(b), a.max(b));
+            index[x][y] = i as u16;
+            live[x] |= 1 << y;
+        }
+        let mut rows = Vec::with_capacity(board.hands[p].len());
+        for (x, mut bits) in live.into_iter().enumerate() {
+            while bits != 0 {
+                rows.push(index[x][bits.trailing_zeros() as usize] as usize);
+                bits &= bits - 1;
+            }
+        }
+        assert_eq!(rows.len(), board.hands[p].len());
+        rows
     })
 }
 fn deal(board: &Board, card: u8) -> (usize, &Board, (u8, u8)) {
@@ -118,15 +126,23 @@ impl Row {
         map: &Map,
     ) -> io::Result<()> {
         let hand = &map[self.seat];
+        // Bound the stack independently of the range and write whole
+        // stretches of one action in the requested little-endian format.
+        let size = if NATIVE { std::mem::size_of::<T>() } else { 4 };
+        let mut buffer = [0u8; 1024];
         for a in 0..self.k {
             let base = self.start + a * hand.len();
-            for &i in hand {
-                let x = if self.k == 1 { T::ONE } else { bank[base + i] };
-                if NATIVE {
-                    x.write_code(w)?;
-                } else {
-                    w.write_all(&x.read::<false>().to_le_bytes())?;
+            for part in hand.chunks(buffer.len() / size) {
+                let bytes = &mut buffer[..part.len() * size];
+                for (&i, word) in part.iter().zip(bytes.chunks_exact_mut(size)) {
+                    let x = if self.k == 1 { T::ONE } else { bank[base + i] };
+                    if NATIVE {
+                        x.write_code(word);
+                    } else {
+                        word.copy_from_slice(&x.read::<false>().to_le_bytes());
+                    }
                 }
+                w.write_all(bytes)?;
             }
         }
         Ok(())
@@ -325,4 +341,61 @@ impl Solver<'_> {
             Storage::Float(k) => k.write_start::<NATIVE>(self.model, board, w),
         }
     }
+}
+
+#[test]
+fn ordered_physical_rows_cross_buffer_boundaries() {
+    let range = (0..47)
+        .flat_map(|x| (x + 1..47).map(move |y| ([x, y], 1.)))
+        .collect();
+    let board = Board::root(&[47, 48, 49, 50, 51], &[range, vec![]], false);
+    let map = projection(&board, (0, 2), (1, 2));
+    let mut pairs = Vec::new();
+    for (i, h) in board.hands[0].iter().enumerate() {
+        let mut hand = h.cards.map(|c| plan::switch(plan::switch(c, 1, 2), 0, 2));
+        hand.sort_unstable();
+        pairs.push((hand, i));
+    }
+    pairs.sort_unstable();
+    let expected: Vec<_> = pairs.into_iter().map(|(_, i)| i).collect();
+    assert_eq!(map[0], expected);
+    assert!(map[1].is_empty());
+    let row = Row {
+        seat: 0,
+        k: 2,
+        start: 3,
+    };
+    let bank: Vec<_> = (0..3 + expected.len() * 2)
+        .map(|i| (i as u16).wrapping_mul(257))
+        .collect();
+    let mut packed = vec![];
+    let mut floats = vec![];
+    row.emit::<_, true>(&mut packed, &bank, &map).unwrap();
+    row.emit::<_, false>(&mut floats, &bank, &map).unwrap();
+    let mut codes = vec![];
+    for action in 0..2 {
+        for &i in &expected {
+            codes.push(bank[3 + action * expected.len() + i]);
+        }
+    }
+    assert_eq!(
+        packed,
+        codes
+            .iter()
+            .flat_map(|x| x.to_le_bytes())
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        floats,
+        codes
+            .iter()
+            .flat_map(|&x| (x as f32).to_le_bytes())
+            .collect::<Vec<_>>()
+    );
+    let mut short = [0u8; 1025];
+    let err = row
+        .emit::<_, true>(&mut &mut short[..], &bank, &map)
+        .unwrap_err();
+    assert_eq!(err.kind(), io::ErrorKind::WriteZero);
+    assert_eq!(short.as_slice(), &packed[..short.len()]);
 }

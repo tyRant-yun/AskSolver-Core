@@ -26,8 +26,11 @@ def requirements(tree, train):
                 taskBytes=largest + 8*tree.units[1] + 48*MIB)
 
 
-def plan(output, tree, limit):
-    budget = Budget(study_bytes=None if limit is None else limit*MIB)
+def plan(output, tree, limit, *, budget=None):
+    maximum = None if limit is None else limit*MIB
+    if budget is None:
+        budget = Budget(study_bytes=maximum)
+    _check(budget.study_bytes == maximum, "inconsistent Full study limit")
     size = estimate(tree, "full")
     status = budget.plan(output, "full", size)
     _check(not status["reasons"], ", ".join(status["reasons"]))

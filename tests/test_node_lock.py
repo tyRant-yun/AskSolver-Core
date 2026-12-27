@@ -253,6 +253,33 @@ Th,Jh,Qh
 
 
 class Flop(unittest.TestCase):
+    def test_three_street_pair_uses_real_traversal_and_grant(self):
+        from study import policy_views
+        db = make_study(self, "2c,7d,Jh", ["0/5000/5000/-/-"]*3)
+        q = request(db, [], {"QcQd": {"check": .25}})
+        q["paired"]["observe"] = [[0], [0, 0]]
+        hdr = preview(db, q)
+        cost = hdr["cost"]
+        self.assertEqual(cost["nodes"], 31124)
+        self.assertEqual(cost["pairCells"], 31124*4)
+        self.assertEqual(cost["traversal"], dict(protocol="physical-window-work/1",
+                                                widths=[2, 2], work=31124*1028))
+        self.assertEqual(cost["work"], 31124*1028 + 12*(cost["terminalCells"]+sum(cost["actionCells"])))
+        for call in (preview, run):
+            with self.assertRaises(policy_views.ResourceBudgetExceeded) as denied:
+                call(db, q, memory_bytes=cost["estimatedBytes"]-1)
+            self.assertEqual(denied.exception.detail["stage"], "window")
+            with self.assertRaises(policy_views.ResourceBudgetExceeded) as too_much:
+                call(db, dict(q,mode="equilibrium",rounds=4096))
+            self.assertEqual(too_much.exception.detail["stage"], "paired-work")
+        r = run(db, q, memory_bytes=cost["estimatedBytes"])
+        self.assertEqual(r["cost"], cost)
+        self.assertEqual(r["reportSha256"], hdr["reportSha256"])
+        self.assertEqual(r["locked"]["rounds"], 1)
+        self.assertAlmostEqual(sum(r["nodes"][2]["source"]["deals"].values()), 1., 12)
+        self.assertAlmostEqual(r["source"]["brBb"][1], r["baseline"]["evBb"][1], 12)
+        self.assertEqual(r["nodes"][0]["locked"]["rows"][0][0]["strategy"], [.25,.75])
+
     def test_all_ordered_cards_and_nested_windows(self):
         path = Path(self.enterContext(TemporaryDirectory()))
         file, key = synthetic_flop(path)

@@ -456,7 +456,17 @@ def _execute(args, cleanup, state):
     train = resident_layout.prepare(game, t, args.turn_iso, args.e6m9, args.frontier_batches,
                                     args.g6, args.fused_reach, args.river_iso, args.hand_iso,
                                     auto_layout=args.auto_layout, auto_compact=args.auto_layout_v2) if optimized else t
-    summary = dict(inputSha256=sha256(raw).hexdigest(), **plan(game, train, cap))
+    # A direct policy study archives only the native average map. When a
+    # single frontier arena would exceed the user's cap, run disjoint flop
+    # continuations sequentially in the same temporary storage. Keep the
+    # original tree for all mapping, readback and recovery identities.
+    execution = train
+    if (args.auto_layout_v2 and getattr(args, "direct_policy_study", False)
+            and train.estimate + RUNTIME > cap and len(train.frontier) > 1
+            and not hasattr(train, "sharing")):
+        execution = copy(train)
+        resident_layout._batch(execution)
+    summary = dict(inputSha256=sha256(raw).hexdigest(), **plan(game, execution, cap))
     if optimized:
         summary["fp32TableBytes"] = t.state
         if args.fast_export:
@@ -464,6 +474,10 @@ def _execute(args, cleanup, state):
         summary["trainingLayout"] = resident_layout.description(t, train, args.turn_iso, args.e6m9)
     if args.auto_layout_v2:
         summary["layoutSelection"] = train.selection
+        if execution is not train:
+            reuse = dict(batches=len(execution.batches), bytesSaved=train.workspace-execution.workspace)
+            check(reuse["bytesSaved"] == train.estimate-execution.estimate > 0, "invalid frontier workspace")
+            summary["layoutSelection"] = dict(train.selection, scratchReuse=reuse)
     direct = args.direct_full
     study_mode = getattr(args,"direct_study",None)
     policy_study = bool(getattr(args,"direct_policy_study",False))
@@ -532,13 +546,10 @@ def _execute(args, cleanup, state):
             suffix=".rls" if study_target else ".native"
             check(args.out.suffix==suffix and not os.path.lexists(args.out),"new "+suffix+" destination required")
             if study_target:
-                from study.capacity import Budget, MIB
                 import re
                 check(isinstance(args.source_commit,str) and re.fullmatch(r"[0-9a-f]{40}",args.source_commit)
                     is not None,"exact Core source commit required for direct study")
-                study_limit=getattr(args,"study_limit_mib",None)
-                if study_limit is not None:integer(study_limit,1_000_000)
-                study_budget=Budget(study_bytes=None if study_limit is None else study_limit*MIB)
+                study_budget=workspace_budget(args)
                 plan_status=study_budget.plan(args.out,"compact" if policy_study else study_mode,study_plan["archiveEstimateBytes"])
                 check(not plan_status["reasons"],", ".join(plan_status["reasons"]))
                 check(study_plan["estimatedTemporaryPeakBytes"]<=plan_status["availableBytes"] and
@@ -552,6 +563,8 @@ def _execute(args, cleanup, state):
             check(disk_usage(args.out.parent).free>=native_plan["diskUpperBytes"],"insufficient disk for native policy")
         else:
             check(native_limit is None,"native limit requires native freeze")
+        if not study_target and not direct:
+            check(getattr(args,"library_bytes",None) is None, "library quota requires study output")
         if not study_target:
             check(getattr(args,"study_limit_mib",None) is None and not getattr(args,"study_verify_quality",False),
                   "study options require direct study")
@@ -560,7 +573,7 @@ def _execute(args, cleanup, state):
                 args.full_workers = 10
             check(args.fast_export and 1 <= args.full_workers <= 16, "direct Full needs fast export and 1..16 workers")
             check(args.out.suffix == ".rls" and not args.out.exists(), "new .rls destination required")
-            direct_plan = direct_full.plan(args.out, t, args.full_limit_mib)
+            direct_plan = direct_full.plan(args.out, t, args.full_limit_mib, budget=workspace_budget(args,full=True))
             summary["encoderSha256"] = direct_plan[2]
         else:
             check(args.full_limit_mib is None and args.full_workers is None, "Full options require --direct-full")
@@ -581,7 +594,7 @@ def _execute(args, cleanup, state):
     with closing(Watch(poll)) as m, closing(BudgetedDriver()) as d:
         summary["device"] = device(d, m)
         available = min(cap, m.rows[0][0] - RESERVE, d.free_at_start - RESERVE)
-        if train.estimate + RUNTIME > available:
+        if execution.estimate + RUNTIME > available:
             return dict(
                 **summary, ok=False, code="gpu-out-of-memory", availableBytes=available
             )
@@ -607,7 +620,7 @@ def _execute(args, cleanup, state):
         m.baseline = m.stats[-1][1]
         d.check_context()
         state["phase"] = "training"
-        with closing(Solver(e, train, game.weights)) as solver:
+        with closing(Solver(e, execution, game.weights)) as solver:
             m.arm(d.bytes["owned"])
             try:
                 sleep(0.16)
@@ -693,11 +706,10 @@ def _execute(args, cleanup, state):
                         export_progress("recover")
                         try:
                             import export_fast
-                            from study.capacity import Budget
                             recovery_path = args.out.parent.resolve()/args.out.with_suffix(".recovery.rlp").name
                             check(not os.path.lexists(recovery_path), "recovery destination already exists")
                             size = t.state//2 + (4 << 20)
-                            recovery_budget = Budget(study_bytes=direct_plan[0].study_bytes)
+                            recovery_budget = direct_plan[0]
                             status = recovery_budget.plan(recovery_path, "full", size)
                             check(not status["reasons"], ", ".join(status["reasons"]))
                             d.check_context()
@@ -902,6 +914,17 @@ def _execute(args, cleanup, state):
     )
 
 
+def workspace_budget(args, *, full=False):
+    """One byte-denominated library quota, including files already on disk."""
+    from study.capacity import Budget, MIB
+    library = getattr(args, "library_bytes", None)
+    mib = getattr(args, "full_limit_mib" if full else "study_limit_mib", None)
+    if mib is not None:
+        integer(mib, 1_000_000)
+    return Budget(study_bytes=None if mib is None else mib*MIB,
+                  **({} if library is None else {"library_bytes": integer(library, (1 << 53)-1)}))
+
+
 def storage_capabilities(source_commit):
     """Cold host-only compatibility probe. No device or CUDA context opened."""
     import re
@@ -918,7 +941,7 @@ def storage_capabilities(source_commit):
     worker_names=("worker.py","packed_native.py","export_fast.py","game.py","resident_layout.py","e6m9.py","reader.py")
     def pins(base,names):
         return {name:sha256((base/name).read_bytes()).hexdigest() for name in names}
-    return dict(storageCapability=gpu_frozen.PRODUCER,sourceCommit=source_commit,
+    return dict(storageCapability=gpu_frozen.PRODUCER,sourceCommit=source_commit,libraryBudget="workspace-bytes/1",
                 sourceCommitBasis="host-pinned",nativeBuildSha256=build_hash(native=True),
                 encoderSha256=gpu_frozen.encoder_identity(),policyProducer=gpu_policy_frozen.PRODUCER,
                 policyEncoderSha256=gpu_policy_frozen.encoder_identity(),policyRecovery=gpu_policy_frozen.LEASE_FORMAT,
@@ -968,6 +991,7 @@ def main():
             p.add_argument("--full-limit-mib", type=int)
             p.add_argument("--native-limit-mib",type=int)
             p.add_argument("--study-limit-mib",type=int)
+            p.add_argument("--library-bytes",type=int)
             p.add_argument("--study-verify-quality",action="store_true",help="explicit decoded-policy EV/BR audit")
             p.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS)
             p.add_argument("--trace", type=Path, help="optional new NVML/PDH CSV gzip file")
@@ -996,6 +1020,7 @@ def main():
     p.add_argument("--lease-sha256",required=True)
     p.add_argument("--storage",choices=("full","standard","compact"),required=True)
     p.add_argument("--study-limit-mib",type=int)
+    p.add_argument("--library-bytes",type=int)
     p.add_argument("--cancel",type=Path)
     p.add_argument("--timeout",type=int,default=DEFAULT_SAVE_TIMEOUT_SECONDS)
     p=commands.add_parser("resume-policy-study",help="encode an explicit native policy lease; never train")
@@ -1003,6 +1028,7 @@ def main():
     p.add_argument("out",type=Path)
     p.add_argument("--lease-sha256",required=True)
     p.add_argument("--study-limit-mib",type=int)
+    p.add_argument("--library-bytes",type=int)
     p.add_argument("--cancel",type=Path)
     p.add_argument("--timeout",type=int,default=DEFAULT_SAVE_TIMEOUT_SECONDS)
     args = parser.parse_args()
@@ -1020,10 +1046,9 @@ def main():
         elif args.cmd in ("resume-study","resume-policy-study"):
             sys.path.insert(0,str(HERE.parents[1]))
             from study import gpu_frozen,gpu_policy_frozen
-            from study.capacity import Budget,MIB
             from monitor import memory
             integer(args.timeout,MAX_TIMEOUT_SECONDS)
-            if args.study_limit_mib is not None:integer(args.study_limit_mib,1_000_000)
+            budget=workspace_budget(args)
             deadline=now()+args.timeout
             def poll():
                 if args.cancel and args.cancel.exists():raise Cancelled("cancel requested")
@@ -1032,7 +1057,7 @@ def main():
                 return bool((args.cancel and args.cancel.exists()) or now()>=deadline)
             room=memory()
             try:
-                options=dict(budget=Budget(study_bytes=None if args.study_limit_mib is None else args.study_limit_mib*MIB),
+                options=dict(budget=budget,
                     cancel=cancelled,poll=poll,host_room=min(room["commit"],room["available"]))
                 if args.cmd=="resume-policy-study":
                     study=gpu_policy_frozen.resume_native_policy(args.lease,args.lease_sha256,args.out,**options)

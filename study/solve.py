@@ -241,7 +241,7 @@ class _Tree:
         return float(self.weights[seat] @ cf / self.mass)
 
 
-def _equilibrium(tree, initial, constraints, rounds):
+def _equilibrium(tree, initial, constraints, rounds, cancel=None):
     current = {path: c.project(initial[path]) if isinstance(c, _Aggregate)
                else c.mix(initial[path]) for path, c in constraints.items()}
     regrets = {path: np.zeros_like(p) for path, p in current.items()}
@@ -264,6 +264,8 @@ def _equilibrium(tree, initial, constraints, rounds):
         return p
 
     for _ in range(rounds):
+        if cancel is not None and cancel():
+            raise InterruptedError("constrained solve cancelled")
         following = {}
         for seat in (0, 1):
             tree.value(current, seat, update)
@@ -317,7 +319,7 @@ def _targets(game, result, requests, selected):
     return summaries
 
 
-def solve(game, policy, requests, *, rounds, mode):
+def solve(game, policy, requests, *, rounds, mode, cancel=None):
     """Re-solve or take a single exact best response against one fixed seat."""
     if mode not in ("equilibrium", "response") or type(rounds) is not int or rounds <= 0:
         raise ValueError("expected equilibrium or response and a positive integer round budget")
@@ -331,7 +333,7 @@ def solve(game, policy, requests, *, rounds, mode):
         raise ValueError("invalid input or lock request") from exc
     tree = _Tree(game)
     if responder is None:
-        result = _equilibrium(tree, policy, constraints, rounds)
+        result = _equilibrium(tree, policy, constraints, rounds, cancel)
         algorithm = "simultaneous CFR+ with uniform averaging"
         if any(isinstance(c, _Aggregate) for c in constraints.values()):
             algorithm += " and projected gradient at aggregate nodes"

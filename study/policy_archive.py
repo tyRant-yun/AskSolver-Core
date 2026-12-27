@@ -452,14 +452,19 @@ def _file_identity(fp,path=None):
 
 class PolicyBlocks:
     """Chunk-authenticated physical read. No implicit evaluation on strategy access."""
-    def __init__(self, path, digest):
+    def __init__(self, path, digest, *, admission=None):
         _check(_hex(digest), "trusted policy manifest required")
         self.fp = open(path, "rb", buffering=0)
         self.lock = RLock()
         self.cache = OrderedDict()
         self.loads = 0
         try:
+            if admission is not None:
+                admission.index(self.fp)
+                self.template_guard = admission.template
             obj, end, self.digest = directory(self.fp, digest)
+            if admission is not None:
+                admission.source(obj['meta']['provenance']['nodes'])
             _check(obj.get("layout") == LAYOUT and obj.get("storageMode") == "compact"
                    and obj.get("codec") == CODEC and obj.get("compressionLevel") in (1,5)
                    and obj.get("chunkBytes") == CHUNK, "wrong policy-only layout")
@@ -789,8 +794,10 @@ class PolicyBlocks:
 
 class PolicyStudy(StreamStudy):
     """Strategy-first API; normal S3 readers do not silently accept this layout."""
-    def __init__(self,path,digest):
-        super().__init__(path,digest,backend=PolicyBlocks)
+    def __init__(self,path,digest,*,admission=None):
+        def open_blocks(path, digest):
+            return PolicyBlocks(path, digest, admission=admission)
+        super().__init__(path,digest,backend=open_blocks)
 
     def verify(self, check=None, *, workers=1, queue_bytes=DEFAULT_QUEUE_BYTES, timings=None):
         if self._blocks is None:
@@ -842,5 +849,5 @@ class PolicyStudy(StreamStudy):
     page = policy_page
 
 
-def open_policy(path,digest):
-    return PolicyStudy(path,digest)
+def open_policy(path,digest,*,admission=None):
+    return PolicyStudy(path,digest,admission=admission)

@@ -6,11 +6,12 @@ import json
 
 from cuda.worker.game import DECK
 from study import locks, policy_views
+from study.policy_lock import check_budget
+from . import wire, window_budget
 from study.stream_reader import _actions
 
 VERSION = "node-lock/2"
 MIB = 1 << 20
-MAX_NODES = 20000
 
 
 def require(ok, message):
@@ -50,8 +51,10 @@ class Size:
         self.depth = max(self.depth, other.depth + 1)
 
 
-def count(db, index, street, depth=0):
-    require(depth <= 96, "depth budget exceeded")
+def count(db, index, street, depth=0, *, node_limit=None):
+    if node_limit is None:
+        node_limit = window_budget.node_limit(db._game.widths)
+    check_budget("window-depth","depth",depth,96,partial=True)
     node = db._node(index)
     size = Size(nodes=1)
     if node.kind == "d":
@@ -61,40 +64,41 @@ def count(db, index, street, depth=0):
         else:
             size.second = actions
         for _, child in node.edges:
-            size.add(count(db, child, street, depth + 1))
+            size.add(count(db, child, street, depth + 1, node_limit=node_limit))
     elif node.kind == "c":
         cards = 52 - street
         implicit = street == len(db._game.board)
         require(street in (3, 4) and len(node.edges) == (1 if implicit else cards),
                 "invalid physical chance template")
         for _, child in node.edges:
-            size.add(count(db, child, street+1, depth+1), cards if implicit else 1)
+            size.add(count(db, child, street+1, depth+1, node_limit=node_limit), cards if implicit else 1)
     else:
         require(node.kind in ("f", "s") and (node.kind != "s" or street == 5),
                 "unexpected unfinished river")
         size.terminals = 1
-    if size.nodes > MAX_NODES:
-        raise policy_views.ResourceBudgetExceeded("physical node budget exceeded")
+    check_budget("window-nodes","nodes",size.nodes,node_limit,partial=True)
     return size
 
 
-def estimate(db, pos, rounds, reports, memory_bytes):
+def estimate(db, pos, rounds, reports, memory_bytes, targets=()):
     s = count(db, pos.index, len(pos.board))
     a, b = db._game.widths
     cells = s.nodes * a * b
     ends = s.terminals * a * b
     actions = s.first + s.second
-    work = (ends + actions) * 2 * rounds
+    traversal = window_budget.traversal((a, b), s.nodes)
+    work = window_budget.paired_work(traversal, ends, actions, rounds)
     # Sparse terminal contributions, action sequences, Python metadata,
     # current & average policies, BR passes, rank cache and report assembly.
     # The reader is admitted separately before opening the archive.
     ram = 12*MIB + 80*ends + 384*actions + 1536*s.nodes + 256*a*b*(s.depth+1)
-    report = 32768 + reports * (4096 + 1900*(a+b))
-    if (ram > min(memory_bytes, 1024*MIB) or cells > 20_000_000 or
-            work > 250_000_000 or report > 960*1024):
-        raise policy_views.ResourceBudgetExceeded("paired solve work, memory or report budget exceeded")
+    check_budget("window-pairs","pairs",cells,window_budget.MAX_PAIRS)
+    check_budget("window","bytes",ram,memory_bytes)
+    check_budget("paired-work","work",work,window_budget.MAX_WORK)
+    report = wire.estimate((a,b), reports, targets)
+    check_budget("report","bytes",report,960*1024)
     return dict(nodes=s.nodes, pairCells=cells, terminalCells=ends, actionCells=[s.first, s.second],
-                maxDepth=s.depth, work=work, estimatedBytes=ram, estimatedArchiveBytes=report,
+                maxDepth=s.depth, work=work, traversal=traversal, estimatedBytes=ram, estimatedArchiveBytes=report,
                 backend="cpu-fp64", rounds=rounds, vramBytes=0)
 
 
@@ -166,9 +170,9 @@ def prepare(db, q, memory_bytes, cancel):
         targets[k] = point
     observations = dict.fromkeys([root, *targets, *map(path_key, paired["observe"])])
     require(all(k[:len(root)] == root for k in observations), "observation outside window")
-    cost = estimate(db, start, q["rounds"], len(observations),
-                    min(memory_bytes, policy_views._host_room()))
     locations = {k: location(db, k) for k in observations}
+    cost = estimate(db, start, q["rounds"], locations.values(),
+                    min(memory_bytes, policy_views._host_room()), targets.values())
     receipts = []
     for k, point in targets.items():
         policy_views._cancel(cancel)

@@ -3,8 +3,8 @@ import argparse
 from hashlib import sha256
 from pathlib import Path
 import sys
-from . import reports
-from .policy_window import PolicyWindow,MetricPage,PROFILE,MIB
+from . import reports, policy_views
+from .policy_window import PolicyWindow,MetricPage,PROFILE
 from .view import _MAX_LINE,_decode,_encode,_error,_send,_validate
 
 STRATEGY=("meta","node","range","verify")
@@ -13,10 +13,10 @@ EVALUATOR="explicit-river-window-fixed-policy/1"
 
 def evaluator_sha():
     from . import policy_window,evaluate,cards,model
-    paths=[Path(__file__),*(Path(m.__file__) for m in (policy_window,evaluate,cards,model,reports))]
+    paths=[Path(__file__),*(Path(m.__file__) for m in (policy_window,evaluate,cards,model,reports,policy_views))]
     return sha256(EVALUATOR.encode()+b"".join(sha256(path.read_bytes()).digest() for path in paths)).hexdigest()
 
-def serve(db,mode,source,sink,*,budget=256*MIB):
+def serve(db,mode,source,sink,*,budget=None):
     _send(sink,_encode(dict(ready=True,profile=PROFILE,mode=mode)))
     cache_key=cache=None
     while line:=source.readline(_MAX_LINE+1):
@@ -38,13 +38,14 @@ def serve(db,mode,source,sink,*,budget=256*MIB):
                     archiveSha256=db.digest,cacheHit=hit,route="local"))
             db._unchanged()
             result=_encode(out)
-        except Exception as e:result=_encode(_error(e))
+        except Exception as e:
+            result=_encode(policy_views.metric_failure(e) or _error(e))
         _send(sink,result)
 
 def main(argv=None):
-    p=argparse.ArgumentParser(allow_abbrev=False);p.add_argument("archive");p.add_argument("digest");p.add_argument("mode",choices=("strategy","metrics"));p.add_argument("--budget-bytes",type=int,default=256*MIB);args=p.parse_args(argv)
+    p=argparse.ArgumentParser(allow_abbrev=False);p.add_argument("archive");p.add_argument("digest");p.add_argument("mode",choices=("strategy","metrics"));p.add_argument("--budget-bytes",type=int);args=p.parse_args(argv)
     try:
-        if not 0<args.budget_bytes<=256*MIB:raise ValueError("explicit river fixed-policy resource budget exceeded")
+        policy_views._workspace(args.budget_bytes)
         with PolicyWindow(args.archive,args.digest) as db:serve(db,args.mode,sys.stdin.buffer,sys.stdout.buffer,budget=args.budget_bytes)
     except Exception as e:
         _send(sys.stdout.buffer,_encode(_error(e)));return 1

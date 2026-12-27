@@ -3,33 +3,38 @@ import argparse
 import json
 from pathlib import Path
 import sys
+from time import perf_counter
 from . import policy_archive,policy_lock
-from .policy_views import _host_room
+from .policy_views import ResourceBudgetExceeded, HostSampleFailed
 from .view import _decode
 from .store import _check
-from .capacity import MIB
 
 MAX_REQUEST=128*1024
 
-def run(args,q):
+def worker_progress():
+    """Only completed work checkpoints renew the host's inactivity watchdog."""
+    last = perf_counter()
+    sequence = 0
+    def checkpoint():
+        nonlocal last, sequence
+        now = perf_counter()
+        if now - last >= 1.:
+            last = now
+            sequence += 1
+            print(f"lock-progress/1 {sequence}", file=sys.stderr, flush=True)
+        # The host owns hard process cancellation. Local callers may supply
+        # an actual cancellation predicate in place of this CLI checkpoint.
+        return False
+    return checkpoint
+
+
+def run(args,q,cancel=None):
     _check(type(q) is dict and set(q)<= {"studyId","root","path","mode","rounds","rule","action","output"} and
            q.get("studyId")==args.digest and ("output" in q)==(q.get("action")=="solve"),"invalid policy lock request")
-    # Conservative upper bound inherited from the bounded lock-window
-    # producer. Public-node count is an overestimate for symmetry templates;
-    # future Product integration must prove a tighter reader admission for
-    # wide archives instead of bypassing this check.
-    with args.archive.open("rb") as fp:
-        size=fp.seek(0,2);_check(size>=56,"invalid reference size")
-        fp.seek(-16,2);index=int.from_bytes(fp.read(8),"little");magic=fp.read(8)
-    _check(magic==b"RLSTUDY3" and 0<index<=min(64*MIB,size-56) and
-           0<args.source_nodes<=2**31,"invalid reference extent")
-    room=min(args.memory_bytes,_host_room())
-    reader=256*MIB+index*16+args.source_nodes*1024
-    _check(0<room<=2<<30 and reader+MIB<room,"reference reader resource budget exceeded")
-    with policy_archive.open_policy(args.archive,args.digest) as db:
-        _check(db.meta["provenance"]["nodes"]==args.source_nodes,"reference node budget identity mismatch")
-        result=policy_lock.handle(db,q,memory_bytes=room-reader,output=q.get("output"))
-        result["cost"]["estimatedReaderBytes"]=reader
+    reader=policy_lock.ReaderReservation(args.source_nodes,args.memory_bytes,cancel)
+    with policy_archive.open_policy(args.archive,args.digest,admission=reader) as db:
+        result=policy_lock.handle(db,q,memory_bytes=reader.remaining(db),output=q.get("output"),cancel=cancel)
+        result["cost"]["estimatedReaderBytes"]=reader.bytes
         return result
 
 def main(argv=None):
@@ -39,11 +44,16 @@ def main(argv=None):
     args=p.parse_args(argv)
     try:
         raw=sys.stdin.buffer.read(MAX_REQUEST+1);_check(len(raw)<=MAX_REQUEST,"policy lock request too large")
-        q=_decode(raw);result=run(args,q)
+        q=_decode(raw);result=run(args,q,worker_progress())
         print(json.dumps(dict(result=result),allow_nan=False))
-    except (ValueError,TypeError,KeyError,IndexError,MemoryError,OSError) as e:
+    except ResourceBudgetExceeded as e:
+        print(json.dumps(dict(error="RESOURCE_LIMIT",code="RESOURCE_LIMIT",limitDetail=e.detail)));return 1
+    except (HostSampleFailed,MemoryError) as e:
+        cause="host-sample" if isinstance(e,HostSampleFailed) else "allocation"
+        print(json.dumps(dict(error=cause,code="RESOURCE_LIMIT")));return 1
+    except (ValueError,TypeError,KeyError,IndexError,OSError,OverflowError) as e:
         message=str(e)
-        code="RESOURCE_LIMIT" if isinstance(e,MemoryError) or "budget" in message else "LOCK_INVALID"
+        code="LOCK_INVALID"
         print(json.dumps(dict(error=message[:300],code=code),allow_nan=False));return 1
     return 0
 

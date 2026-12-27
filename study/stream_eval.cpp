@@ -48,6 +48,39 @@ void require(bool ok) {
     if (!ok) throw std::runtime_error("template mismatch");
 }
 
+// Optional action-by-terminal projection for a selected turn/river decision.
+// A terminal's unused offset carries first-action * 6 + bucket. Fold buckets
+// are own, immediate opponent or later opponent. Showdown buckets are:
+// checked, called or aggressive. Both planes are unconditional joint sums.
+struct Attribution {
+    int seat, actions, originalCards;
+    double initial;
+    double* buckets;
+    double* parts;
+
+    void accumulate(const Node& n, int rootCards, int w, const double* own,
+                    const Stats& stats, const double* centred) const {
+        int first = n.offset / 6, bucket = n.offset % 6;
+        require(n.offset >= 0 && first < actions && ((bucket < 3) == (n.kind == 'f')));
+        int outcome = bucket >= 3 ? 2 : (bucket ? 1 : 0);
+        bool river = originalCards == 4 && (rootCards == 5 || n.board);
+        for (int i = 0; i < w; ++i) {
+            if (!own[i] || !stats.mass[i]) continue;
+            double deal = river ? own[i] / 44. : own[i];
+            double mass = deal * stats.mass[i];
+            // Centred values omit own reach. Add back chips already in
+            // the pot at the selected decision, not unmatched later chips.
+            double ev = (deal * centred[i] + initial * mass) / 100.;
+            int k = 6*i + bucket;
+            int j = (i*actions+first)*3 + outcome;
+            buckets[k] += mass;
+            buckets[k+6*w] += ev;
+            parts[j] += mass;
+            parts[j+3*w*actions] += ev;
+        }
+    }
+};
+
 struct Evaluator {
     const int width[2], size;
     const bool trunk;
@@ -71,6 +104,7 @@ struct Evaluator {
     // Selected native display is a compact single-node output, not a
     // dense array indexed by the entire continuation's template.
     int target = -1;
+    const Attribution* attribution = nullptr;
     void check_cancel() const { if (cancel && cancel()) throw Cancelled(); }
     void prepare(const Mask* hands, const Mask* dead, int count, int length, int boardCount = 0) {
         check_cancel();
@@ -263,6 +297,11 @@ struct Evaluator {
                 const auto& v = n.kind == 'f' ? stats[s]->mass : stats[s]->difference;
                 for (int i = 0; i < width[s]; ++i) out[(s ? width[0] : 0)+i] = v[i] * scale;
             }
+            if (attribution) {
+                int s = attribution->seat;
+                attribution->accumulate(n, rootCards, width[s], reach[s], *stats[s],
+                                        out.data() + (s ? width[0] : 0));
+            }
             if (carryResponses) std::copy_n(out.data(), size, out.data()+size);
         } else if (n.kind == 'c') {
             if (trunk) {
@@ -446,12 +485,14 @@ static int replay_position_impl(
     const Node* nodes, const Edge* edges, const Mask* hands,
     const Mask* boards, const double* weights, const double* base,
     const float* raw, float* values, float* strategy, float* actions,
-    double* frontier, double* centred, bool selected, Cancel cancel) {
+    double* frontier, double* centred, bool selected, Cancel cancel,
+    const Attribution* attribution = nullptr) {
     try {
         require(count > 0 && boardCount > 0);
         Evaluator e{{a, b}, a+b, bool(split), nodes, edges, raw, frontier, values,
                     strategy, actions, {}, {}, true};
         e.target = selected ? 0 : -1;
+        e.attribution = attribution;
         e.cancel = cancel;
         for (int i = 0; i < count; ++i) {
             const auto& n = nodes[i];
@@ -485,6 +526,23 @@ extern "C" __declspec(dllexport) int replay_selected_position(
     double* frontier, double* centred, Cancel cancel) {
     return replay_position_impl(a,b,count,length,boardCount,split,nodes,edges,hands,boards,
         weights,base,raw,values,strategy,actions,frontier,centred,true,cancel);
+}
+
+// Same selected projection with bounded, caller-owned FP64 accumulators.
+// The ordinary archive/evaluation ABI remains unchanged.
+extern "C" __declspec(dllexport) int replay_attributed_position(
+    int a, int b, int count, int length, int boardCount, int split,
+    const Node* nodes, const Edge* edges, const Mask* hands,
+    const Mask* boards, const double* weights, const double* base,
+    const float* raw, float* values, float* strategy, float* actions,
+    double* frontier, double* centred, Cancel cancel, int seat, int choices, int cards,
+    double initial, double* buckets, double* parts) {
+    if ((seat != 0 && seat != 1) || (cards != 4 && cards != 5) ||
+        choices <= 0 || choices > 256 || a <= 0 || b <= 0 || a > 1326 || b > 1326 ||
+        !buckets || !parts || !(initial > 0)) return 1;
+    Attribution trace{seat, choices, cards, initial, buckets, parts};
+    return replay_position_impl(a,b,count,length,boardCount,split,nodes,edges,hands,boards,
+        weights,base,raw,values,strategy,actions,frontier,centred,true,cancel,&trace);
 }
 
 // Current reached-range showdown equity, no descendant strategy or EV
