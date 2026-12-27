@@ -1,6 +1,12 @@
 name: Solver correctness
 on:
   pull_request:
+    paths-ignore:
+      - '**/*.md'
+
+concurrency:
+  group: solver-correctness-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 # No credentials or secrets are passed to candidate builds.
 permissions:
@@ -24,25 +30,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           path: candidate
           persist-credentials: false
-      - name: Select the reviewed gate or the one-time bootstrap
+      - name: Require the reviewed gate from the base commit
         id: gate
         shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          BASE_REPO: ${{ github.repository }}
         run: |
           guard=guard-base/tools/solver-gate
-          bootstrap_base=81f64232a3d99354a5b6b312a77cee13110ff964
-          if [[ ! -e "$guard" && ! -L "$guard" &&
-                "$BASE_SHA" == "$bootstrap_base" &&
-                "$BASE_REPO" == "tyRant-yun/riverline-solver" &&
-                "$HEAD_REPO" == "$BASE_REPO" &&
-                "$HEAD_REF" == "ci/solver-gate-bootstrap" ]]; then
-            guard=candidate/tools/solver-gate
-            echo "One-time bootstrap: running this PR's proposed guard for review."
-          fi
           if [[ ! -d "$guard" || -L "$guard" ]]; then
             echo "::error::Trusted Solver guard directory is missing or invalid"; exit 1
           fi

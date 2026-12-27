@@ -33,9 +33,9 @@ Keep independent correctness checks, meaningful boundaries, failure paths and hi
 
 ## Pull requests · 拉取请求
 
-After development checks, push the task branch and open a GitHub PR, by default as a draft. Record the PR, HEAD SHA and validation results in the task record. Prepare it for merge after required CI and reviews pass. Obtain explicit authorization to merge, then verify the resulting remote `main` revision.
+PRs reuse the evidence on the candidate. The research workflow selects affected checks and supports a full manual replay. Solver correctness uses the trusted base for non-Markdown changes. Merge with authorization and verify remote main.
 
-开发检查完成后推送任务分支并创建 GitHub PR，默认草稿。在任务记录中登记 PR、HEAD SHA 和验证结果。所需 CI 和评审通过后准备合并。合并须明确授权，合并后核验远端 `main` 提交。
+PR 复用候选证据。研究检查按影响选择，可手动全量重放。纯 Markdown 变更跳过 Rust，其他改动使用可信基线。获授权合并后核验远端 main。
 
 ## Submitting evidence · 提交证据
 
