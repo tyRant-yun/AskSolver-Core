@@ -9,8 +9,7 @@ and independent checks that make those comparisons useful.
 ## Problem
 
 If a pull request can replace both the solver and the acceptance rules used to judge
-it, a green check is weak evidence. Conversely, when a repository first installs a
-gate, the base commit has no trusted copy to run.
+it, a green check is weak evidence.
 
 ## Decision
 
@@ -22,11 +21,8 @@ gate, the base commit has no trusted copy to run.
 | **Base commit** (`guard-base`) | Reviewed gate program, fixture hashes and named test witnesses, and the gate's own unit tests. A missing, incomplete, or invalid guard fails the normal job. |
 | **Proposed commit** (`candidate`) | Solver sources, tests, fixtures, and benchmark inputs to be checked against the base rules. Candidate changes to the gate do not select the normal run's rules. |
 
-The sole bootstrap exception is the same-repository `ci/solver-gate-bootstrap` PR
-against `81f64232a3d99354a5b6b312a77cee13110ff964`, and only when the base guard
-directory does not exist. That run evaluates the proposed gate to establish it works.
-It is not the ordinary trusted-base procedure. A partially present base guard does
-not qualify; after the bootstrap merge, the original base SHA no longer matches.
+This Rust job skips changes confined to Markdown. The base guard is mandatory.
+Changes to guard code or fixtures need review before they can govern later PRs.
 
 The job uses read-only repository contents permissions, no passed secrets, no
 persisted Git credentials, a checkout Action pinned by commit, and Rust 1.85.1.
@@ -41,7 +37,7 @@ protection or make it required.
 The workflow exercises the gate unit tests; checks frozen fixture hashes; runs the
 named Rust witnesses, locked test suites, benchmark verification, and figure check;
 then independently replays a public weighted turn result and checks that a corrupted
-snapshot is rejected. Open the [workflow runs](https://github.com/tyRant-yun/riverline-solver/actions/workflows/solver-correctness.yml)
+snapshot is rejected. Open the [workflow runs](https://github.com/tyRant-yun/AskSolver-Core/actions/workflows/solver-correctness.yml)
 for the checkout SHAs, selected path, and output. Observe a real run before deciding
 whether to require its check.
 

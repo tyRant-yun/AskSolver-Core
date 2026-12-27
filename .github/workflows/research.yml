@@ -1,8 +1,11 @@
 name: Documentation and research
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: research-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -15,31 +18,61 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Check navigation and publication boundaries
+        run: python3 -B tools/repository/check.py
+      - name: Select affected evidence from the merged diff
+        id: plan
+        shell: python
+        run: |
+          import os, subprocess
+          paths = []
+          if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
+              raw = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD"])
+              paths = [os.fsdecode(p) for p in raw.split(b"\0") if p]
+          full = not paths or ".github/workflows/research.yml" in paths
+          scopes = {
+              "tools": ("tools/repository/", "tools/research-index/"),
+              "index": ("tools/research-index/", "docs/", "research/", "benchmarks/", "README"),
+              "tts": ("configs/", "benchmarks/framework/", "benchmarks/tts/"),
+              "art": ("benchmarks/art8/", "benchmarks/framework/", "configs/"),
+              "research": ("research/", "benchmarks/tts/", "configs/"),
+              "figure": ("benchmarks/generate_audit_pairs", "benchmarks/results/", "benchmarks/figures/wide-turn-audit-pairs.svg"),
+              "range": ("tools/range-studio/",),
+              "study": ("study/", "cuda/", "src/", "tools/study/", "node_lock/", "tests/test_node_lock.py"),
+          }
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              for key, prefixes in scopes.items():
+                  if full or any(p.startswith(prefixes) for p in paths):
+                      print(f"{key}=true", file=out)
+      - if: steps.plan.outputs.tools == 'true'
         run: |
           python3 -B tools/repository/test_check.py
-          python3 -B tools/repository/check.py
           python3 -B tools/research-index/test_check.py
-          python3 -B tools/research-index/check.py
-      - name: Verify launch configuration and public measurements
+      - if: steps.plan.outputs.index == 'true'
+        run: python3 -B tools/research-index/check.py
+      - if: steps.plan.outputs.tts == 'true'
         run: |
           python3 -B benchmarks/framework/test_tts_config.py
           python3 -B benchmarks/tts/verify.py
           python3 -B benchmarks/tts/test_verify.py
           python3 -B benchmarks/tts/w4/verify.py
           python3 -B benchmarks/tts/w4/test_w4.py
+      - if: steps.plan.outputs.art == 'true'
+        run: |
           python3 -B benchmarks/art8/verify.py
-          python3 -B benchmarks/art8/compare_g2.py
-          python3 -B benchmarks/art8/compare_g3.py
-          python3 -B benchmarks/art8/compare_g4.py
-          python3 -B benchmarks/art8/compare_g5.py
-          python3 -B benchmarks/art8/compare_g6.py
+          for generation in 2 3 4 5 6; do python3 -B "benchmarks/art8/compare_g$generation.py"; done
+      - if: steps.plan.outputs.research == 'true'
+        run: |
           python3 -B research/verify.py
           python3 -B research/test_verify.py
-          python3 -B benchmarks/generate_audit_pairs_figure.py --check
-          node tools/range-studio/check.mjs
-      - name: Exercise a constrained study and its isolated offline reader
+      - if: steps.plan.outputs.figure == 'true'
+        run: python3 -B benchmarks/generate_audit_pairs_figure.py --check
+      - if: steps.plan.outputs.range == 'true'
+        run: node tools/range-studio/check.mjs
+      - name: Exercise archive recovery, the isolated reader and constrained play
+        if: steps.plan.outputs.study == 'true'
         run: |
           python3 -m venv "$RUNNER_TEMP/study-env"
           "$RUNNER_TEMP/study-env/bin/python" -m pip install --only-binary=:all: numpy==2.2.6
-          "$RUNNER_TEMP/study-env/bin/python" -B -m unittest study.test_delivery study.test_blocks study.test_stream_eval study.test_stream_reader study.test_gpu_bridge study.test_direct_lifecycle
+          "$RUNNER_TEMP/study-env/bin/python" -B -m unittest study.test_delivery study.test_blocks study.test_stream_eval study.test_stream_reader study.test_gpu_bridge study.test_direct_lifecycle study.test_current_policy tests.test_node_lock
