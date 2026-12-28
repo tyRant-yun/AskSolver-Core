@@ -43,6 +43,18 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "archive reference"):
             self.check()
 
+    def test_p1_requires_immutable_archive_reference(self):
+        p1 = next(e for e in self.entries if e["id"] == "P1")
+        p1.pop("archiveCommit")
+        with self.assertRaisesRegex(ValueError, "P1: archive reference"):
+            self.check()
+
+    def test_p1_incident_receipt_cannot_disappear(self):
+        p = self.root / "benchmarks/flop_pair/results/device/previous/rejected-receipt.json"
+        p.unlink()
+        with self.assertRaisesRegex(ValueError, "retained fixture changed"):
+            self.check()
+
     def test_omitted_archive_source(self):
         entry = next(e for e in self.entries if e.get("archiveCommit"))
         entry.pop("archiveCommit")

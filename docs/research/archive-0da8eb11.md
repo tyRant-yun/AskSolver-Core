@@ -1,6 +1,6 @@
 # Historical experiment archive / 历史实验归档 A
 
-The exact published source is [Core 0da8eb11](https://github.com/tyRant-yun/AskSolver-Core/tree/0da8eb11242232ed79079d72a76e907e81355245), tree `df1f4c5f0401cabf35a0f82c9a4239a5d8fb5d01`. The [archive inventory](archive-0da8eb11.json) binds 92 original files to SHA-256 and byte counts. The source is the official 0.5.0 packaged Core pin, not a development branch. History remains intact; no archive was recompressed or regenerated.
+The exact published source is [Core 0da8eb11](https://github.com/tyRant-yun/AskSolver-Core/tree/0da8eb11242232ed79079d72a76e907e81355245), tree `df1f4c5f0401cabf35a0f82c9a4239a5d8fb5d01`. The [archive inventory](archive-0da8eb11.json) binds 334 original files to SHA-256 and byte counts. The source is the official 0.5.0 packaged Core pin, not a development branch. History remains intact; no archive was recompressed or regenerated.
 
 归档目的是缩短当前主线的认知与验收范围，不是擦除历史实验。仅将完整保存在固定正式提交的历史工具和结果迁出当前工作树；若由现行验证直接加载，继续保留原路径及原始字节。
 
@@ -13,7 +13,7 @@ The exact published source is [Core 0da8eb11](https://github.com/tyRant-yun/AskS
 
 - `benchmarks/tts/w4/results/measurements.json` is a fixture used by the current W5/W6 verification. `benchmarks/tts/w4/results/8h7d2c.json` is used by `study/test_stream_reader.py`. The archive index pins both original byte identities. Do not delete or relocate either merely because the experiment directory is otherwise retired.
 - All 40 `benchmarks/profiling/` files remain. The current configuration and cold-run boundary test imports them through `benchmarks/framework/tts_run.py`; retiring those scripts without their framework and config closure would break a real CI test. Their future retirement requires a separately reviewed boundary.
-- All ten `benchmarks/flop_pair/results/device/previous/` files remain. Current `benchmarks/flop_pair/review.py` authenticates the complete 197-file result inventory and invokes `device_probe.previous()` for its historical comparison. The first in-process DRAM counter attempt was rejected by residency checks; the [experiment report](../../benchmarks/flop_pair/REPORT.zh-CN.md) preserves the reason. Removing these inputs would weaken current reproducibility.
+- P1 has since been frozen as a complete, recoverable unit, not selectively pruned. The rejected DRAM probe, canonical routes, restorable inventory and exact engine for the offline replay are preserved in the [P1 case record](p1-flop-pricing.md).
 - Keep the independent solver correctness lock and public oracles, production Rust/CUDA/Study/NodeLock modules, and legacy reader compatibility. The [strategy-only ADR](../../study/ADR-STRATEGY-ONLY-PRODUCTION.md) explains why a new default writer is not a reason to delete old readers.
 
 ## Recover and authenticate / 恢复与核验
