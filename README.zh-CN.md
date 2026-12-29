@@ -4,7 +4,7 @@
 
 [English](README.md) · **简体中文**
 
-[示例](#一手合成牌) · [架构](#内核与复验) · [性能](#发布基准) · [运行](#复现) · [源码地图](#仓库导航与后续实验)
+[示例](#一手合成牌) · [架构](#内核与复验) · [性能](#发布基准) · [运行](#复现) · [源码地图](#仓库导航与后续实验) · [参与贡献](#参与建设)
 
 AskSolver Core 是 [AskSolver](https://github.com/tyRant-yun/AskSolver) 的原生求解核心，研究单挑无限注德州扑克翻后求解。输入公共牌、双方带权手牌范围、起始底池、有效后手和合法下注与加注尺度。求解器计算逐手逐动作策略，估计改用最佳回应能多赢多少，并支持下列路径的策略存档和查询。
 
@@ -99,8 +99,16 @@ python -B research/verify.py
 | 公开记录、对照条件与历史结果 | [实验索引](docs/research/README.md) · [机器可读目录](docs/research/catalog.json) |
 | 范围编辑与测试 | [离线范围编辑器](tools/range-studio/README.md) · [河牌 Oracle](tests/oracle/RIVER-CROSSCHECK.md) · [可信门禁](tools/solver-gate/README.md) |
 | 配置与执行 | [实验参数](configs/README.md) · [公共调度](benchmarks/framework/tts_run.py) · [训练](cuda/worker/training.py) · [归档查询](cuda/worker/reader.py) |
-| 研究路线 | 近期目标为 30 秒内达到同树 0.1% 并返回首查。先验证反弹分支，再分解验算与存档成本，并在留出牌面检验泛化。长期方向为交互式扑克研究平台。 |
+| 当前研究目标 | 近期目标为 30 秒内达到同树 0.1% 并返回首查。先验证反弹分支，再分解验算与存档成本，并在留出牌面检验泛化。长期方向为交互式扑克研究平台。 |
 | 来源与贡献 | [源码来源](docs/research/source-provenance.md) · [贡献指南](CONTRIBUTING.md) · [变更记录](CHANGELOG.md) |
+
+## 参与建设
+
+欢迎开发者、研究者和独立复核者参与，也欢迎无需编译求解器的贡献。AskSolver Core 是探索 CPU/GPU 性能、大规模博弈树、数值精度与存储、策略恢复、自适应下注尺度以及求解算法（含热启动）的入口。这些是开放的研究方向，并不代表全部已经实现。
+
+- 阅读[共同开发方向](https://github.com/tyRant-yun/AskSolver/blob/main/ROADMAP.md)，在 [AskSolver Discussions](https://github.com/tyRant-yun/AskSolver/discussions) 交流想法或实验。
+- 在 [Core Issues](https://github.com/tyRant-yun/AskSolver-Core/issues) 报告可复现的内核问题。欢迎独立复现、负面结果、文档修正和小型 PR。
+- 从[贡献指南](CONTRIBUTING.md)选择适合的本地入口、验证方法和证据要求。
 
 ## 开源许可
 

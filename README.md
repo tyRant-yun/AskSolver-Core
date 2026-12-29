@@ -4,7 +4,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-[Example](#one-synthetic-hand) · [Architecture](#engines-and-verification) · [Performance](#published-benchmark) · [Run](#reproduce) · [Source map](#repository-map-and-next-experiments)
+[Example](#one-synthetic-hand) · [Architecture](#engines-and-verification) · [Performance](#published-benchmark) · [Run](#reproduce) · [Source map](#repository-map-and-next-experiments) · [Contribute](#build-with-us)
 
 AskSolver Core is the native research solver for [AskSolver](https://github.com/tyRant-yun/AskSolver). It solves heads-up no-limit hold’em after the flop. Give it the public cards, both players’ weighted private-card ranges, the starting pot, effective stacks and legal bet and raise sizes. It computes a strategy by hand and action, measures the gain available to a best response, and supports saving and querying policies on the paths below.
 
@@ -99,8 +99,16 @@ python -B research/verify.py
 | Public records, controls and historical results | [Experiment index](docs/research/README.md) · [Machine-readable catalog](docs/research/catalog.json) |
 | Ranges and tests | [Offline range editor](tools/range-studio/README.md) · [River oracle](tests/oracle/RIVER-CROSSCHECK.md) · [Trusted gate](tools/solver-gate/README.md) |
 | Launch and execution | [Settings](configs/tts-v1.json) · [Shared runner](benchmarks/framework/tts_run.py) · [Training](cuda/worker/training.py) · [Archive queries](cuda/worker/reader.py) |
-| Roadmap | Target a verified first query within 30 seconds at 0.1% on the same tree. Test the branch, separate audit and storage costs, then validate on held-out boards. The longer-term goal is an interactive poker research platform. |
+| Current research target | Target a verified first query within 30 seconds at 0.1% on the same tree. Test the branch, separate audit and storage costs, then validate on held-out boards. The longer-term goal is an interactive poker research platform. |
 | Reuse and contribution | [Source provenance](docs/research/source-provenance.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) |
+
+## Build with us
+
+We welcome developers, researchers and independent reviewers, including contributions that do not require a solver build. AskSolver Core is the place to explore CPU/GPU performance, larger trees, numerical precision and storage, policy recovery, adaptive bet sizing and solver algorithms (including warm starts). These are open research directions, not a statement that each is implemented.
+
+- Explore the [shared development directions](https://github.com/tyRant-yun/AskSolver/blob/main/ROADMAP.md) and discuss ideas or experiments in [AskSolver Discussions](https://github.com/tyRant-yun/AskSolver/discussions).
+- Report a reproducible Core issue in [Core Issues](https://github.com/tyRant-yun/AskSolver-Core/issues). Independent replication, negative findings, documentation fixes and small pull requests are all welcome.
+- Start with our [contribution guide](CONTRIBUTING.md) for the appropriate local entry point, validation and evidence requirements.
 
 ## License
 
