@@ -2,6 +2,28 @@
 
 [English home](README.md) · [中文首页](README.zh-CN.md) · [Engineering guide / 工程导航](docs/README.md)
 
+## Welcome · 欢迎参与
+
+AskSolver Core owns the native solver and research evidence. Product and AI-coach changes belong in [AskSolver](https://github.com/tyRant-yun/AskSolver); practice opponents and their evaluations belong in [AskSolver Bot](https://github.com/tyRant-yun/AskSolver-Bot). Explore the [shared roadmap](https://github.com/tyRant-yun/AskSolver/blob/main/ROADMAP.md), not a promised release schedule.
+
+AskSolver Core 负责原生求解器及其研究证据。产品与 AI 教练在 [AskSolver 主仓](https://github.com/tyRant-yun/AskSolver) 开发，练习对手及其评测在 [AskSolver Bot](https://github.com/tyRant-yun/AskSolver-Bot) 开发。[共同路线图](https://github.com/tyRant-yun/AskSolver/blob/main/ROADMAP.md)说明开放探索方向，而非承诺交付时间。
+
+## Choose a contribution · 选择贡献方式
+
+| Entry / 入口 | Where to start / 从哪里开始 |
+| --- | --- |
+| No build / 无需构建 | Read the [published evidence](docs/research/README.md), verify links, review definitions, or check the [offline public fixtures](README.md#offline-evidence-checks) with Python. / 核对文档链接、术语与公开证据，或使用 Python 独立复核公开夹具。 |
+| Core implementation / 内核开发 | Use the [engineering guide](docs/README.md) to locate the owner, then follow the [CPU](src/cpu/README.md) or [CUDA](cuda/README.md) entry points. / 按工程导航确定模块，再进入 CPU 或 CUDA 的局部开发与验证。 |
+| Research and replication / 研究与复现 | Explore the [published benchmarks](benchmarks/README.md) and the [research catalog](docs/research/catalog.json); define a controlled question first. / 先阅读公开基准与实验目录，确定一个可控的问题。 |
+
+Open-ended ideas, papers, trade-offs and exploratory findings belong in the main [AskSolver Discussions](https://github.com/tyRant-yun/AskSolver/discussions). Report concrete Core bugs or proposed tasks in [Core Issues](https://github.com/tyRant-yun/AskSolver-Core/issues), linking any relevant discussion, fixture, reproduction or evidence. For cross-repository work, link the corresponding issue rather than duplicating it. Small fixes and documentation corrections can go straight to a PR from a fork or branch. Discuss major features, solver algorithms, storage formats and contract changes before implementation; a proposal or a reproducible negative result can be a useful contribution on its own.
+
+开放想法、论文、取舍和探索结果在主仓 [AskSolver Discussions](https://github.com/tyRant-yun/AskSolver/discussions) 讨论。具体内核故障或可执行事项提交至 [Core Issues](https://github.com/tyRant-yun/AskSolver-Core/issues)，并链接相关讨论、夹具、复现或证据；跨仓变更关联对应事项，不重复登记。小型修复和文档修正可直接通过 fork 或分支提交 PR。重大特性、求解算法、存储格式和契约修改应在实现前讨论；设计提案或可复现的失败结果本身也有价值。
+
+Follow the shared [contribution guide](https://github.com/tyRant-yun/AskSolver/blob/main/CONTRIBUTING.md) and [code of conduct](https://github.com/tyRant-yun/AskSolver/blob/main/CODE_OF_CONDUCT.md); for suspected security vulnerabilities use the [shared security policy](https://github.com/tyRant-yun/AskSolver/blob/main/SECURITY.md), not a public issue or discussion containing sensitive details.
+
+遵守共同[贡献指南](https://github.com/tyRant-yun/AskSolver/blob/main/CONTRIBUTING.md)和[社区行为规范](https://github.com/tyRant-yun/AskSolver/blob/main/CODE_OF_CONDUCT.md)。怀疑存在安全漏洞时，按[共同安全政策](https://github.com/tyRant-yun/AskSolver/blob/main/SECURITY.md)处理，不将敏感细节发到公开 Issue 或 Discussion。
+
 ## Choose the owner · 确定修改位置
 
 | Change / 变更 | Authoritative source / 权威入口 | Companion checks / 配套检查 |
@@ -32,6 +54,10 @@ Keep independent correctness checks, meaningful boundaries, failure paths and hi
 - Optional historical profiling checks look for `v01-wide-32/` and `w2-board/A1/` under `target/`. Set `RIVERLINE_EVIDENCE_ROOT` to point them to a different results directory. Public fixtures run without it. / 性能工具可选的历史检查默认读取 `target/` 下的两个目录。可用 `RIVERLINE_EVIDENCE_ROOT` 指定其他结果目录。公开夹具可直接运行。
 
 ## Pull requests · 拉取请求
+
+AI-assisted contributions are welcome. Authors remain responsible for understanding the implementation, reviewing the changed code, and validating the results. Before substantial changes, explain the problem and why the proposed approach is needed (**Know Why**), how it fits the existing design and which alternatives or prior experiments informed it (**Know How**). State affected behavior and interfaces, link targeted independent evidence or reproducible commands, and identify what was not run or remains uncertain. Small changes may explain these points briefly.
+
+欢迎借助 AI 贡献代码，但作者必须理解实现、审查变更并对验收结果负责。实质变更前说明问题及方案理由（**Know Why**）、与已有设计的关系及参考的替代方案或既有实验（**Know How**）。写明受影响的行为和接口，链接有针对性的独立证据或可复现命令，并标记未运行或仍不确定的事项。小改动用简短说明即可。
 
 PRs reuse the evidence on the candidate. The research workflow selects affected checks and supports a full manual replay. Solver correctness uses the trusted base for non-Markdown changes. Merge with authorization and verify remote main.
 
